@@ -7,6 +7,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from .api import endpoint, fields, reply
+from .agent_plugins import builtin_enabled
 from .models import Mission, MissionSeat, ReleaseSheet, Resource
 from .sharing import active_members, identifier
 
@@ -66,6 +67,8 @@ def dispatch_goal(owner, key, goal, authorized, *, mission_id=None):
         if previous.title != goal or not ReleaseSheet.objects.filter(seat__mission=previous).exists():
             return 409, None
         return 200, previous
+    if not builtin_enabled(owner.workspace_id, "release-check"):
+        return 200, {"match": False, "reason": "disabled"}
     holders = {}
     for kind in LABELS:
         candidates = roster.filter(release_role__in=[kind, "both"]).order_by("accepted_at", "pk")

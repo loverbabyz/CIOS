@@ -10,6 +10,7 @@ from django.utils import timezone
 
 from . import local_model, runtime
 from .api import endpoint, fields, reply
+from .agent_plugins import builtin_enabled
 from .models import DiagnosticAgentFlow, InvocationPermit, Mission, MissionSeat
 from .sharing import active_members, identifier
 
@@ -55,6 +56,8 @@ def dispatch_goal(owner, key, goal, authorized, *, mission_id=None):
     repeat = existing()
     if repeat is not None:
         return repeat
+    if not builtin_enabled(owner.workspace_id, "digital-key-diagnosis"):
+        return 200, {"match": False, "reason": "disabled"}
     try:
         route = local_model.selected(owner.user_id)
         capability = route.infer("diagnostic-route", {"goal": goal}, lambda: authorized() and roster.filter(pk=owner.pk).exists())
@@ -66,6 +69,8 @@ def dispatch_goal(owner, key, goal, authorized, *, mission_id=None):
         repeat = existing()
         if repeat is not None:
             return repeat
+        if not builtin_enabled(owner.workspace_id, "digital-key-diagnosis"):
+            return 200, {"match": False, "reason": "disabled"}
         if not route.choice_active():
             return 409, None
         if capability != "analyze-events" or not supported_goal(goal):

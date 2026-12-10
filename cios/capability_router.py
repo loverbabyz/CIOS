@@ -1,14 +1,15 @@
 """Enterprise goal routing. A capability owns its eligibility rules, dispatch and receipt."""
 from django.conf import settings
 
-from . import diagnostic_agents, diagnostic_goals, release_checks
+from . import agent_plugins, diagnostic_agents, diagnostic_goals, release_checks
 from .api import endpoint, fields, reply
 from .local_model import valid
-from .models import Mission, ReleaseSheet
+from .models import Mission, ReleaseSheet, WorkspaceAgent
 from .sharing import active_members, identifier
 
 
 class DigitalKey:
+    slug = "digital-key-diagnosis"
     matches = staticmethod(diagnostic_goals.supported_goal)
     dispatch = staticmethod(diagnostic_agents.dispatch_goal)
 
@@ -20,6 +21,7 @@ class DigitalKey:
 
 
 class ReleaseCheck:
+    slug = "release-check"
     matches = staticmethod(release_checks.matches)
     dispatch = staticmethod(release_checks.dispatch_goal)
 
@@ -31,17 +33,61 @@ class ReleaseCheck:
 
 
 CAPABILITIES = (DigitalKey, ReleaseCheck)
-REASONS = {"unsupported": "当前没有匹配的已登记工具。", "ambiguous": "目标同时匹配两项能力，请明确要核对发布清单还是诊断日志。",
+REASONS = {"unsupported": "当前没有匹配的已登记工具。", "ambiguous": "目标同时匹配多个 Agent，请明确目标。",
+           "disabled": "匹配的 Agent 已停用，请在本空间的「Agent 插件」核对启用状态。",
+           "plugin-members": "当前已加入空间的成员不足以承担此 Agent 声明的全部分工。",
            "unavailable": "请先在企业域登记 Digital Key。", "no-analyst": "当前空间缺少有 Digital Key 调用许可的分析员。",
            **{"holder-" + k: "缺少" + v + "提供者。请由资料持有人在「我的能力」登记本空间职责。"
               for k, v in release_checks.LABELS.items()}}
 
 
-def route(goal):
-    return [cap for cap in CAPABILITIES if cap.matches(goal)] if settings.ENTERPRISE else []
+def route(goal, workspace=None, preferred=None):
+    candidates = [cap for cap in CAPABILITIES if cap.matches(goal)] if settings.ENTERPRISE else []
+    if preferred:
+        candidates = [cap for cap in candidates if (cap.slug, agent_plugins.BUILTINS[cap.slug][0]) == preferred]
+    if workspace is None:
+        return candidates
+    enabled = [cap for cap in candidates if agent_plugins.builtin_enabled(workspace, cap.slug)]
+    # Disabled matches stay recognizable so the generic model never takes over a paused scenario.
+    for row in WorkspaceAgent.objects.filter(workspace_id=workspace).exclude(slug__in=agent_plugins.BUILTINS):
+        if preferred and (row.slug, row.version) != preferred:
+            continue
+        plugin = agent_plugins.InstalledAgent(row)
+        if plugin.matches(goal):
+            candidates.append(plugin)
+            if row.enabled:
+                enabled.append(plugin)
+    return enabled or candidates[:1]
+
+
+def schedule(owner, key, goal, authorized, *, mission_id=None, preferred=None):
+    """Return None only when the caller may offer open-ended collaboration for an unmatched goal."""
+    if not authorized() or not active_members().filter(pk=owner.pk).exists():
+        return 404, None
+    previous = Mission.objects.filter(creator=owner, request_key=key).first()
+    if previous:
+        if previous.agent_plugin_id:
+            identity = (previous.agent_plugin.slug, previous.agent_plugin.version)
+        elif hasattr(previous, "agent_flow"):
+            identity = (DigitalKey.slug, agent_plugins.BUILTINS[DigitalKey.slug][0])
+        elif previous.seats.filter(release_sheets__isnull=False).exists():
+            identity = (ReleaseCheck.slug, agent_plugins.BUILTINS[ReleaseCheck.slug][0])
+        else:
+            return 409, None
+        return (200, previous) if previous.title == goal and preferred in (None, identity) else (409, None)
+    options = route(goal, owner.workspace_id, preferred)
+    if not options:
+        return None
+    if len(options) > 1:
+        return 200, {"reason": "ambiguous", "matches": [cap.row.manifest["name"] if isinstance(cap, agent_plugins.InstalledAgent)
+                     else agent_plugins.BUILTINS[cap.slug][1] for cap in options]}
+    return options[0].dispatch(owner, key, goal, authorized, mission_id=mission_id)
 
 
 def plan(mission):
+    if mission.agent_plugin_id:
+        package = mission.agent_plugin
+        return [f'{package.manifest["name"]} · {package.version}', *[s["task"] for s in package.manifest["steps"]]]
     for capability in CAPABILITIES:
         if lines := capability.plan(mission):
             return lines
@@ -50,20 +96,21 @@ def plan(mission):
 @endpoint("capability.dispatch", ["POST"])
 def dispatch(request, space_id):
     from .missions import brief
-    owner = active_members().filter(workspace_id=space_id, user=request.user).first() if settings.ENTERPRISE else None
+    owner = active_members().filter(workspace_id=space_id, user=request.user).first()
     if not owner:
         return reply(request, "capability.dispatch", 404)
-    data = fields(request, ("goal", "requestId"))
+    data = fields(request, ("goal", "requestId"), optional=("agentId", "agentVersion"))
     if not data or not valid(data["goal"], 160) or not (key := identifier(data["requestId"])):
         return reply(request, "capability.dispatch", 400)
     goal = data["goal"].strip()
-    options = route(goal)
-    if len(options) == 1:
-        status, item = options[0].dispatch(owner, key, goal, lambda: True)
-    else:
-        status, item = 200, {"reason": "ambiguous" if options else "unsupported"}
+    if ("agentId" in data) != ("agentVersion" in data):
+        return reply(request, "capability.dispatch", 400)
+    preferred = (data["agentId"], data["agentVersion"]) if "agentId" in data else None
+    status, item = schedule(owner, key, goal, lambda: True, preferred=preferred) or (200, {"reason": "unsupported"})
     if isinstance(item, Mission):
         return reply(request, "capability.dispatch", status, brief(item), item_id=item.pk, member_id=owner.pk)
     if item and item.get("reason") in REASONS:
         item = {**item, "message": REASONS[item["reason"]]}
+        if item.get("matches"):
+            item["message"] += " 匹配项：" + "、".join(item["matches"])
     return reply(request, "capability.dispatch", status, item)

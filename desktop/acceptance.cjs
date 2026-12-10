@@ -291,6 +291,54 @@ async function shareDraft(g) {
   await g.click('确认分享本次结果');
   await until(()=>g.run(()=>!document.querySelector('dialog').open),'本人分享未返回');
 }
+
+async function exerciseAgentPlugin(app,page,receipt) {
+  const goal='请为两份合成物资清单做交接核验。';
+  let reviewer=await seat(app,page,'企业 · 复核人');
+  await reviewer.click('Agent 插件');
+  await reviewer.click('从文件安装');
+  const manifest=fs.readFileSync(path.join(__dirname,'../components/agents/handoff-review/manifest.json'),'utf8');
+  await reviewer.run(text=>{
+    const transfer=new DataTransfer();
+    transfer.items.add(new File([text],'manifest.json',{type:'application/json'}));
+    document.querySelector('dialog input[type=file]').files=transfer.files;
+  },manifest);
+  await reviewer.click('查看清单');
+  await reviewer.wait('逐项列出交出物品和数量');
+  await reviewer.click('确认安装');
+  await reviewer.wait('已停用');
+  await reviewer.click('启用');
+  await reviewer.wait('已启用，可从工作台或原生对话派发目标');
+  await reviewer.click('工作台首页');
+  await nativeGoal(page,reviewer,goal,'待授权 2');
+  reviewer=await seat(app,page,'企业 · 复核人');
+  await authorize(reviewer,goal,'合成移交清单：水杯 12 个。');
+  let analyst=await seat(app,page,'企业 · 分析员');
+  await authorize(analyst,goal,'合成接收清单：水杯 12 个。');
+  await shareDraft(analyst);
+  reviewer=await seat(app,page,'企业 · 复核人');
+  await shareDraft(reviewer);
+  await reviewer.click('验收这份报告');
+  await reviewer.click('确认验收');
+  const version=await receipt(reviewer);
+  await reviewer.click('Agent 插件');
+  await until(()=>reviewer.run(()=>{
+    const row=[...document.querySelectorAll('.row')].find(r=>r.textContent.includes('handoff-review'));
+    const stop=row && [...row.querySelectorAll('button')].find(b=>b.textContent==='停用');
+    if(stop)stop.click();
+    return Boolean(stop);
+  }),'已安装 Agent 缺少停用入口');
+  await reviewer.wait('已停止接收新目标');
+  await reviewer.click('工作台首页');
+  await reviewer.wait('分发协作目标');
+  await reviewer.run(g=>{document.querySelector('.desk-composer input').value=g;},goal);
+  await reviewer.click('分发协作目标');
+  await reviewer.wait('匹配的 Agent 已停用');
+  analyst=await seat(app,page,'企业 · 分析员');
+  await openReport(analyst,goal);
+  assert.equal(await receipt(analyst),version);
+  console.log('Agent 插件文件安装、启用、原生对话派单、两席位授权执行、停用拒绝新任务与旧回执回读通过。');
+}
 async function registerReleaseRole(g,role) {
   await g.click('我的能力');
   await g.wait('我在发布核对中的职责');
@@ -444,6 +492,7 @@ async function main() {
     await seat(app,page,'企业 · 分析员');
     assert.equal(await receipt(analyst),version);
     await releaseCheck(app,page,'核对本次合成发布的变更和测试结果，告诉我哪项缺验证。');
+    await exerciseAgentPlugin(app,page,receipt);
     if (process.argv.includes('--compare-manual')) await manualReleaseBaseline(app,page);
     let family=await seat(app,page,'家庭 · 成员一');
     await login(family,state,'alice');

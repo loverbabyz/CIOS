@@ -105,6 +105,9 @@ def assemble(mission, member, *, content=True):
         return result
     if mission.plan_digest:
         result["model"] = mission.model_name
+    if mission.agent_plugin_id:
+        package = mission.agent_plugin
+        result["agentPlugin"] = {"id": package.slug, "version": package.version, "name": package.manifest["name"]}
     if mission.model_name.startswith("DSH · "):
         result["providerConsent"] = mission.model_digest
     if mission.diagnostic_component_id:

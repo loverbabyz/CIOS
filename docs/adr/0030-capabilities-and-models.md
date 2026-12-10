@@ -1,6 +1,6 @@
 ---
 title: 企业能力分发与 DSH 模型配置
-subtitle: CIOS 桌面基座 0.3.0 · 工作台 0.10.0
+subtitle: CIOS 桌面基座 0.3.0 · 工作台 0.11.0
 template: doc
 theme: blueprint
 lang: zh
@@ -22,7 +22,7 @@ CIOS 把人的目标、成员的分工与授权、运行证据和签收版本关
 
 开发者可复用两层接口。业务分发层在 `cios/capability_router.py` 以 `matches`、`dispatch`、`plan` 接入目标匹配、分发和计划展示，共用任务、席位与签收机制。执行组件用 `cios/v1alpha1` 清单声明版本、能力、数据格式及运行权限，例子在 `components/digital-key/0.5.0/manifest.json`。桌面扩展另由 DSH 的 Cordis 插件生命周期管理。
 
-当前企业业务目录在源码中静态登记了两项。新增第三项业务仍需实现处理器、注册并发布。工作台尚无统一的业务 Agent 安装与启停页，分发、分析、验证三个角色也未封装成三个可独立安装的插件。
+工作台的「Agent 插件」列出当前空间的场景。两个内置场景沿用专用处理器，其他成员模型协作可通过独立清单安装。分发、分析和验证是诊断流程内部的角色，空间创建者以整项场景为单位启停。[场景调度与插件契约](0031-agent-scheduler.html)
 
 ## 从一句话发起核对
 

@@ -12,6 +12,7 @@ from django.utils.crypto import salted_hmac
 
 from . import diagnostic_agents, dkra, local_model
 from .api import endpoint, fields, reply
+from .agent_plugins import builtin_enabled
 from .execution import invoke_data, run_data
 from .missions import assemble, brief, eligible_runs, lookup, proof_for
 from .models import AuditEvent, ComponentVersion, Mission, MissionSeat, Space
@@ -49,6 +50,8 @@ def preview(request, space_id):
     owner = roster(space_id, request.user, [peer])
     if not owner:
         return reply(request, event, 404)
+    if not builtin_enabled(space_id, "digital-key-diagnosis"):
+        return reply(request, event, 409)
     goal = data["goal"].strip()
     try:
         route = local_model.selected(request.user.pk)
@@ -95,6 +98,8 @@ def publish(request, space_id):
             or not route.supported):
         return reply(request, event, 409)
     if not Mission.objects.filter(creator=owner, request_key=key).exists():
+        if not builtin_enabled(space_id, "digital-key-diagnosis"):
+            return reply(request, event, 409)
         status = local_model.ticket_status(owner.user_id, route, plan.get("modelGrant", ""))
         if status != 200:
             return reply(request, event, status)

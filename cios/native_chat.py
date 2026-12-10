@@ -150,15 +150,16 @@ def dispatch(chat, message, goal, cancelled):
                         r"签收了吗|是否已签收|轮到谁了|我该做什么|我的下一步)[？?。！! ]*", goal):
             return record(200, "这条对话还没有目标。请先描述要协作完成的事，或从已有报告打开进度对话。",
                           event="chat.progress")
-    options = capability_router.route(goal)
-    if len(options) > 1:
-        return record(409, capability_router.REASONS["ambiguous"])
-    if options:
-        status, item = options[0].dispatch(owner, key, goal, authorized, mission_id=target)
+    scheduled = capability_router.schedule(owner, key, goal, authorized, mission_id=target)
+    if scheduled is not None:
+        status, item = scheduled
         if isinstance(item, Mission):
             return receipt(item, status)
         reason = item.get("reason") if item else None
-        return record(status, capability_router.REASONS.get(reason, expired if status == 404 else "目标暂未发布，请稍后重试。"))
+        message = capability_router.REASONS.get(reason, expired if status == 404 else "目标暂未发布，请稍后重试。")
+        if reason == "ambiguous":
+            message += " 匹配项：" + "、".join(item["matches"])
+        return record(status, message)
     seats = participants()
     if len(seats) < 2:
         return record(409, "协作空间还需要一位已加入的成员。")

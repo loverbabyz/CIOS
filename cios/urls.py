@@ -1,7 +1,7 @@
 from django.urls import path
 from django.conf import settings
 
-from . import capability_router, release_checks
+from . import agent_plugins, capability_router, release_checks
 from . import api, host_model, native_chat, decision_plans, decision_tasks, decisions, diagnostic_agents, diagnostic_cases, diagnostic_goals, diagnostic_retests, execution, group_tasks, missions, personal, planning, releases, reminders, sharing, web
 
 urlpatterns = [
@@ -12,6 +12,7 @@ urlpatterns = [
     path("api/groups/<uuid:space_id>/diagnoses/cases/search", diagnostic_cases.search),
     path("api/groups/<uuid:space_id>/diagnoses/cases/<uuid:item_id>/<slug:citation>", diagnostic_cases.source),
     path("api/groups/<uuid:space_id>/capabilities/dispatch", capability_router.dispatch),
+    path("api/groups/<uuid:space_id>/agent-plugins", agent_plugins.catalog),
     path("api/groups/<uuid:space_id>/release-role", release_checks.role),
     path("api/groups/<uuid:space_id>/missions/<uuid:item_id>/release/authorize", release_checks.authorize),
     path("api/groups/<uuid:space_id>/diagnoses/preview", diagnostic_goals.preview),

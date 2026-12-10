@@ -259,6 +259,21 @@ class FirstSlotDelegation(models.Model):
         ]
 
 
+class WorkspaceAgent(models.Model):
+    workspace = models.ForeignKey(SharedWorkspace, on_delete=models.CASCADE)
+    slug = models.CharField(max_length=64)
+    version = models.CharField(max_length=32)
+    manifest = models.JSONField()
+    enabled = models.BooleanField(default=False)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["workspace", "slug", "version"], name="agent_package_version"),
+            models.UniqueConstraint(fields=["workspace", "slug"], condition=models.Q(enabled=True),
+                                    name="agent_one_enabled_version"),
+        ]
+
+
 class Mission(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     creator = models.ForeignKey(Membership, on_delete=models.PROTECT)
@@ -271,6 +286,7 @@ class Mission(models.Model):
     model_digest = models.CharField(max_length=64, blank=True)
     model_name = models.CharField(max_length=430, blank=True)
     diagnostic_component = models.ForeignKey(ComponentVersion, null=True, on_delete=models.PROTECT)
+    agent_plugin = models.ForeignKey(WorkspaceAgent, null=True, on_delete=models.PROTECT)
     accepted_version = models.CharField(max_length=64, blank=True)
     accepted_at = models.DateTimeField(null=True)
 

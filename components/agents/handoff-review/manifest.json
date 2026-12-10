@@ -1,0 +1,14 @@
+{
+  "apiVersion": "cios.agent/v1",
+  "kind": "Agent",
+  "id": "handoff-review",
+  "version": "1.0.0",
+  "name": "交接核验 Agent",
+  "description": "交接双方分别核对物品和数量，各自复核后由发起人签收。",
+  "triggers": ["交接核验", "核对交接"],
+  "runtime": "member-model/v1",
+  "steps": [
+    {"task": "核对交出清单的物品和数量", "criterion": "逐项列出交出物品和数量，以本人的清单为依据"},
+    {"task": "核对接收清单的物品和数量", "criterion": "逐项列出收到的物品和数量，以本人的清单为依据"}
+  ]
+}

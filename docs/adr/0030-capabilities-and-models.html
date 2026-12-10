@@ -1047,7 +1047,7 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 <button class="am-export-item" type="button" role="menuitem" data-export="pdf" aria-describedby="am-export-pdf-note"><span>保存为 PDF</span><small class="am-export-note" id="am-export-pdf-note" aria-hidden="true"></small></button>
 </div>
 <main class="am-doc">
-<header class="am-head"><h1>企业能力分发与 DSH 模型配置</h1><p class="am-sub">CIOS 桌面基座 0.3.0 · 工作台 0.10.0</p><div class="am-intro am-md"><div class="am-md"><p>工作台复用 DSH 自带的模型设置。成员可把已配置的提供方用于协作。企业目标新增发布核对，能逐条指出哪项变更缺少测试，以及谁可以补证。</p>
+<header class="am-head"><h1>企业能力分发与 DSH 模型配置</h1><p class="am-sub">CIOS 桌面基座 0.3.0 · 工作台 0.11.0</p><div class="am-intro am-md"><div class="am-md"><p>工作台复用 DSH 自带的模型设置。成员可把已配置的提供方用于协作。企业目标新增发布核对，能逐条指出哪项变更缺少测试，以及谁可以补证。</p>
 </div></div></header>
 <div class="am-doc-layout am-doc-layout--rail-end">
 <nav class="am-toc" aria-label="目录" data-side="end" data-flow="in"><details class="am-outline"><summary aria-label="目录"><span class="am-ticks" aria-hidden="true"><i class="am-tick" data-id="A" data-title="A · Agent、工具和桌面插件在哪里管理"></i><i class="am-tick" data-id="B" data-title="B · 从一句话发起核对"></i><i class="am-tick" data-id="C" data-title="C · 两份清单如何核对"></i><i class="am-tick" data-id="D" data-title="D · 在这台 Mac 上更换离线模型"></i><i class="am-tick" data-id="E" data-title="E · 选择 DSH 提供方的模型"></i><i class="am-tick" data-id="F" data-title="F · 实现与复验"></i></span></summary><ol class="am-outline-list"><li><a href="#panel-A">A · Agent、工具和桌面插件在哪里管理</a></li><li><a href="#panel-B">B · 从一句话发起核对</a></li><li><a href="#panel-C">C · 两份清单如何核对</a></li><li><a href="#panel-D">D · 在这台 Mac 上更换离线模型</a></li><li><a href="#panel-E">E · 选择 DSH 提供方的模型</a></li><li><a href="#panel-F">F · 实现与复验</a></li></ol></details></nav>
@@ -1090,7 +1090,7 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 </tr>
 </tbody></table></div>
 <p>开发者可复用两层接口。业务分发层在 <code>cios/capability_router.py</code> 以 <code>matches</code>、<code>dispatch</code>、<code>plan</code> 接入目标匹配、分发和计划展示，共用任务、席位与签收机制。执行组件用 <code>cios/v1alpha1</code> 清单声明版本、能力、数据格式及运行权限，例子在 <code>components/digital-key/0.5.0/manifest.json</code>。桌面扩展另由 DSH 的 Cordis 插件生命周期管理。</p>
-<p>当前企业业务目录在源码中静态登记了两项。新增第三项业务仍需实现处理器、注册并发布。工作台尚无统一的业务 Agent 安装与启停页，分发、分析、验证三个角色也未封装成三个可独立安装的插件。</p>
+<p>工作台的「Agent 插件」列出当前空间的场景。两个内置场景沿用专用处理器，其他成员模型协作可通过独立清单安装。分发、分析和验证是诊断流程内部的角色，空间创建者以整项场景为单位启停。<a href="0031-agent-scheduler.html">场景调度与插件契约</a></p>
 </div></div>
 </section>
 <section class="am-panel" id="panel-B">
@@ -1228,7 +1228,7 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 </div>
 <textarea id="am-source" hidden readonly aria-hidden="true">---
 title: 企业能力分发与 DSH 模型配置
-subtitle: CIOS 桌面基座 0.3.0 · 工作台 0.10.0
+subtitle: CIOS 桌面基座 0.3.0 · 工作台 0.11.0
 template: doc
 theme: blueprint
 lang: zh
@@ -1250,7 +1250,7 @@ CIOS 把人的目标、成员的分工与授权、运行证据和签收版本关
 
 开发者可复用两层接口。业务分发层在 `cios/capability_router.py` 以 `matches`、`dispatch`、`plan` 接入目标匹配、分发和计划展示，共用任务、席位与签收机制。执行组件用 `cios/v1alpha1` 清单声明版本、能力、数据格式及运行权限，例子在 `components/digital-key/0.5.0/manifest.json`。桌面扩展另由 DSH 的 Cordis 插件生命周期管理。
 
-当前企业业务目录在源码中静态登记了两项。新增第三项业务仍需实现处理器、注册并发布。工作台尚无统一的业务 Agent 安装与启停页，分发、分析、验证三个角色也未封装成三个可独立安装的插件。
+工作台的「Agent 插件」列出当前空间的场景。两个内置场景沿用专用处理器，其他成员模型协作可通过独立清单安装。分发、分析和验证是诊断流程内部的角色，空间创建者以整项场景为单位启停。[场景调度与插件契约](0031-agent-scheduler.html)
 
 ## 从一句话发起核对
 
