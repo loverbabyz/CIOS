@@ -18,7 +18,7 @@ function mountNativeSurface(host, {domain, session, request, features, openChat,
       <strong>CIOS</strong><span class="divider"></span><span data-title></span></div>
       <div class="account"><span data-user></span>
       <button class="link" type="button" id="identity">身份与权限</button>
-      <button class="link" type="button" id="logout">退出</button></div></div></header>
+      <button class="link" type="button" id="logout">切换账号</button></div></div></header>
       <div class="workspace"><aside><nav aria-label="空间导航"></nav></aside>
       <main class="desk" id="desk"><div class="page-head"><div><h1 id="title"></h1>
       <p class="intro" id="description"></p></div><div id="action"></div></div>

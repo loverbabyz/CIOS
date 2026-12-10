@@ -16,7 +16,7 @@ from urllib.error import HTTPError
 from smoke import LocalClient, ROOT
 
 
-LAUNCH = [str(ROOT / "启动家庭网页版.command")]
+LAUNCH = [str(ROOT / "启动家庭域服务.command")]
 
 
 @contextmanager

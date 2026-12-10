@@ -67,7 +67,7 @@ exports.apply = function apply(ctx) {
       return {enterprise:existsSync(path.join(state,'enterprise/cios.sqlite3')),family:existsSync(path.join(state,'cios.sqlite3'))};
     },
     async port(domain) {
-      if (!['enterprise','family'].includes(domain)) throw Error('未知域');
+      if (domain !== process.env.CIOS_MEMBER_DOMAIN || !['enterprise','family'].includes(domain)) throw Error('未知域');
       const state=await prepare();
       if (disposed) throw Error('域服务已停用');
       return address(domain,state);

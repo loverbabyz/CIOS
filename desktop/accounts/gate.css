@@ -1,0 +1,3 @@
+:root{color-scheme:light dark;font:14px -apple-system,BlinkMacSystemFont,sans-serif;color:CanvasText;background:Canvas}
+body{margin:0}main{max-width:320px;margin:32px auto;padding:0 24px}h1{font-size:24px;font-weight:650;margin:0}p{color:GrayText;line-height:1.5;margin:8px 0 24px}
+label{display:grid;gap:5px;margin-bottom:14px}input,select,button{font:inherit;color:inherit;border:1px solid color-mix(in srgb,CanvasText 22%,transparent);border-radius:7px;padding:8px 10px;background:Canvas}button{width:100%;background:CanvasText;color:Canvas;font-weight:600;cursor:pointer}output{display:block;min-height:1.4em;margin-top:12px}button:disabled{opacity:.6}

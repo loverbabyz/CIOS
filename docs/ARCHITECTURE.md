@@ -12,6 +12,7 @@
 | M8 主动执行 | [授权提醒](adr/0009-private-reminder-consent.md)、[后台执行与中断恢复](adr/0016-background-execution.md) |
 | 企业诊断工作台 | [分发、分析、独立验证与签收](adr/0027-three-diagnostic-agents.md)、[后续行动](adr/0024-diagnostic-followup.md)、[复测对照](adr/0025-diagnostic-retests.md) |
 | App 业务插件与多用户 | [插件注册、账户切换和空间级角色授权](adr/0033-app-feature-plugins.md) |
+| 桌面多用户身份 | [登录、账号切换、原生对话历史及插件隔离](adr/0034-desktop-identity.md) |
 | macOS 桌面宿主 | [窗口会话、域进程、持久化与离线打包](adr/0028-desktop-workbench.md) |
 
 ## M1 请求路径

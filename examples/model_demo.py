@@ -335,7 +335,8 @@ def main():
         for name, password in zip(names, passwords):
             manage("provision", name, password=password)
         from django.conf import settings
-        from desktop.browser_compat import demo_server
+        from cios.loopback import demo_server
+        from desktop_demo import open_workspace
         prefix = "cios_action" if args.action else ("cios_joint" if joint else "cios_model")
         if args.parallel:
             prefix = "cios_parallel"
@@ -360,21 +361,19 @@ def main():
                 private = "/api/spaces/" + client.request("/api/me")["space"]
                 sources.append(client.request(private + "/resources", {"text": note})["id"])
             if args.coverage:
-                item = coverage_case(clients, team, peers, sources, verify, expect_denial)
+                coverage_case(clients, team, peers, sources, verify, expect_denial)
                 if verify:
                     return
             elif joint:
                 print("正在临时空间以三名合成成员身份准备模型报告与待签议案。", flush=True)
-                item = joint_case(clients, team, peers, sources, verify, args.action, args.parallel)
+                joint_case(clients, team, peers, sources, verify, args.action, args.parallel)
                 if verify:
                     return
             elif verify:
                 workflow(left, right, outsider, team, peers[0], sources)
                 return
             if not verify:
-                address = f"http://127.0.0.1:{port}/workbench/"
                 if joint:
-                    address += "#mission/" + team.rsplit("/", 1)[-1] + "/" + item
                     if args.coverage:
                         print("Alice 点「让 Agent 拆分」选 3 项，查看缺失的退库登记。补正第 4 项或重新拆成 4 项，通过核对后发布。")
                     elif args.parallel:
@@ -382,15 +381,14 @@ def main():
                     elif args.action:
                         print("Alice 点「转为执行任务」。Bob 或 Chen 认领、开始执行，运行 synthetic-lines 核对四条合成补货登记，提交后由 Alice 验收。")
                     else:
-                        print("使用三个浏览器个人资料打开同一地址。Alice、Bob 可先同意，Chen 可要求写明补货负责人。")
+                        print("三位成员依次登录桌面。Alice、Bob 可先同意，Chen 可要求写明补货负责人。")
                 elif args.prepare_correction:
                     print("正在临时空间模拟初次授权、分享和退回，使用本机模型准备合成案例。", flush=True)
-                    item = workflow(left, right, outsider, team, peers[0], sources, stop_at_correction=True)
-                    address += "#mission/" + team.rsplit("/", 1)[-1] + "/" + item
-                    print("用两个浏览器个人资料分别登录。Bob 点「补正我的结论」，Alice 验收重新分享的报告。")
+                    workflow(left, right, outsider, team, peers[0], sources, stop_at_correction=True)
+                    print("两位成员依次登录桌面。Bob 点「补正我的结论」，Alice 验收重新分享的报告。")
                 else:
                     print("两份合成材料已就绪。Alice 点「用大模型拆解目标」，仅勾选 Bob。建议输入：", GOAL)
-                print("模型协作工作台 ", address)
+                open_workspace(ROOT, temp)
                 for name, password in zip(names if args.coverage else names[:-1], passwords):
                     print(name, password)
                 print("Control-C 清理本次演示。", flush=True)

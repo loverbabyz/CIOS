@@ -1,6 +1,6 @@
 {
   "name": "cios-accounts",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "private": true,
   "description": "CIOS 多用户账户",
   "main": "./host.cjs",

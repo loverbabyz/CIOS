@@ -77,8 +77,8 @@ def main():
     os.environ.update(CIOS_STATE_DIR=str(state), CIOS_SECRET_KEY=key)
     if subprocess.run([sys.executable, "manage.py", "migrate", "--check"]).returncode:
         raise SystemExit("请按 README 中的升级步骤备份个人实例并完成迁移。")
-    print("请在浏览器打开下方 Starting development server at 显示的地址。按 Control-C 停止服务。", flush=True)
-    os.execv(sys.executable, [sys.executable, "-m", "desktop.browser_compat", str(args.port)])
+    print("家庭域 JSON 服务已准备。按 Control-C 停止。", flush=True)
+    os.execv(sys.executable, [sys.executable, "manage.py", "runfamily", f"127.0.0.1:{args.port}", "--noreload"])
 
 
 if __name__ == "__main__":

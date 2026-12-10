@@ -118,7 +118,8 @@ def main():
         component = manage("component", "register", str(PROFILE), str(args.wheel.resolve()))
         manage("component", "allow", component, "demo-analyst")
         from django.conf import settings
-        from desktop.browser_compat import demo_server
+        from cios.loopback import demo_server
+        from desktop_demo import open_workspace
         kind = "goal" if args.goal else "task"
         settings.SESSION_COOKIE_NAME = "cios_ble_" + kind + "_session"
         settings.CSRF_COOKIE_NAME = "cios_ble_" + kind + "_csrf"
@@ -141,8 +142,6 @@ def main():
                     path = prepare_case(reviewer, analyst, team, member)
                     if args.retest or args.cases:
                         verify_action(reviewer, analyst, path, member, reviewer.request(path)["receipt"])
-                    _, _, _, group, _, mission = path.split("/")
-                    route = f"mission/{group}/{mission}"
                     if args.cases:
                         from diagnostic_goal_case import CONSENT
                         again = reviewer.request(path + "/diagnosis/retest", {
@@ -151,17 +150,12 @@ def main():
                         run = analyst.request(second + "/diagnosis/authorize", {"revision": "1", "input": "example-start", "consent": CONSENT})
                         assert run["status"] == "succeeded"
                         reviewer.request(second + "/accept-report", {"reportVersion": reviewer.request(second)["reportVersion"]})
-                        route = f"cases/{group}"
-                else:
-                    route = "goals"
             else:
                 path, version = prepare(reviewer, analyst)
                 if checking:
                     verify(reviewer, analyst, path, version, component)
                     return
-                _, _, _, group, _, mission = path.split("/")
-                route = f"mission/{group}/{mission}"
-            print(f"企业诊断工作台  http://127.0.0.1:{port}/workbench/#{route}")
+            open_workspace(ROOT, temp, enterprise=True)
             for name, password in accounts.items():
                 print(name, password)
             start = "复核人先点「用自然语言发起诊断」。" if args.goal else "分析员认领任务后运行组件。"
@@ -173,7 +167,7 @@ def main():
                 start = "复核人先点「发起行动后复测」。"
             if args.cases:
                 start = "任选一位成员登录，在「诊断经验」选择问题即可查询。"
-            print("Control-C 关闭本轮演示。" + start + "两人用独立浏览器个人资料登录。", flush=True)
+            print("Control-C 关闭本轮演示。" + start + "两人在桌面中切换账号。", flush=True)
             try:
                 Event().wait()
             except KeyboardInterrupt:

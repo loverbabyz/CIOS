@@ -87,7 +87,8 @@ def main():
         for name in ("demo-alice", "demo-bob"):
             manage("component", "allow", component, name)
         from django.conf import settings
-        from desktop.browser_compat import demo_server
+        from cios.loopback import demo_server
+        from desktop_demo import open_workspace
         settings.SESSION_COOKIE_NAME = "cios_workbench_demo_session"
         settings.CSRF_COOKIE_NAME = "cios_workbench_demo_csrf"
         with demo_server() as port:
@@ -95,8 +96,8 @@ def main():
             if args.verify:
                 verify(users, runs, group, goal)
                 return
-            print(f"临时协作演示  http://127.0.0.1:{port}/workbench/#mission/{group}/{goal}")
-            print("请在不同浏览器个人资料中分别登录。Alice 与 Bob 各自提交证据，Alice 验收。第三位同组成员无权读取本目标。")
+            open_workspace(ROOT, state)
+            print("请在桌面切换账号。Alice 与 Bob 各自提交证据，Alice 验收。第三位同组成员无权读取本目标。")
             for name, password in accounts.items():
                 print(f"{name}  {password}")
             print("以上均为本次临时演示账号。按 Control-C 停止并清理本次数据。", flush=True)

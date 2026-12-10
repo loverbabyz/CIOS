@@ -15,7 +15,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--wheel", required=True, type=Path, help="Reviewed Digital Key 0.5.0 wheel")
     parser.add_argument("--previous-wheel", required=True, type=Path, help="Reviewed Digital Key 0.2.0 wheel")
-    parser.add_argument("--with-model", action="store_true", help="Include real GGUF inference and browser model workflow")
+    parser.add_argument("--with-model", action="store_true", help="Include real GGUF and domain collaboration workflows")
+    parser.add_argument("--app", type=Path, help="Also verify identity isolation in the installed macOS desktop")
     args = parser.parse_args()
     current, prior = (str(p.resolve(strict=True)) for p in (args.wheel, args.previous_wheel))
     python = str(ROOT / ".venv/bin/python")
@@ -25,20 +26,17 @@ def main():
         "smoke", "smoke_personal", "smoke_groups", "smoke_releases", "smoke_reminders", "smoke_family_install")]
     commands += [[python, "tests/smoke_dkra.py", "--wheel", current, "--previous-wheel", prior],
                  [python, "tests/smoke_enterprise_install.py", "--wheel", current],
-                 [str(ROOT / "体验协作工作台.command"), "--verify"], ["node", "tests/browser_family.cjs"]]
+                 [str(ROOT / "体验协作工作台.command"), "--verify"]]
     if args.with_model:
         commands.extend([[str(ROOT / "体验验收补正.command"), "--verify"], [str(ROOT / "体验三人会签.command"), "--verify"],
-                         ["node", "tests/browser_decision.cjs"],
-                         [str(ROOT / "体验议案任务.command"), "--verify"], ["node", "tests/browser_decision.cjs", "--action"],
-                         [str(ROOT / "体验并行子任务.command"), "--verify"], ["node", "tests/browser_decision.cjs", "--parallel"],
-                         [str(ROOT / "体验议案漏项补正.command"), "--verify"], ["node", "tests/browser_decision.cjs", "--coverage"],
+                         [str(ROOT / "体验议案任务.command"), "--verify"],
+                         [str(ROOT / "体验并行子任务.command"), "--verify"],
+                         [str(ROOT / "体验议案漏项补正.command"), "--verify"],
                          [str(ROOT / "体验企业诊断协作.command"), "--wheel", current, "--verify"],
-                         ["node", "tests/browser_decision.cjs", "--diagnostic", "--wheel", current],
                          [str(ROOT / "体验自然语言诊断.command"), "--wheel", current, "--verify"],
-                         ["node", "tests/browser_decision.cjs", "--diagnostic-goal", "--wheel", current],
-                         ["node", "tests/browser_decision.cjs", "--diagnostic-agents", "--wheel", current],
-                         ["node", "tests/browser_decision.cjs", "--scheduler", "--wheel", current],
                          [python, "tests/smoke_agent_recovery.py"]])
+    if args.app:
+        commands.append(["node", "desktop/test_identity_desktop.cjs", str(args.app.resolve(strict=True))])
     with tempfile.TemporaryDirectory(prefix="cios-release-check-") as state:
         env = dict(os.environ, CIOS_STATE_DIR=state, CIOS_SECRET_KEY=secrets.token_urlsafe(40),
                    CIOS_TEST_MODEL="1" if args.with_model else "0", CIOS_TRUST_DOMAIN="local", CIOS_TEST_PYTHON=python, PYTHONDONTWRITEBYTECODE="1")

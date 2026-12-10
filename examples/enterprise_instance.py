@@ -120,7 +120,7 @@ def main():
             parser.error("端口须在 1 到 65535 之间。")
         if subprocess.run([sys.executable, "manage.py", "migrate", "--check"]).returncode:
             raise SystemExit("请先备份企业实例，再运行 examples/enterprise_instance.py migrate。")
-        os.execv(sys.executable, [sys.executable, "-m", "desktop.browser_compat", str(args.port)])
+        os.execv(sys.executable, [sys.executable, "manage.py", "runserver", f"127.0.0.1:{args.port}", "--noreload"])
     demo(domain)
 
 

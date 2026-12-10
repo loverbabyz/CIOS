@@ -1198,8 +1198,8 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 <div class="am-md"><p>模型目录包含 GGUF、许可证和六个固定摘要的推理 wheels。已有 CIOS 安装的 .local/inference 可直接使用。四个 CIOS 运行依赖可通过 --wheelhouse 指定离线目录。企业提供独立的 Digital Key wheel。构建工具检查 DSH 发行版签名及归档摘要，结束前对 CIOS.app 执行本机 ad-hoc 签名和严格校验。</p>
 <p>在已安装 playwright-core 的环境，从仓库根目录复验。若模块位于共享运行时，将 NODE_PATH 指向其 node_modules。</p>
 </div>
-<figure class="am-codeblock"><figcaption class="am-code-head"><span class="am-code-title"></span><span class="am-code-lang">sh</span><button class="am-code-copy" type="button" data-am="copy-code" data-done="已复制 ✓" data-failed="复制失败">复制</button></figcaption><pre class="am-code"><code data-lang="sh"><span class="am-ln">node desktop/acceptance.cjs dist/CIOS-darwin-arm64/CIOS.app /path/to/digital_key_reliability-0.5.0-py3-none-any.whl</span><span class="am-ln">python3 -B desktop/test_launch.py</span></code></pre></figure>
-<div class="am-md"><p>在有局域网的 Mac 上，给桌面验收命令加上 <code>--check-lan</code> 可在一次性配置中开启连接、检查二维码并关闭连接。</p>
+<figure class="am-codeblock"><figcaption class="am-code-head"><span class="am-code-title"></span><span class="am-code-lang">sh</span><button class="am-code-copy" type="button" data-am="copy-code" data-done="已复制 ✓" data-failed="复制失败">复制</button></figcaption><pre class="am-code"><code data-lang="sh"><span class="am-ln">node desktop/test_identity_desktop.cjs dist/CIOS-darwin-arm64/CIOS.app</span><span class="am-ln">python3 -B desktop/test_launch.py</span></code></pre></figure>
+<div class="am-md"><p>桌面 0.6.0 的验收会在临时家庭域创建两个账号，检查原生对话、业务插件和重启隔离。之前版本的局域网专项记录保留在 PROGRESS.md。</p>
 <p>本次交付针对本地 Mac。Apple 公证、Windows、Linux 和实车诊断效果需独立验收。</p>
 </div></div>
 </section>
@@ -1338,11 +1338,11 @@ npm --prefix desktop run build:mac -- --model-assets /path/to/model-assets
 在已安装 playwright-core 的环境，从仓库根目录复验。若模块位于共享运行时，将 NODE_PATH 指向其 node_modules。
 
 ```sh
-node desktop/acceptance.cjs dist/CIOS-darwin-arm64/CIOS.app /path/to/digital_key_reliability-0.5.0-py3-none-any.whl
+node desktop/test_identity_desktop.cjs dist/CIOS-darwin-arm64/CIOS.app
 python3 -B desktop/test_launch.py
 ```
 
-在有局域网的 Mac 上，给桌面验收命令加上 `--check-lan` 可在一次性配置中开启连接、检查二维码并关闭连接。
+桌面 0.6.0 的验收会在临时家庭域创建两个账号，检查原生对话、业务插件和重启隔离。之前版本的局域网专项记录保留在 PROGRESS.md。
 
 本次交付针对本地 Mac。Apple 公证、Windows、Linux 和实车诊断效果需独立验收。
 </textarea>

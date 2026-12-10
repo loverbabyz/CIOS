@@ -115,10 +115,10 @@ npm --prefix desktop run build:mac -- --model-assets /path/to/model-assets
 在已安装 playwright-core 的环境，从仓库根目录复验。若模块位于共享运行时，将 NODE_PATH 指向其 node_modules。
 
 ```sh
-node desktop/acceptance.cjs dist/CIOS-darwin-arm64/CIOS.app /path/to/digital_key_reliability-0.5.0-py3-none-any.whl
+node desktop/test_identity_desktop.cjs dist/CIOS-darwin-arm64/CIOS.app
 python3 -B desktop/test_launch.py
 ```
 
-在有局域网的 Mac 上，给桌面验收命令加上 `--check-lan` 可在一次性配置中开启连接、检查二维码并关闭连接。
+桌面 0.6.0 的验收会在临时家庭域创建两个账号，检查原生对话、业务插件和重启隔离。之前版本的局域网专项记录保留在 PROGRESS.md。
 
 本次交付针对本地 Mac。Apple 公证、Windows、Linux 和实车诊断效果需独立验收。

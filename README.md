@@ -6,11 +6,11 @@ CIOS 桌面基座 0.3.0 在「设置 → 模型」管理提供方和默认模型
 
 ## macOS 桌面版
 
-Apple Silicon 的桌面离线包为 `CIOS-desktop-0.5.0-macOS-arm64.zip`。解压后可将 `CIOS.app` 拖到「应用程序」并打开，Python 与本机推理模型随 App 提供。完整离线模型需要 macOS 26 或更高版本。
+Apple Silicon 的桌面离线包为 `CIOS-desktop-0.6.0-macOS-arm64.zip`。解压后可将 `CIOS.app` 拖到「应用程序」并打开，Python 与本机推理模型随 App 提供。完整离线模型需要 macOS 26 或更高版本。
 
-从源码完成桌面构建后，可在仓库根目录用 `ditto -c -k --keepParent dist/CIOS-darwin-arm64/CIOS.app dist/CIOS-desktop-0.5.0-macOS-arm64.zip` 生成同格式的安装包。
+从源码完成桌面构建后，可在仓库根目录用 `ditto -c -k --keepParent dist/CIOS-darwin-arm64/CIOS.app dist/CIOS-desktop-0.6.0-macOS-arm64.zip` 生成同格式的安装包。
 
-双击 `CIOS.app`，从 DSH 侧栏进入「CIOS 工作台」，选域并登录自己的账号。打开「身份与权限」可查看本人在各空间的角色和工具调用许可。切换身份需要重新认证。首次使用会创建家庭体验空间，Dock 菜单可连接已有 CIOS 目录。
+双击 `CIOS.app`，先选域并登录自己的账号，应用会打开本人的 DSH 桌面。打开「身份与权限」可查看本人在各空间的角色和工具调用许可。在工作台或对话输入框旁点「切换账号」即可更换整个桌面。详见[桌面身份与历史](docs/adr/0034-desktop-identity.html)。首次使用会创建家庭体验空间，Dock 菜单可连接已有 CIOS 目录。全新安装的家庭体验账号为 `synthetic-alice` 和 `synthetic-bob`，初始密码分别保存在 `~/Library/Application Support/CIOS/DSH/workspace/config/alice.password` 与同目录下的 `bob.password`。
 
 空间创建者可在「空间与成员」将已加入的成员设为 Agent 管理员，或撤销该角色。管理员可管理本空间的 Agent 目录，每次工具调用、资料共享和报告签收仍遵循各自的授权。家庭和企业账号分别认证。[账号、角色与插件设计](docs/adr/0033-app-feature-plugins.html)
 
@@ -20,7 +20,7 @@ Apple Silicon 的桌面离线包为 `CIOS-desktop-0.5.0-macOS-arm64.zip`。解�
 
 在「工作台首页」选定空间，点击「打开原生协作对话」，直接输入目标。例如「请从手机钥匙连接日志里找出超时线索，交给我复核」。基座选择的离线模型可直接用于新的桌面协作。使用外部模型时，发起人在首页点「协作模型授权」并确认提供方。输入框旁的「CIOS 工作台」可返回成员待办。成员可在授权窗口点「新增本次资料」，保存后核对原文，再确认授权、复核结果。发起人签收当前版本。分发后可在原对话问“签收了吗”。已有目标从「协作目标 → 查看报告 → 在对话中查看进度」进入，回复显示当前阶段、本人待办和有效回执。[对话与授权设计](docs/adr/0029-native-conversation.md) · [离线图解](docs/adr/0029-native-conversation.html)
 
-CIOS 运行完整 DSH Desktop NEXT 主进程、Cordis Host 和客户端，用独立插件注册域服务、侧栏导航与主面板。成员直接在 DSH 主窗口中授权、执行和签收。应用业务模块位于 `cios_app/`，与对应桌面插件在 `desktop/distribution.json` 中关联。Django 仅装入这些模块声明的 JSON 服务。独立运行 `manage.py runserver` 提供 API；原有双击启动器会额外启动兼容浏览器客户端。完整构建内含本机 Python 和离线 Qwen。企业诊断使用部署方持有的 Digital Key 0.5.0 wheel。[桌面构建与体验](docs/adr/0028-desktop-workbench.md) · [离线图解](docs/adr/0028-desktop-workbench.html)
+CIOS 运行完整 DSH Desktop NEXT 主进程、Cordis Host 和客户端，用独立插件注册域服务、侧栏导航与主面板。成员直接在 DSH 主窗口中授权、执行和签收。应用业务模块位于 `cios_app/`，与对应桌面插件在 `desktop/distribution.json` 中关联。Django 仅装入这些模块声明的 JSON 服务。独立运行 `manage.py runserver` 提供 API；交互由桌面 App 提供。完整构建内含本机 Python 和离线 Qwen。企业诊断使用部署方持有的 Digital Key 0.5.0 wheel。[桌面构建与体验](docs/adr/0028-desktop-workbench.md) · [离线图解](docs/adr/0028-desktop-workbench.html)
 
 ## 企业工作台的 Digital Key BLE 诊断
 
@@ -48,9 +48,9 @@ CIOS 运行完整 DSH Desktop NEXT 主进程、Cordis Host 和客户端，用独
 
 双击「体验验收补正.command」可直接进入一份待补正的合成报告。Bob 从自己的收件箱核对原文、补上号码布数量并重新分享，Alice 签收新版。运行 `./体验验收补正.command --verify` 可自动验收同一流程。操作步骤见[模型协作图解](docs/MODEL_ACCEPTANCE.html)。
 
-家庭及企业工作台均可选择「用大模型拆解目标」。发起人确认分工后，每位成员授权一份自己的文本。最后一人确认后，离线任务由本机服务在后台执行，关闭网页或登出后仍可继续。若服务中断，重启同一实例即可恢复。成员也可授权复核 Agent 对照草稿与原文，查看建议和逐字引述。只有本人能预览和发布结果，发起人验收当前报告。随包离线模型为 Qwen2.5-1.5B-Instruct Q4_K_M。桌面可在基座「设置 → 模型」改选模型，使用外部提供方的任务执行期间需保持桌面应用运行。
+家庭及企业工作台均可选择「用大模型拆解目标」。发起人确认分工后，每位成员授权一份自己的文本。最后一人确认后，离线任务由本机服务在后台执行，服务在线时可在成员登出后继续。若服务中断，重启同一实例即可恢复。成员也可授权复核 Agent 对照草稿与原文，查看建议和逐字引述。只有本人能预览和发布结果，发起人验收当前报告。随包离线模型为 Qwen2.5-1.5B-Instruct Q4_K_M。桌面可在基座「设置 → 模型」改选模型，使用外部提供方的任务执行期间需保持桌面应用运行。
 
-在模型版发行包完成基础安装后运行 `.venv/bin/python scripts/install_model.py`。双击「体验模型协作.command」即可用预置合成材料从头操作。命令加 `--verify` 验证真实模型，用 `--ios-simulator UDID` 或 `--ssh-peer HOST` 让第二端参与同一流程。完整验收命令加 `--with-model` 会运行真实模型、浏览器流程和临时企业服务的中断恢复用例。恢复用例使用实际 150 秒领取期限。安装平台、材料和验收证据见[中文体验说明](docs/MODEL_ACCEPTANCE.md)和[离线图解](docs/MODEL_ACCEPTANCE.html)。
+在模型版发行包完成基础安装后运行 `.venv/bin/python scripts/install_model.py`。双击「体验模型协作.command」即可用预置合成材料从头操作。命令加 `--verify` 验证真实模型，用 `--ios-simulator UDID` 或 `--ssh-peer HOST` 让第二端参与同一流程。完整验收命令加 `--with-model` 会运行真实模型和临时企业服务的中断恢复用例。恢复用例使用实际 150 秒领取期限。安装平台、材料和验收证据见[中文体验说明](docs/MODEL_ACCEPTANCE.md)和[离线图解](docs/MODEL_ACCEPTANCE.html)。
 
 
 CIOS 本地版提供私人空间、定向只读共享、受限组件执行、个人资料库及家庭与团队任务。你也可以为自己的待办设定有次数上限的站内提醒，确认后生效，随时可暂停或撤回。所有演示请使用合成数据。
@@ -61,24 +61,15 @@ CIOS 本地版提供私人空间、定向只读共享、受限组件执行、个
 
 在企业工作台的「协作目标」中选择「三个 Agent 协作诊断」。只需描述诊断目标，分发 Agent 会选择有许可的成员和工具。分析员同意后，分析与独立证据验证自动执行，发起人核对当前报告后签收。[模块设计索引](docs/ARCHITECTURE.md) · [流程和验收图解](docs/adr/0027-three-diagnostic-agents.html)
 
-个人域与企业域都提供 `/workbench/`。打开「空间与成员」创建或加入空间，随后在「协作目标」点名参与者。每人可以在「我的能力」运行自己获准使用的组件，预览允许他人看到的指标，再向目标提交结论。「需要我处理」显示待提交项、成员遇到的阻碍和待验收报告。发起人只可验收当前全员完成的版本。
+家庭域与企业域均从桌面登录。打开「空间与成员」创建或加入空间，随后在「协作目标」点名参与者。每人可以在「我的能力」运行自己获准使用的组件，预览允许他人看到的指标，再向目标提交结论。「需要我处理」显示待提交项、成员遇到的阻碍和待验收报告。发起人只可验收当前全员完成的版本。
 
-希望马上走完流程时，双击「体验协作工作台.command」。终端会显示三位临时合成用户的登录信息及目标地址。演示库独立，退出时清理。操作和证据字段见[协作工作台图解](docs/WORKBENCH_ACCEPTANCE.html)，客户端契约见[ADR 0014](docs/adr/0014-workspace-missions.md)。
+希望马上走完流程时，双击「体验协作工作台.command」。终端会显示三位临时合成用户的登录信息并打开独立桌面。演示库独立，退出时清理。操作和证据字段见[协作工作台图解](docs/WORKBENCH_ACCEPTANCE.html)，客户端契约见[ADR 0014](docs/adr/0014-workspace-missions.md)。
 
-在已安装 Chrome 和 playwright-core 的验证机，使用 `.venv/bin/python scripts/verify_local.py --wheel /path/to/0.5.0.whl --previous-wheel /path/to/0.2.0.whl` 完整复验。命令从本包的虚拟环境启动各组用例，使用临时数据库，在失败处返回非零状态。若 playwright-core 不在 Node 的默认检索路径，可用 NODE_PATH 指向其所在的 node_modules 目录。
+在已安装 Node 和 playwright-core 的 Mac 上，使用 `.venv/bin/python scripts/verify_local.py --wheel /path/to/0.5.0.whl --previous-wheel /path/to/0.2.0.whl --with-model --app /路径/CIOS.app` 复验服务和双账号桌面。命令从本包的虚拟环境启动各组用例，使用临时数据库，在失败处返回非零状态。若 playwright-core 不在 Node 的默认检索路径，可用 NODE_PATH 指向其所在的 node_modules 目录。
 
-## 本机家庭网页版
+## 本机家庭工作台
 
-安装依赖后双击「启动家庭网页版.command」。新实例会提示为 `synthetic-alice` 和 `synthetic-bob` 分别设置密码。两个账户开通后，保持终端打开，在这台 Mac 的 Safari 或 Chrome 中打开终端显示的本机地址。下次双击时会复用数据库和签名密钥，端口可能变化。两人同时试用时，各用一个独立浏览器个人资料或不同浏览器。普通窗口中的多个标签页共用登录身份。
-
-默认个人实例位于本目录的 `.local`。沿用其他个人实例时，在终端将 `CIOS_STATE_DIR` 指向其状态目录。若原签名密钥由环境提供，请同时设置原来的 `CIOS_SECRET_KEY`。已有库缺少原密钥时，启动器会提示恢复配置。需要固定端口可运行 `./启动家庭网页版.command --port 8000`。
-
-登录时请在浏览器中直接打开启动终端显示的完整地址。旧版若反复提示「操作未获允许」，请使用修复版网页。新版在每次登录时刷新 CSRF 令牌，并为发往本机的 POST 保留同源标识。若提示「登录安全校验未通过」，请确认该地址可以保存 Cookie。若提示「用户名或密码不正确」，请核对当前实例的账号和密码。[登录 403 修复记录](docs/WEB_LOGIN_403.md)
-
-1. 在「私人笔记」点「写笔记」，第一行可作为标题。保存后点开卡片可读全文。
-2. 家庭创建者在「成员与邀请」创建家庭。另一人在自己的同一页面复制邀请地址，创建者据此发出邀请。接收人再点一次「成员与邀请」，在「待接受的邀请」中点「接受邀请」。已有家庭成员可直接进入下一步。
-3. 打开自己的笔记并点「分享这条笔记」，选择家庭和接收人，确认只读分享。对方在「家庭共享」点「阅读」。
-4. 分享者在「家庭共享」里的「我分享的」点「撤销分享」并确认。接收人再点「阅读」或「刷新共享」即可看到撤销结果。接收人退出后重新登录，仍能打开自己的笔记、看到已加入的家庭，已撤销的笔记不会重新出现在「收到的分享」。对方此前自行保存的副本需单独处理。
+在桌面登录家庭域，点「家庭手记」访问私人笔记、资料库、待办和家庭任务。两位成员使用同一 App，以各自的账号登录。已有域沿用原数据库和签名密钥。只需要家庭 JSON 服务时可运行 `./启动家庭域服务.command --port 8000`。
 
 ### 个人资料库、待办与站内提醒
 
@@ -90,9 +81,7 @@ CIOS 本地版提供私人空间、定向只读共享、受限组件执行、个
 
 在「家庭任务」里，家庭创建者可以新建一项任务，点「分配」选择已加入的成员。承办人打开同一页，可接手、交回或在接手后标记完成。创建者可以收回未完成的分配，也可以归档已完成的任务。归档记录可在创建者页面底部展开。其他成员只能看到分配给自己的未归档任务。若对方刚做了操作，点「刷新任务」获取最新状态。
 
-可把本机地址末尾改为 `/#tasks` 直接打开任务页；如果还没登录，登录后会回到该页。任务角色、可见范围和状态转换沿用 [ADR 0007](docs/adr/0007-group-tasks.md)。
-
-静态资源随工程提供。网页登录使用现有 Django 数据库会话及 CSRF 保护，个人域配置沿用已有账户、数据库和密钥。浏览器用例位于 `tests/browser_family.cjs`，在装有 Node、可供 `require` 加载的 `playwright-core` 和 Chrome 的开发机运行 `node tests/browser_family.cjs`。可用 `CIOS_TEST_PYTHON` 和 `CIOS_TEST_BROWSER` 选择解释器与浏览器。测试自动使用临时数据库。网页日常运行仅需项目原有的 Python 依赖。
+从家庭手记的「家庭任务」进入。任务角色、可见范围和状态转换见 [ADR 0007](docs/adr/0007-group-tasks.md)。
 
 ## 本机启动
 

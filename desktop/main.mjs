@@ -1,34 +1,36 @@
-// Enter the complete, pinned DSH Desktop application after composing the CIOS profile.
-import { app, dialog } from 'electron';
-import { mkdirSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
+// The identity plugin selects the private DSH home before the upstream desktop starts.
+import {app,dialog} from 'electron';
+import {mkdirSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
 import path from 'node:path';
-import {homedir, tmpdir} from 'node:os';
-import { pathToFileURL } from 'node:url';
+import {homedir,tmpdir} from 'node:os';
+import {pathToFileURL} from 'node:url';
+import {serveNativeMenus} from './native-menus.mjs';
 
-import { serveNativeMenus } from './native-menus.mjs';
-
-const resources = process.resourcesPath;
-const arg = name => process.argv.find(a=>a.startsWith(name+'='))?.slice(name.length+1);
-const home = path.resolve(arg('--cios-profile') || path.join(app.getPath('appData'),'CIOS','DSH'));
-const privateAppData = path.join(home,'native');
-mkdirSync(privateAppData,{recursive:true,mode:0o700});
-app.setPath('appData',privateAppData);
-process.env.DSH_DESKTOP_NEXT_HOME=home;
-process.env.DSH_HOME=home;
-process.env.DSH_TELEMETRY_DISABLED='1';
-const python=path.join(resources,'python/bin/python3.12');
-const setup=path.join(resources,'engine/desktop/launch.py');
-const parameters=['-I','-B',setup,'--resources',resources,'--cios-profile',home];
-const init=spawnSync(python,parameters,{encoding:'utf8',env:{PATH:'/usr/bin:/bin',HOME:homedir(),TMPDIR:tmpdir(),LANG:'en_US.UTF-8'}});
-if(init.status!==0) {
-  dialog.showErrorBox('桌面配置初始化失败',init.stderr?.trim().split('\n').pop() || '无法装入桌面配置');
-  app.exit(1);
-} else {
-  for (const [option,key] of [['--cios-workspace','CIOS_WORKBENCH_WORKSPACE'],['--cios-wheel','CIOS_WORKBENCH_WHEEL']]) {
-    if(arg(option)) process.env[key]=path.resolve(arg(option));
-    else delete process.env[key];
-  }
-  await serveNativeMenus({home,resources});
-  await import(pathToFileURL(path.join(resources,'dsh/app.asar/lib/main.js')).href);
+const resources=process.resourcesPath;
+const arg=name=>process.argv.find(a=>a.startsWith(name+'='))?.slice(name.length+1);
+const base=path.resolve(arg('--cios-profile') || path.join(app.getPath('appData'),'CIOS','DSH'));
+const gateData=path.join(base,'entry');
+mkdirSync(gateData,{recursive:true,mode:0o700});app.setPath('userData',gateData);
+if (!app.requestSingleInstanceLock()) {app.quit();} else {
+  try {
+    const args=['--cios-profile='+base];
+    for(const [flag,key] of [['--cios-workspace','CIOS_WORKBENCH_WORKSPACE'],['--cios-wheel','CIOS_WORKBENCH_WHEEL']]) {
+      if(arg(flag)){process.env[key]=path.resolve(arg(flag));args.push(flag+'='+process.env[key]);}
+      else delete process.env[key];
+    }
+    // Preserve an explicitly requested local debugging port across Electron relaunches.
+    const port=arg('--remote-debugging-port');
+    if(port && /^\d{1,5}$/.test(port))args.push('--remote-debugging-port='+port,'--remote-debugging-address=127.0.0.1');
+    const plugin=path.join(resources,'default-plugins/node_modules/cios-accounts/entry.mjs');
+    const {enterDesktop}=await import(pathToFileURL(plugin).href);
+    const desktop=await enterDesktop({base,resources,ticket:arg('--cios-ticket'),args});
+    if(desktop) {
+      process.env.DSH_TELEMETRY_DISABLED='1';
+      execFileSync(path.join(resources,'python/bin/python3.12'),['-I','-B',path.join(resources,'engine/desktop/launch.py'),
+        '--resources',resources,'--cios-profile',desktop.home,'--member'],{env:{PATH:'/usr/bin:/bin',HOME:homedir(),TMPDIR:tmpdir(),LANG:'en_US.UTF-8'}});
+      await serveNativeMenus({home:desktop.home,base,resources,lock:desktop.lock});
+      await import(pathToFileURL(path.join(resources,'dsh/app.asar/lib/main.js')).href);
+    }
+  } catch {dialog.showErrorBox('无法打开 CIOS','请检查工作区数据目录与桌面安装。');app.exit(1);}
 }

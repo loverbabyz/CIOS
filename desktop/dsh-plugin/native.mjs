@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import {workspace} from '../cios-domain-service/native-state.mjs';
 
-export function items({home,resources}) {
+export function items({home,base,resources}) {
   const {python,run,state}=workspace({home,resources});
   const act=fn=>()=>Promise.resolve().then(fn).catch(e=>dialog.showErrorBox('CIOS',e.message));
   async function importEnterprise() {
@@ -21,7 +21,7 @@ export function items({home,resources}) {
     const dir=result.filePaths[0];
     const valid=[dir,path.join(dir,'.local')].find(p=>['cios.sqlite3','enterprise/cios.sqlite3'].some(n=>existsSync(path.join(p,n))));
     if(!valid)throw Error('所选目录没有 CIOS 家庭或企业数据库。');
-    app.relaunch({args:['--cios-profile='+home,'--cios-workspace='+valid]});
+    app.relaunch({args:['--cios-profile='+base,'--cios-workspace='+valid]});
     app.quit();
   }
   return [

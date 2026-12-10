@@ -26,7 +26,7 @@ def save(path, value):
     write(path, (json.dumps(value, ensure_ascii=False, indent=2) + "\n").encode())
 
 
-def configure_plugins(profile, resources):
+def configure_plugins(profile, resources, documents=None):
     manifest = profile / "package.json"
     config = json.loads(manifest.read_text()) if manifest.exists() else {
         "name": "dsh-profile-cios", "private": True, "dependencies": {},
@@ -78,10 +78,10 @@ def configure_plugins(profile, resources):
     if revision < REVISION:
         dsh["ciosDefaultPlugins"] = REVISION
         save(manifest, config)
-    if generated and PLUGIN in bundles and not dsh.get("ciosLegacyWorkbenchPatch"):
-        save(patch, [])
-    elif not patch.exists():
-        save(patch, [])
+    if generated and PLUGIN in bundles and not dsh.get("ciosLegacyWorkbenchPatch") or not patch.exists():
+        if documents:
+            documents.mkdir(mode=0o700, parents=True, exist_ok=True)
+        save(patch, [{"id": "workspace-controller", "config": {"documentsDirectory": str(documents)}}] if documents else [])
     legacy = bool(dsh.get("ciosLegacyWorkbenchPatch"))
     return {"workbench": PLUGIN in bundles or legacy, "managed": not legacy}
 
@@ -90,6 +90,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--resources", type=Path, required=True)
     parser.add_argument("--cios-profile", type=Path, required=True)
+    parser.add_argument("--member", action="store_true")
     args = parser.parse_args()
     os.umask(0o077)
     home = args.cios_profile.resolve()
@@ -97,7 +98,7 @@ def main():
     profile.mkdir(parents=True, exist_ok=True, mode=0o700)
     with (home / ".cios-setup.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        result = configure_plugins(profile, args.resources.resolve())
+        result = configure_plugins(profile, args.resources.resolve(), home / "Documents" if args.member else None)
         if not (home / "desktop-next.json").exists():
             save(home / "desktop-next.json", {"version": 1, "active": PROFILE})
     print(json.dumps(result))
