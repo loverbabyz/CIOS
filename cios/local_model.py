@@ -9,9 +9,9 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 
-MODEL = "Qwen2.5-1.5B-Instruct Q4_K_M"
-FILENAME = "qwen2.5-1.5b-instruct-q4_k_m.gguf"
-DIGEST = "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e"
+from . import offline_models
+from .offline_models import DIGEST, FILENAME, MODEL
+
 LIMIT = 120
 SLOT = threading.BoundedSemaphore(1)
 
@@ -25,10 +25,16 @@ def directory():
     return Path(os.getenv("CIOS_MODEL_DIR", Path(__file__).resolve().parents[1] / ".local/inference")).resolve()
 
 
-@lru_cache(maxsize=2)
-def verified(path, inode, size, modified):
+def library():
+    from django.conf import settings
+    state = settings.STATE_DIR.parent if settings.ENTERPRISE else settings.STATE_DIR
+    return state / "offline-models"
+
+
+@lru_cache(maxsize=16)
+def verified(path, inode, size, modified, changed, digest):
     with path.open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest() == DIGEST
+        return hashlib.file_digest(stream, "sha256").hexdigest() == digest
 
 
 def valid(value, cap):
@@ -70,8 +76,12 @@ class Route:
                 and bool(re.fullmatch("[0-9a-f]{64}", self.digest)))
 
     @property
+    def imported(self):
+        return self.name.startswith(offline_models.PREFIX) and bool(re.fullmatch("[0-9a-f]{64}", self.digest))
+
+    @property
     def supported(self):
-        return self == OFFLINE or self.dsh
+        return self == OFFLINE or self.dsh or self.imported
 
     def choice_active(self):
         if self.user_id is None:
@@ -83,7 +93,7 @@ class Route:
     def infer(self, mode, payload, authorized=None):
         if self == OFFLINE:
             return infer(mode, payload)
-        if not self.dsh:
+        if not self.supported:
             raise ModelError(409)
         def allowed():
             return self.choice_active() and (authorized is None or authorized())
@@ -98,9 +108,15 @@ def selected(user_id):
     saved = Space.objects.values_list("model_preference", flat=True).get(owner_id=user_id)
     if not saved:
         return OFFLINE
-    from .host_model import current
-    route = current()
-    if route != Route(saved["name"], saved["digest"]) or not saved.get("consent"):
+    route = Route(saved["name"], saved["digest"])
+    if route.imported:
+        if offline_models.entry(library(), route.digest) != {"name": route.name, "digest": route.digest}:
+            raise ModelError()
+    else:
+        from .host_model import current
+        if current() != route:
+            raise ModelError(409)
+    if not saved.get("consent"):
         raise ModelError(409)
     return Route(route.name, route.digest, user_id, saved["consent"])
 
@@ -128,19 +144,23 @@ def infer(mode, payload, *, route=OFFLINE, authorized=None):
             payload = payload.copy()
             source = payload.pop("source")
             payload["passages"] = {str(i // 128 + 1): source[i:i + 128] for i in range(0, len(source), 128)}
-        if route == OFFLINE:
+        if route == OFFLINE or route.imported:
             base = directory()
-            path = base / FILENAME
+            if route.imported:
+                if offline_models.entry(library(), route.digest) != {"name": route.name, "digest": route.digest}:
+                    raise ModelError()
+                path = library() / route.digest / "model.gguf"
+            else:
+                path = base / FILENAME
             s = path.stat()
-            if not verified(path, s.st_ino, s.st_size, s.st_mtime_ns):
+            if not verified(path, s.st_ino, s.st_size, s.st_mtime_ns, s.st_ctime_ns, route.digest):
                 raise ModelError()
             interpreter = os.environ.get("CIOS_MODEL_PYTHON") or str(base / "venv/bin/python")
-            child = subprocess.run([interpreter, "-I", "-B",
-                                    str(Path(__file__).with_name("model_worker.py")), str(path), mode],
-                                   input=json.dumps(payload, ensure_ascii=False).encode(), stdout=subprocess.PIPE,
-                                   stderr=subprocess.DEVNULL, timeout=LIMIT, check=True,
-                                   env={"PATH": "/usr/bin:/bin", "LANG": "en_US.UTF-8"})
-            result = json.loads(child.stdout)
+            if authorized is not None and not authorized():
+                raise ModelError(409)
+            result = offline_models.worker(interpreter, path, mode, payload, LIMIT, offline_only=route.imported)
+            if authorized is not None and not authorized():
+                raise ModelError(409)
         else:
             from .host_model import generate
             result = generate(route, mode, payload, authorized)

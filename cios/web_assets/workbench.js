@@ -938,24 +938,27 @@ async function releaseRolePanel() {
 
 async function modelPreference() {
   const path = own("model-preference");
-  const state = await api(path);
+  const state = await api(own("offline-models"));
   const panel = section("协作推理模型");
   panel.append(row("我的选择", state.selected?.name || state.offline));
-  if (state.available) {
-    panel.append(row("DSH 默认模型", state.available.name));
-    if (state.selected && state.selected.digest !== state.available.digest)
-      panel.append(element("p", "DSH 默认模型已变更。请确认新提供方，或恢复离线模型后再发起新目标。"));
-    if (state.selected?.digest !== state.available.digest) {
-      panel.append(button("使用 DSH 默认模型", () => modal("确认模型提供方", form("确认用于我发起的协作", async () => {
-        await api(path, {use: "dsh", routeDigest: state.available.digest});
-        await finish("tools", "已保存模型选择。");
-      }, element("p", state.available.name),
-      element("p", "你的新目标、案例查询和该目标后续拆分的会签议案可发送给此提供方，提供方可能位于网络上。各成员仍须单独同意发送所选的私人输入。原始 Digital Key 日志由离线组件处理。")))));
-    }
-  } else panel.append(empty("DSH 暂无可用默认模型。请在桌面模型设置中配置。"));
-  if (state.selected) panel.append(button("恢复本机离线模型", async () => {
-    await api(path, {use: "offline"});
-    await finish("tools", "新目标将使用本机模型。已授权的任务沿用原模型。");
+  const models = state.offlineModels.map((m, index) => ({id: m.digest,
+    name: index === 0 ? m.name + "（随包）" : m.name}));
+  const offline = select("选择离线模型", models);
+  offline.value = state.selected?.digest || models[0].id;
+  panel.append(form("使用此离线模型", async () => {
+    await api(path, {use: "offline", routeDigest: offline.value});
+    await finish("tools", "已保存。新目标使用所选离线模型，已发布任务沿用原模型。");
+  }, field("本机离线模型", offline)),
+    element("p", "在 Mac 顶部「CIOS → 导入离线模型…」选择 GGUF 文件。导入完成后重新打开「我的能力」。"));
+  if (document.body.dataset.modelBridge) panel.append(button("使用 DSH 默认模型", async () => {
+    const {available} = await api(path);
+    if (!available) return announce("DSH 暂无可用默认模型。请在桌面模型设置中配置。");
+    if (state.selected?.digest === available.digest) return announce("当前已使用 " + available.name);
+    modal("确认模型提供方", form("确认用于我发起的协作", async () => {
+      await api(path, {use: "dsh", routeDigest: available.digest});
+      await finish("tools", "已保存模型选择。");
+    }, element("p", available.name),
+    element("p", "你的新目标、案例查询和该目标后续拆分的会签议案可发送给此提供方，提供方可能位于网络上。各成员仍须单独同意发送所选的私人输入。原始 Digital Key 日志由离线组件处理。")));
   }));
   return panel;
 }
@@ -974,7 +977,7 @@ async function toolsView() {
     receipts.append(row(proofText(r.proof), "组件 SHA-256 · " + r.proof.sha256, ...controls));
   }
   if (!runs.length) receipts.append(empty("尚无可引用的成功运行。"));
-  if (document.body.dataset.modelBridge) part.append(await modelPreference());
+  part.append(await modelPreference());
   part.append(available, receipts);
   if (document.body.dataset.domain === "enterprise") part.append(await releaseRolePanel());
   return part;

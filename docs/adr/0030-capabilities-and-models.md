@@ -1,6 +1,6 @@
 ---
 title: 企业能力分发与 DSH 模型配置
-subtitle: CIOS 工作台 0.5.0
+subtitle: CIOS 工作台 0.6.0
 template: doc
 theme: blueprint
 lang: zh
@@ -37,14 +37,32 @@ lang: zh
 
 核对在域服务内按编号执行。私有说明和原文保存在所属域。参与者得到已授权的编号、状态和行号，合成样例有标识。此结果只证明两份清单中存在对应的通过记录。判断测试设计是否充分仍由复核人负责。
 
-## 选择协作模型
+## 在这台 Mac 上更换离线模型
+
+1. 在 Mac 顶部菜单选择「CIOS → 导入离线模型…」，选一个单文件 GGUF 对话模型。
+2. 看到「离线模型已就绪」后，打开或重新进入「我的能力」。
+3. 在「协作推理模型 → 本机离线模型」选择模型，点「使用此离线模型」。
+4. 从首页发起协作目标。报告显示模型名称，导入模型还显示摘要的前八位。
+
+每个工作区有一个模型库。已登录的家庭和企业成员可以选用其中的模型。选择只对当前域的本人有效，重启后保留。网页席位也能选择此工作区已导入的模型。要切回随包版本，在同一列表选择带「随包」标记的 Qwen。
+
+| 操作 | 工作台行为 |
+|---|---|
+| 首次导入 | 复制到本机工作区，计算 SHA-256，用合成问题试运行成功后才列入模型库 |
+| 重复导入同一文件 | 核对已存副本，只保留一个版本 |
+| 更换当前模型 | 后续新目标使用新选择。已发布任务仍按原文件摘要执行，原模型缺失或内容变化时停止 |
+| 选择离线模型 | 本机直接读取文件。导入模型的推理进程由 macOS 阻止联网。成员继续按任务授权自己的资料 |
+
+文件需与随包 llama.cpp 兼容，导入需要足够空间保存一份副本。各量化版本的回答质量需用实际任务判断。导入试运行只验证加载及生成结构化回答。
+
+## 选择 DSH 提供方的模型
 
 1. 打开桌面左下角账号菜单，选择「设置 → 模型」。
 2. 若已有提供方，直接进入下一步。新增时选择「添加模型提供商 → 自定义模型 API」，填入提供方地址与模型 ID。兼容服务选 OpenAI Chat Completions，按服务要求在 DSH 填写凭据。
 3. 新建一条普通 DSH 会话。点击输入框下方的模型选择器，选择模型条目。DSH 自动将这次选择保存为 Profile 默认模型。
-4. 回到「CIOS 工作台 → 我的能力 → 协作推理模型」。核对名称后，点击「使用 DSH 默认模型」，确认用于自己发起的协作。
+4. 回到「CIOS 工作台 → 我的能力 → 协作推理模型」。点击「使用 DSH 默认模型」，核对名称并确认用于自己发起的协作。
 
-模型选择只属于当前域的这个成员。以后改选 DSH 默认模型，重复第 4 步即可用新模型发起协作。保持离线模式时，随包 Qwen 直接在本机运行。
+模型选择只属于当前域的这个成员。以后改选 DSH 默认模型，重复第 4 步即可用新模型发起协作。首次使用的成员默认采用随包 Qwen。
 
 | 环节 | 执行位置与授权 |
 |---|---|
@@ -61,10 +79,12 @@ CIOS 随桌面使用 Harness 0.2.2-rc.5。模型设置页面来自 `@deepseek-ai
 
 `cios/release_checks.py` 逐行解析已授权清单；`cios/missions.py` 按当前成员和有效授权组装报告、待办、签收版本。`desktop/dsh-plugin/model-bridge.cjs` 复用上游 Host 模型接口；`cios/host_model.py` 限定管道协议与模型返回格式。模型设置、身份与清单分工分别持久化。
 
-从空 Profile 运行以下桌面验收。需要已安装的 Playwright、签名 App 和原版 Digital Key wheel。最后一条命令指定两个不同的本机 GGUF 文件，可在仅监听回环的测试提供方上复验真正推理。省略两个模型路径时只验证协议。
+本机文件由工作台原生菜单导入。域服务从工作区的 `offline-models/<sha256>/` 读取已经试运行的单文件模型。模型选择和已发布任务沿用原有的持久化字段。
+
+从空 Profile 运行以下桌面验收。需要已安装的 Playwright、签名 App 和原版 Digital Key wheel。第一条命令的 `--offline-model` 需要与随包模型不同的 GGUF 文件。最后一条命令指定两个不同的本机 GGUF 文件，可在仅监听回环的测试提供方上复验真正推理。省略两个模型路径时只验证协议。
 
 ```sh
-node desktop/acceptance.cjs /path/to/CIOS.app /path/to/digital_key_reliability-0.5.0.whl --check-lan --compare-manual
+node desktop/acceptance.cjs /path/to/CIOS.app /path/to/digital_key_reliability-0.5.0.whl --check-lan --compare-manual --offline-model /path/to/other.gguf
 node --test desktop/test_model_bridge.cjs desktop/test_chat.cjs
 node desktop/test_provider_desktop.cjs /path/to/CIOS.app /path/to/first.gguf /path/to/second.gguf
 ```

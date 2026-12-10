@@ -54,7 +54,7 @@ def preview(request, space_id):
             return reply(request, "plan.preview", 409)
         plan = {"goal": goal, "group": str(space_id), "seats": [str(p) for p in [owner.pk, *peers]],
                 "model": route.name, "digest": route.digest, "domain": settings.CIOS_TRUST_DOMAIN,
-                "steps": steps, **({"modelGrant": route.consent} if route.dsh else {})}
+                "steps": steps, **({"modelGrant": route.consent} if route.consent else {})}
         return reply(request, "plan.preview", 200, {"steps": steps, "model": route.name,
                      "ticket": signing.dumps(plan, salt=SALT, compress=True)}, member_id=owner.pk)
 

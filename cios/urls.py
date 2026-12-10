@@ -6,6 +6,7 @@ from . import api, host_model, native_chat, decision_plans, decision_tasks, deci
 
 urlpatterns = [
     path("api/spaces/<uuid:space_id>/model-preference", host_model.preference),
+    path("api/spaces/<uuid:space_id>/offline-models", host_model.offline_catalog),
     path("api/groups/<uuid:space_id>/desktop-chats", native_chat.open_chat),
     path("api/groups/<uuid:space_id>/diagnoses/dispatch", diagnostic_agents.dispatch),
     path("api/groups/<uuid:space_id>/diagnoses/cases/search", diagnostic_cases.search),

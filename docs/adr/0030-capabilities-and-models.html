@@ -1047,10 +1047,10 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 <button class="am-export-item" type="button" role="menuitem" data-export="pdf" aria-describedby="am-export-pdf-note"><span>保存为 PDF</span><small class="am-export-note" id="am-export-pdf-note" aria-hidden="true"></small></button>
 </div>
 <main class="am-doc">
-<header class="am-head"><h1>企业能力分发与 DSH 模型配置</h1><p class="am-sub">CIOS 工作台 0.5.0</p><div class="am-intro am-md"><div class="am-md"><p>工作台复用 DSH 自带的模型设置。成员可把已配置的提供方用于协作。企业目标新增发布核对，能逐条指出哪项变更缺少测试，以及谁可以补证。</p>
+<header class="am-head"><h1>企业能力分发与 DSH 模型配置</h1><p class="am-sub">CIOS 工作台 0.6.0</p><div class="am-intro am-md"><div class="am-md"><p>工作台复用 DSH 自带的模型设置。成员可把已配置的提供方用于协作。企业目标新增发布核对，能逐条指出哪项变更缺少测试，以及谁可以补证。</p>
 </div></div></header>
 <div class="am-doc-layout am-doc-layout--rail-end">
-<nav class="am-toc" aria-label="目录" data-side="end" data-flow="in"><details class="am-outline"><summary aria-label="目录"><span class="am-ticks" aria-hidden="true"><i class="am-tick" data-id="A" data-title="A · 从一句话发起核对"></i><i class="am-tick" data-id="B" data-title="B · 两份清单如何核对"></i><i class="am-tick" data-id="C" data-title="C · 选择协作模型"></i><i class="am-tick" data-id="D" data-title="D · 实现与复验"></i></span></summary><ol class="am-outline-list"><li><a href="#panel-A">A · 从一句话发起核对</a></li><li><a href="#panel-B">B · 两份清单如何核对</a></li><li><a href="#panel-C">C · 选择协作模型</a></li><li><a href="#panel-D">D · 实现与复验</a></li></ol></details></nav>
+<nav class="am-toc" aria-label="目录" data-side="end" data-flow="in"><details class="am-outline"><summary aria-label="目录"><span class="am-ticks" aria-hidden="true"><i class="am-tick" data-id="A" data-title="A · 从一句话发起核对"></i><i class="am-tick" data-id="B" data-title="B · 两份清单如何核对"></i><i class="am-tick" data-id="C" data-title="C · 在这台 Mac 上更换离线模型"></i><i class="am-tick" data-id="D" data-title="D · 选择 DSH 提供方的模型"></i><i class="am-tick" data-id="E" data-title="E · 实现与复验"></i></span></summary><ol class="am-outline-list"><li><a href="#panel-A">A · 从一句话发起核对</a></li><li><a href="#panel-B">B · 两份清单如何核对</a></li><li><a href="#panel-C">C · 在这台 Mac 上更换离线模型</a></li><li><a href="#panel-D">D · 选择 DSH 提供方的模型</a></li><li><a href="#panel-E">E · 实现与复验</a></li></ol></details></nav>
 <div class="am-doc-body">
 <section class="am-panel" id="panel-A">
 <header class="am-panel-head"><span class="am-panel-id">A</span><h2>从一句话发起核对</h2></header>
@@ -1086,14 +1086,50 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 </div></div>
 </section>
 <section class="am-panel" id="panel-C">
-<header class="am-panel-head"><span class="am-panel-id">C</span><h2>选择协作模型</h2></header>
+<header class="am-panel-head"><span class="am-panel-id">C</span><h2>在这台 Mac 上更换离线模型</h2></header>
+<div class="am-panel-body"><div class="am-md"><ol>
+<li>在 Mac 顶部菜单选择「CIOS → 导入离线模型…」，选一个单文件 GGUF 对话模型。</li>
+<li>看到「离线模型已就绪」后，打开或重新进入「我的能力」。</li>
+<li>在「协作推理模型 → 本机离线模型」选择模型，点「使用此离线模型」。</li>
+<li>从首页发起协作目标。报告显示模型名称，导入模型还显示摘要的前八位。</li>
+</ol>
+<p>每个工作区有一个模型库。已登录的家庭和企业成员可以选用其中的模型。选择只对当前域的本人有效，重启后保留。网页席位也能选择此工作区已导入的模型。要切回随包版本，在同一列表选择带「随包」标记的 Qwen。</p>
+<div class="am-table-wrap"><table>
+<thead>
+<tr>
+<th>操作</th>
+<th>工作台行为</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>首次导入</td>
+<td>复制到本机工作区，计算 SHA-256，用合成问题试运行成功后才列入模型库</td>
+</tr>
+<tr>
+<td>重复导入同一文件</td>
+<td>核对已存副本，只保留一个版本</td>
+</tr>
+<tr>
+<td>更换当前模型</td>
+<td>后续新目标使用新选择。已发布任务仍按原文件摘要执行，原模型缺失或内容变化时停止</td>
+</tr>
+<tr>
+<td>选择离线模型</td>
+<td>本机直接读取文件。导入模型的推理进程由 macOS 阻止联网。成员继续按任务授权自己的资料</td>
+</tr>
+</tbody></table></div>
+<p>文件需与随包 llama.cpp 兼容，导入需要足够空间保存一份副本。各量化版本的回答质量需用实际任务判断。导入试运行只验证加载及生成结构化回答。</p>
+</div></div>
+</section>
+<section class="am-panel" id="panel-D">
+<header class="am-panel-head"><span class="am-panel-id">D</span><h2>选择 DSH 提供方的模型</h2></header>
 <div class="am-panel-body"><div class="am-md"><ol>
 <li>打开桌面左下角账号菜单，选择「设置 → 模型」。</li>
 <li>若已有提供方，直接进入下一步。新增时选择「添加模型提供商 → 自定义模型 API」，填入提供方地址与模型 ID。兼容服务选 OpenAI Chat Completions，按服务要求在 DSH 填写凭据。</li>
 <li>新建一条普通 DSH 会话。点击输入框下方的模型选择器，选择模型条目。DSH 自动将这次选择保存为 Profile 默认模型。</li>
-<li>回到「CIOS 工作台 → 我的能力 → 协作推理模型」。核对名称后，点击「使用 DSH 默认模型」，确认用于自己发起的协作。</li>
+<li>回到「CIOS 工作台 → 我的能力 → 协作推理模型」。点击「使用 DSH 默认模型」，核对名称并确认用于自己发起的协作。</li>
 </ol>
-<p>模型选择只属于当前域的这个成员。以后改选 DSH 默认模型，重复第 4 步即可用新模型发起协作。保持离线模式时，随包 Qwen 直接在本机运行。</p>
+<p>模型选择只属于当前域的这个成员。以后改选 DSH 默认模型，重复第 4 步即可用新模型发起协作。首次使用的成员默认采用随包 Qwen。</p>
 <div class="am-table-wrap"><table>
 <thead>
 <tr>
@@ -1121,13 +1157,14 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 <p>CIOS 随桌面使用 Harness 0.2.2-rc.5。模型设置页面来自 <code>@deepseek-ai/dsh-client-ui-settings-models</code>，默认选择来自 <code>@deepseek-ai/dsh-agent-default-model</code>。自定义兼容 API 可使用 <code>@deepseek-ai/dsh-llm-pi-ai</code>。原生会话通过「CIOS 协作」把目标发给工作台。成员选定的模型执行推理。<a href="https://github.com/deepseek-ai/deepseek-harness/tree/9c2670d3bce5275e0d1610272958121af87787bb/packages/client/ui-settings-models">模型设置源码</a> · <a href="https://github.com/deepseek-ai/deepseek-harness/tree/9c2670d3bce5275e0d1610272958121af87787bb/packages/core/agent-default-model">默认模型服务</a> · <a href="https://github.com/deepseek-ai/deepseek-harness/tree/9c2670d3bce5275e0d1610272958121af87787bb/packages/llm/llm-pi-ai">模型提供方适配器</a></p>
 </div></div>
 </section>
-<section class="am-panel" id="panel-D">
-<header class="am-panel-head"><span class="am-panel-id">D</span><h2>实现与复验</h2></header>
+<section class="am-panel" id="panel-E">
+<header class="am-panel-head"><span class="am-panel-id">E</span><h2>实现与复验</h2></header>
 <div class="am-panel-body"><div class="am-md"><p><code>cios/capability_router.py</code> 为两个企业能力登记目标匹配、分发和回执。每项能力自行检查成员职责或调用许可。开放式文字协作仍走模型拆分。接入新的受支持业务时在目录登记处理器，聊天入口复用同一套分发代码。</p>
 <p><code>cios/release_checks.py</code> 逐行解析已授权清单；<code>cios/missions.py</code> 按当前成员和有效授权组装报告、待办、签收版本。<code>desktop/dsh-plugin/model-bridge.cjs</code> 复用上游 Host 模型接口；<code>cios/host_model.py</code> 限定管道协议与模型返回格式。模型设置、身份与清单分工分别持久化。</p>
-<p>从空 Profile 运行以下桌面验收。需要已安装的 Playwright、签名 App 和原版 Digital Key wheel。最后一条命令指定两个不同的本机 GGUF 文件，可在仅监听回环的测试提供方上复验真正推理。省略两个模型路径时只验证协议。</p>
+<p>本机文件由工作台原生菜单导入。域服务从工作区的 <code>offline-models/&lt;sha256&gt;/</code> 读取已经试运行的单文件模型。模型选择和已发布任务沿用原有的持久化字段。</p>
+<p>从空 Profile 运行以下桌面验收。需要已安装的 Playwright、签名 App 和原版 Digital Key wheel。第一条命令的 <code>--offline-model</code> 需要与随包模型不同的 GGUF 文件。最后一条命令指定两个不同的本机 GGUF 文件，可在仅监听回环的测试提供方上复验真正推理。省略两个模型路径时只验证协议。</p>
 </div>
-<figure class="am-codeblock"><figcaption class="am-code-head"><span class="am-code-title"></span><span class="am-code-lang">sh</span><button class="am-code-copy" type="button" data-am="copy-code" data-done="已复制 ✓" data-failed="复制失败">复制</button></figcaption><pre class="am-code"><code data-lang="sh"><span class="am-ln">node desktop/acceptance.cjs /path/to/CIOS.app /path/to/digital_key_reliability-0.5.0.whl --check-lan --compare-manual</span><span class="am-ln">node --test desktop/test_model_bridge.cjs desktop/test_chat.cjs</span><span class="am-ln">node desktop/test_provider_desktop.cjs /path/to/CIOS.app /path/to/first.gguf /path/to/second.gguf</span></code></pre></figure></div>
+<figure class="am-codeblock"><figcaption class="am-code-head"><span class="am-code-title"></span><span class="am-code-lang">sh</span><button class="am-code-copy" type="button" data-am="copy-code" data-done="已复制 ✓" data-failed="复制失败">复制</button></figcaption><pre class="am-code"><code data-lang="sh"><span class="am-ln">node desktop/acceptance.cjs /path/to/CIOS.app /path/to/digital_key_reliability-0.5.0.whl --check-lan --compare-manual --offline-model /path/to/other.gguf</span><span class="am-ln">node --test desktop/test_model_bridge.cjs desktop/test_chat.cjs</span><span class="am-ln">node desktop/test_provider_desktop.cjs /path/to/CIOS.app /path/to/first.gguf /path/to/second.gguf</span></code></pre></figure></div>
 </section>
 </div>
 </div>
@@ -1149,7 +1186,7 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 </div>
 <textarea id="am-source" hidden readonly aria-hidden="true">---
 title: 企业能力分发与 DSH 模型配置
-subtitle: CIOS 工作台 0.5.0
+subtitle: CIOS 工作台 0.6.0
 template: doc
 theme: blueprint
 lang: zh
@@ -1186,14 +1223,32 @@ lang: zh
 
 核对在域服务内按编号执行。私有说明和原文保存在所属域。参与者得到已授权的编号、状态和行号，合成样例有标识。此结果只证明两份清单中存在对应的通过记录。判断测试设计是否充分仍由复核人负责。
 
-## 选择协作模型
+## 在这台 Mac 上更换离线模型
+
+1. 在 Mac 顶部菜单选择「CIOS → 导入离线模型…」，选一个单文件 GGUF 对话模型。
+2. 看到「离线模型已就绪」后，打开或重新进入「我的能力」。
+3. 在「协作推理模型 → 本机离线模型」选择模型，点「使用此离线模型」。
+4. 从首页发起协作目标。报告显示模型名称，导入模型还显示摘要的前八位。
+
+每个工作区有一个模型库。已登录的家庭和企业成员可以选用其中的模型。选择只对当前域的本人有效，重启后保留。网页席位也能选择此工作区已导入的模型。要切回随包版本，在同一列表选择带「随包」标记的 Qwen。
+
+| 操作 | 工作台行为 |
+|---|---|
+| 首次导入 | 复制到本机工作区，计算 SHA-256，用合成问题试运行成功后才列入模型库 |
+| 重复导入同一文件 | 核对已存副本，只保留一个版本 |
+| 更换当前模型 | 后续新目标使用新选择。已发布任务仍按原文件摘要执行，原模型缺失或内容变化时停止 |
+| 选择离线模型 | 本机直接读取文件。导入模型的推理进程由 macOS 阻止联网。成员继续按任务授权自己的资料 |
+
+文件需与随包 llama.cpp 兼容，导入需要足够空间保存一份副本。各量化版本的回答质量需用实际任务判断。导入试运行只验证加载及生成结构化回答。
+
+## 选择 DSH 提供方的模型
 
 1. 打开桌面左下角账号菜单，选择「设置 → 模型」。
 2. 若已有提供方，直接进入下一步。新增时选择「添加模型提供商 → 自定义模型 API」，填入提供方地址与模型 ID。兼容服务选 OpenAI Chat Completions，按服务要求在 DSH 填写凭据。
 3. 新建一条普通 DSH 会话。点击输入框下方的模型选择器，选择模型条目。DSH 自动将这次选择保存为 Profile 默认模型。
-4. 回到「CIOS 工作台 → 我的能力 → 协作推理模型」。核对名称后，点击「使用 DSH 默认模型」，确认用于自己发起的协作。
+4. 回到「CIOS 工作台 → 我的能力 → 协作推理模型」。点击「使用 DSH 默认模型」，核对名称并确认用于自己发起的协作。
 
-模型选择只属于当前域的这个成员。以后改选 DSH 默认模型，重复第 4 步即可用新模型发起协作。保持离线模式时，随包 Qwen 直接在本机运行。
+模型选择只属于当前域的这个成员。以后改选 DSH 默认模型，重复第 4 步即可用新模型发起协作。首次使用的成员默认采用随包 Qwen。
 
 | 环节 | 执行位置与授权 |
 |---|---|
@@ -1210,10 +1265,12 @@ CIOS 随桌面使用 Harness 0.2.2-rc.5。模型设置页面来自 `@deepseek-ai
 
 `cios/release_checks.py` 逐行解析已授权清单；`cios/missions.py` 按当前成员和有效授权组装报告、待办、签收版本。`desktop/dsh-plugin/model-bridge.cjs` 复用上游 Host 模型接口；`cios/host_model.py` 限定管道协议与模型返回格式。模型设置、身份与清单分工分别持久化。
 
-从空 Profile 运行以下桌面验收。需要已安装的 Playwright、签名 App 和原版 Digital Key wheel。最后一条命令指定两个不同的本机 GGUF 文件，可在仅监听回环的测试提供方上复验真正推理。省略两个模型路径时只验证协议。
+本机文件由工作台原生菜单导入。域服务从工作区的 `offline-models/&lt;sha256&gt;/` 读取已经试运行的单文件模型。模型选择和已发布任务沿用原有的持久化字段。
+
+从空 Profile 运行以下桌面验收。需要已安装的 Playwright、签名 App 和原版 Digital Key wheel。第一条命令的 `--offline-model` 需要与随包模型不同的 GGUF 文件。最后一条命令指定两个不同的本机 GGUF 文件，可在仅监听回环的测试提供方上复验真正推理。省略两个模型路径时只验证协议。
 
 ```sh
-node desktop/acceptance.cjs /path/to/CIOS.app /path/to/digital_key_reliability-0.5.0.whl --check-lan --compare-manual
+node desktop/acceptance.cjs /path/to/CIOS.app /path/to/digital_key_reliability-0.5.0.whl --check-lan --compare-manual --offline-model /path/to/other.gguf
 node --test desktop/test_model_bridge.cjs desktop/test_chat.cjs
 node desktop/test_provider_desktop.cjs /path/to/CIOS.app /path/to/first.gguf /path/to/second.gguf
 ```

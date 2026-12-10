@@ -9,7 +9,7 @@ import uuid
 from django.conf import settings
 from django.db import transaction
 
-from . import local_model
+from . import local_model, offline_models
 from .api import endpoint, fields, reply
 from .models import Space
 from .model_worker import specification
@@ -103,10 +103,23 @@ def generate(route, mode, payload, authorized=None):
     return json.loads(result["text"])
 
 
+@endpoint("model.catalog", ["GET"])
+def offline_catalog(request, space_id):
+    space = Space.objects.filter(pk=space_id, owner=request.user).first()
+    if not space:
+        return reply(request, "model.catalog", 404)
+    selected = space.model_preference
+    return reply(request, "model.catalog", 200, {
+        "selected": {k: selected[k] for k in ("name", "digest")} if selected else None,
+        "offline": local_model.MODEL, "offlineModels": [{"name": local_model.MODEL, "digest": local_model.DIGEST},
+            *offline_models.catalog(local_model.library())]})
+
+
 @endpoint("model.preference", ["GET", "POST"])
 def preference(request, space_id):
     space = Space.objects.filter(pk=space_id, owner=request.user).first()
-    if not space or not settings.CIOS_NATIVE_CHAT or not attached.is_set():
+    desktop = settings.CIOS_NATIVE_CHAT and attached.is_set()
+    if not space or (request.method == "GET" and not desktop):
         return reply(request, "model.preference", 404)
     if request.method == "POST":
         data = fields(request, ("use",), optional=("routeDigest",))
@@ -114,15 +127,22 @@ def preference(request, space_id):
             return reply(request, "model.preference", 400)
         before = space.model_preference
         if data["use"] == "dsh":
+            if not desktop:
+                return reply(request, "model.preference", 404)
             try:
                 route = current()
             except local_model.ModelError as error:
                 return reply(request, "model.preference", error.status)
             if route.digest != data.get("routeDigest"):
                 return reply(request, "model.preference", 409)
-            space.model_preference = {"name": route.name, "digest": route.digest, "consent": str(uuid.uuid4())}
+            choice = {"name": route.name, "digest": route.digest}
+        elif data.get("routeDigest", local_model.DIGEST) != local_model.DIGEST:
+            choice = offline_models.entry(local_model.library(), data["routeDigest"])
+            if choice is None:
+                return reply(request, "model.preference", 409)
         else:
-            space.model_preference = None
+            choice = None
+        space.model_preference = {**choice, "consent": str(uuid.uuid4())} if choice else None
         with transaction.atomic():
             current_preference = Space.objects.values_list("model_preference", flat=True).get(pk=space.pk)
             if current_preference != before:

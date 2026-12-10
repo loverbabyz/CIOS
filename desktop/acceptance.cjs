@@ -168,6 +168,34 @@ async function approveInput(g,note) {
   await g.click('保存到我的空间');
   await g.wait('已保存');
 }
+async function importOfflineModel(app,file) {
+  // Supply only the OS file choice. The installed menu, importer, model probe and catalog are real.
+  return app.evaluate(async ({Menu,dialog},file)=>{
+    const item=Menu.getApplicationMenu().getMenuItemById('cios-tools').submenu.items
+      .find(i=>i.label==='导入离线模型…');
+    const {showOpenDialog,showMessageBox,showErrorBox}=dialog;
+    try {
+      dialog.showOpenDialog=async()=>({canceled:false,filePaths:[file]});
+      return await new Promise((resolve,reject)=>{
+        dialog.showMessageBox=async options=>{resolve(options.detail.split('\n')[0]);return {response:0};};
+        dialog.showErrorBox=(_title,message)=>reject(Error(message));
+        item.click(item);
+      });
+    } finally {Object.assign(dialog,{showOpenDialog,showMessageBox,showErrorBox});}
+  },path.resolve(file));
+}
+async function chooseOfflineModel(g,name) {
+  await g.click('我的能力');
+  await g.wait('使用此离线模型');
+  await g.run(name=>{
+    const select=[...document.querySelectorAll('label')].find(l=>l.firstChild.textContent==='本机离线模型').querySelector('select');
+    const option=[...select.options].find(o=>o.text===name || o.text===name+'（随包）');
+    if(!option)throw Error('找不到指定的本机模型');
+    select.value=option.value;
+  },name);
+  await g.click('使用此离线模型');
+  await g.wait('新目标使用所选离线模型');
+}
 async function authorize(g,goal,note) {
   await openReport(g,goal);
   await g.click('授权我的 Agent');
@@ -288,6 +316,9 @@ async function manualReleaseBaseline(app,page) {
 
 async function main() {
   if(!wheel)throw Error('需要提供 CIOS.app 和 Digital Key 0.5.0 wheel');
+  const index=process.argv.indexOf('--offline-model');
+  const file=index<0 ? null : fs.realpathSync(process.argv[index+1]);
+  const bundled='Qwen2.5-1.5B-Instruct Q4_K_M';
   const home=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'cios-dsh-')));
   const state=path.join(home,'workspace');
   let app;
@@ -336,12 +367,22 @@ async function main() {
     if (process.argv.includes('--compare-manual')) await manualReleaseBaseline(app,page);
     let family=await seat(app,page,'家庭 · 成员一');
     await login(family,state,'alice');
+    const imported=file ? await importOfflineModel(app,file) : null;
+    if(imported) {
+      assert.match(imported,/^本机 GGUF · .+ · [0-9a-f]{8}$/);
+      await chooseOfflineModel(family,imported);
+    }
     const goal='请两人各自核对自己的物资名称和库存数量并报告。';
     const notes=['合成水杯库存为 36 个。','合成号码布库存为 28 件。'];
     await approveInput(family,notes[0]);
     await family.click('工作台首页');
     await nativeGoal(page,family,goal,'待授权 2');
     family=await seat(app,page,'家庭 · 成员一');
+    if(imported) {
+      await openReport(family,goal);
+      await family.wait(imported);
+      await chooseOfflineModel(family,bundled);
+    }
     await authorize(family,goal,notes[0]);
     assert.doesNotMatch(await family.text(),/复核我的结果|DKRA-IOS-001|synthetic-analyst/);
     const bob=await seat(app,page,'家庭 · 成员二');
@@ -402,6 +443,7 @@ async function main() {
     await restoredFamily.run(()=>document.querySelector('dialog input[type=checkbox]').click());
     await restoredFamily.click('生成分工草案');
     await restoredFamily.wait('核对分工草案');
+    if(imported) await restoredFamily.wait(bundled);
     assert.doesNotMatch(await restoredFamily.text(),/DKRA-IOS-001|synthetic-analyst/);
     await seat(app,page,'企业 · 复核人');
     await restored.click('工作台首页');
@@ -422,6 +464,19 @@ async function main() {
     await withdrawing.click('确认撤回');
     await withdrawing.wait('你的贡献已从报告移除');
     await reportProgress(page,withdrawing,'签收还有效吗？','当前没有有效签收回执');
+    if(imported) {
+      const selecting=await seat(app,page,'家庭 · 成员一');
+      await chooseOfflineModel(selecting,imported);
+      await stop(app);app=null;
+      app=await launch();page=await panel(app);
+      const restored=await seat(app,page,'家庭 · 成员一');
+      await login(restored,state,'alice');
+      await restored.click('我的能力');
+      await restored.wait('使用此离线模型');
+      assert.ok(await restored.run(name=>[...document.querySelectorAll('.row')].some(
+        row=>row.innerText.includes('我的选择') && row.innerText.includes(name)),imported));
+      console.log('通过：原生菜单导入 GGUF、本机试运行、席位选择持久化、旧任务使用原文件完成签收、新草案使用随包模型。');
+    }
     console.log('通过：原对话跟进、两域已签回执逐字核对，家庭席位撤回后回执即时失效。');
     console.log('通过：原生聊天输入、家庭双人模型拆解和执行、企业 Digital Key 分发和独立验证、四席位授权、两个签收版本重启回读、工作台插件停用与恢复。');
   } finally {
@@ -430,4 +485,4 @@ async function main() {
   }
 }
 if(require.main===module)main().catch(err=>{console.error(err);process.exitCode=1;});
-module.exports={panel,seat,stop,login,nativeGoal,openReport,reportProgress,releaseCheck};
+module.exports={panel,seat,stop,login,nativeGoal,openReport,reportProgress,releaseCheck,importOfflineModel};

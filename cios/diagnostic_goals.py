@@ -66,7 +66,7 @@ def preview(request, space_id):
         if not component:
             return reply(request, event, 200, {"match": False, "reason": "unavailable"})
         plan = {"goal": goal, "group": str(space_id), "owner": str(owner.pk), "analyst": str(peer),
-                **({"modelGrant": route.consent} if route.dsh else {}),
+                **({"modelGrant": route.consent} if route.consent else {}),
                 "component": str(component.pk), "sha256": component.digest, "model": route.name, "modelDigest": route.digest}
         return reply(request, event, 200, {"match": True, "model": route.name, "version": component.version,
                      "capability": capability, "sha256": component.digest, "ticket": signing.dumps(plan, salt=SALT)})
