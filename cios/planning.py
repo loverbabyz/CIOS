@@ -9,7 +9,7 @@ from django.core import signing
 from django.db import transaction
 from django.utils import timezone
 
-from . import local_model
+from . import host_model, local_model
 from .api import endpoint, fields, reply
 from .missions import assemble, brief, lookup
 from .models import AgentStep, AuditEvent, JointDecision, Mission, MissionSeat, Resource
@@ -42,17 +42,20 @@ def preview(request, space_id):
     if not owner:
         return reply(request, "plan.preview", 404)
     try:
-        steps = local_model.infer("plan", {"goal": goal, "members": len(peers) + 1})
+        route = local_model.selected(request.user.pk)
+        steps = route.infer("plan", {"goal": goal, "members": len(peers) + 1}, lambda: roster(space_id, request.user, peers) == owner)
     except local_model.ModelError as error:
         return reply(request, "plan.preview", error.status)
     with transaction.atomic():
         current = roster(space_id, request.user, peers)
         if current != owner:
             return reply(request, "plan.preview", 404)
+        if not route.choice_active():
+            return reply(request, "plan.preview", 409)
         plan = {"goal": goal, "group": str(space_id), "seats": [str(p) for p in [owner.pk, *peers]],
-                "model": local_model.MODEL, "digest": local_model.DIGEST, "domain": settings.CIOS_TRUST_DOMAIN,
-                "steps": steps}
-        return reply(request, "plan.preview", 200, {"steps": steps, "model": local_model.MODEL,
+                "model": route.name, "digest": route.digest, "domain": settings.CIOS_TRUST_DOMAIN,
+                "steps": steps, **({"modelGrant": route.consent} if route.dsh else {})}
+        return reply(request, "plan.preview", 200, {"steps": steps, "model": route.name,
                      "ticket": signing.dumps(plan, salt=SALT, compress=True)}, member_id=owner.pk)
 
 
@@ -73,12 +76,16 @@ def publish(request, space_id):
     if (not owner or owner.pk != ids[0] or plan["group"] != str(space_id)
             or plan["domain"] != settings.CIOS_TRUST_DOMAIN):
         return reply(request, "plan.publish", 404)
-    if plan["digest"] != local_model.DIGEST or plan["model"] != local_model.MODEL:
+    if not local_model.Route(plan["model"], plan["digest"]).supported:
         return reply(request, "plan.publish", 409)
     terms = [plan, data["days"]]
     if "acceptance" in data:
         terms.append(data["acceptance"])
     digest = hashlib.sha256(json.dumps(terms, sort_keys=True).encode()).hexdigest()
+    if not Mission.objects.filter(creator=owner, request_key=key).exists():
+        status = local_model.ticket_status(owner.user_id, local_model.Route(plan["model"], plan["digest"]), plan.get("modelGrant", ""))
+        if status != 200:
+            return reply(request, "plan.publish", status)
     now = timezone.now()
     mission, created = Mission.objects.get_or_create(creator=owner, request_key=key, defaults={
         "title": plan["goal"], "created_at": now, "expires_at": now + timedelta(days=int(data["days"])),
@@ -102,18 +109,19 @@ def consent_vector(mission):
     # Read metadata only. A peer's source text never enters another member's prompt.
     members = active_members().filter(workspace_id=mission.creator.workspace_id)
     rows = list(AgentStep.objects.filter(seat__mission=mission).order_by("pk").values_list(
-        "seat__member_id", "seat__member__user_id", "grant", "source__space__owner_id", "source__deleted_at"))
+        "seat__member_id", "seat__member__user_id", "grant", "source__space__owner_id", "source__deleted_at", "provider_consent"))
     active = set(members.values_list("pk", flat=True))
-    if not rows or any(m not in active or g is None or u != owner or deleted is not None
-                       for m, u, g, owner, deleted in rows):
+    route = local_model.mission_route(mission)
+    consent = route.digest if route.dsh else ""
+    if not rows or any(m not in active or g is None or u != owner or deleted is not None or provider != consent
+                       for m, u, g, owner, deleted, provider in rows):
         return None
     return tuple(row[2] for row in rows)
 
 
 def live_vector(mission):
     if (not mission or mission.closed or mission.expires_at <= timezone.now()
-            or not mission.plan_digest or mission.model_name != local_model.MODEL
-            or mission.model_digest != local_model.DIGEST):
+            or not mission.plan_digest or not local_model.mission_route(mission).supported):
         return None
     return consent_vector(mission)
 
@@ -125,7 +133,7 @@ def enqueue_ready(mission):
 
 def set_phase(step, phase):
     step.phase = phase
-    step.save(update_fields=["phase", "grant", "source", "output", "assessment", "background", "attempts", "wake_at",
+    step.save(update_fields=["phase", "grant", "provider_consent", "source", "output", "assessment", "background", "attempts", "wake_at",
                              "member_summary", "change_request"])
     seat = step.seat
     seat.revision += 1
@@ -137,7 +145,7 @@ def action(request, space_id, item_id, operation):
     event = "plan." + operation
     if operation == "authorize":
         # Older clients granted synchronous execution only. Background and review are separate scopes.
-        data = fields(request, ("revision", "source"), optional=("review", "schedule"))
+        data = fields(request, ("revision", "source"), optional=("review", "schedule", "providerConsent"))
         if data and (data.get("review", "yes") != "yes" or data.get("schedule", "background") != "background"):
             return reply(request, event, 400)
     elif operation == "share":
@@ -154,7 +162,7 @@ def action(request, space_id, item_id, operation):
             return reply(request, event, 404)
         step = AgentStep.objects.select_related("seat").get(seat__mission=mission, seat__member=member)
         if (mission.closed or mission.expires_at <= timezone.now() or str(step.seat.revision) != data["revision"]
-                or mission.model_digest != local_model.DIGEST or mission.model_name != local_model.MODEL):
+                or not local_model.mission_route(mission).supported):
             return reply(request, event, 409)
         if operation == "authorize":
             if step.phase != "pending":
@@ -162,6 +170,11 @@ def action(request, space_id, item_id, operation):
             source = Resource.objects.filter(pk=identifier(data["source"]), space__owner=request.user, deleted_at=None).first()
             if not source:
                 return reply(request, event, 404)
+            route = local_model.mission_route(mission)
+            consent = route.digest if route.dsh else ""
+            if data.get("providerConsent", "") != consent:
+                return reply(request, event, 403)
+            step.provider_consent = consent
             step.source, step.grant = source, uuid.uuid4()
             step.background = data.get("schedule") == "background"
             step.assessment = {"requested": True} if data.get("review") == "yes" else None
@@ -272,6 +285,9 @@ def run_one(request, space_id, item_id, target, vector, revision=None):
             return 200 if revision is None and step.phase in ("done", "shared") else 409
         if step.background != (request is None):
             return 409
+        route = local_model.mission_route(mission)
+        if route.dsh and not host_model.attached.is_set():
+            return 503
         if step.background:
             if step.wake_at is None or step.wake_at > timezone.now() or step.attempts >= MAX_ATTEMPTS:
                 return 409
@@ -284,7 +300,10 @@ def run_one(request, space_id, item_id, target, vector, revision=None):
         step_event(request, "plan.start", 200, step, space_id)
     assessment = None
     try:
-        output = local_model.infer("execute", payload)
+        def authorized():
+            with transaction.atomic():
+                return claim_status(request, space_id, item_id, step, grant, claim_revision, vector) == 200
+        output = route.infer("execute", payload, authorized)
         status = 200
         if review:
             with transaction.atomic():
@@ -295,7 +314,7 @@ def run_one(request, space_id, item_id, target, vector, revision=None):
                         step.save(update_fields=["wake_at"])
                     step_event(request, "plan.review", 200, step, space_id)
             if status == 200:
-                assessment = local_model.infer("review", {**payload, "answer": output})
+                assessment = route.infer("review", {**payload, "answer": output}, authorized)
     except local_model.ModelError as error:
         output, status = "", error.status
     with transaction.atomic():

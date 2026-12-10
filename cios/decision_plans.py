@@ -25,8 +25,9 @@ def organizer_scope(request, space_id, item_id, version):
 
 
 def binding(mission, version):
+    route = local_model.mission_route(mission)
     return {"decision": str(mission.pk), "version": version, "organizer": str(mission.creator_id),
-            "domain": settings.CIOS_TRUST_DOMAIN, "model": local_model.MODEL, "digest": local_model.DIGEST}
+            "domain": settings.CIOS_TRUST_DOMAIN, "model": route.name, "digest": route.digest}
 
 
 def read_ticket(data, mission):
@@ -60,7 +61,7 @@ def checked_draft(request, space_id, item_id, edit):
     event = "split.recheck" if edit else "split.preview"
     previous = {}
     if edit:
-        data = fields(request, ("version", "ticket", "tasks", "criteria"), string_lists=("tasks", "criteria"))
+        data = fields(request, ("version", "ticket", "tasks", "criteria"), string_lists=("tasks", "criteria"), optional=("providerConsent",))
         if not data or not 2 <= len(data["tasks"]) == len(data["criteria"]) <= 4:
             return reply(request, event, 400)
         steps = [{"task": t.strip(), "criterion": c.strip()} for t, c in zip(data["tasks"], data["criteria"])]
@@ -69,7 +70,7 @@ def checked_draft(request, space_id, item_id, edit):
             return reply(request, event, 400)
         count = len(steps)
     else:
-        data = fields(request, ("version", "count"), optional=("ticket",))
+        data = fields(request, ("version", "count"), optional=("ticket", "providerConsent"))
         if not data or data["count"] not in ("2", "3", "4"):
             return reply(request, event, 400)
         count = int(data["count"])
@@ -83,18 +84,25 @@ def checked_draft(request, space_id, item_id, edit):
                 return reply(request, event, error)
         if count > mission.seats.count():
             return reply(request, event, 400)
+        route = local_model.mission_route(mission)
+        if route.dsh and data.get("providerConsent") != route.digest:
+            return reply(request, event, 403)
         proposal = mission.joint_decision.proposal
+    def authorized():
+        with transaction.atomic():
+            _, error = draft_scope(request, space_id, item_id, data["version"])
+            return not error
     try:
         if not edit:
             prompt = {"proposal": proposal, "members": count}
             if previous.get("missing"):
                 prompt["上次漏项"] = previous["missing"]
-            steps = local_model.infer("split", prompt)
+            steps = route.infer("split", prompt, authorized)
             with transaction.atomic():
                 _, error = draft_scope(request, space_id, item_id, data["version"])
                 if error:
                     return reply(request, event, error)
-        checks = coverage.audit(proposal, steps)
+        checks = coverage.audit(proposal, steps, route, authorized)
     except local_model.ModelError as exc:
         return reply(request, event, exc.status)
     with transaction.atomic():
@@ -105,7 +113,7 @@ def checked_draft(request, space_id, item_id, edit):
         complete = bool(checks) and not missing
         ticket = signing.dumps({**binding(mission, data["version"]), "steps": steps,
                                 "missing": missing, "complete": complete, "edited": edit}, salt=SALT, compress=True)
-        return reply(request, event, 200, {"steps": steps, "ticket": ticket, "model": local_model.MODEL,
+        return reply(request, event, 200, {"steps": steps, "ticket": ticket, "model": route.name,
                      "checks": checks, "complete": complete, "edited": edit},
                      member_id=mission.creator_id, report_version=data["version"])
 

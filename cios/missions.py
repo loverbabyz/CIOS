@@ -8,11 +8,12 @@ from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 
+from . import release_checks
 from .api import endpoint, fields, reply
 from .diagnostic_agents import attestation
 from .decisions import decision_view
 from .decision_tasks import execution_info
-from .models import AgentStep, Execution, Mission, MissionSeat, Space
+from .models import AgentStep, Execution, Mission, MissionSeat, ReleaseSheet, Space
 from .runtime import shared_metrics
 from .sharing import active_members, identifier
 
@@ -86,7 +87,7 @@ def collection(request, space_id):
         defaults={"title": title, "created_at": now, "expires_at": now + duration})
     if created:
         MissionSeat.objects.bulk_create([MissionSeat(mission=mission, member_id=m) for m in audience])
-    elif (mission.plan_digest or mission.diagnostic_component_id or mission.title != title or mission.expires_at - mission.created_at != duration or
+    elif (mission.plan_digest or mission.diagnostic_component_id or ReleaseSheet.objects.filter(seat__mission=mission).exists() or mission.title != title or mission.expires_at - mission.created_at != duration or
           set(mission.seats.values_list("member_id", flat=True)) != audience):
         return reply(request, "mission.create", 409)
     return reply(request, "mission.create", 201 if created else 200, brief(mission),
@@ -104,6 +105,8 @@ def assemble(mission, member, *, content=True):
         return result
     if mission.plan_digest:
         result["model"] = mission.model_name
+    if mission.model_name.startswith("DSH · "):
+        result["providerConsent"] = mission.model_digest
     if mission.diagnostic_component_id:
         result["diagnosis"] = {"model": mission.model_name, "version": mission.diagnostic_component.version}
     flow = getattr(mission, "agent_flow", None) if mission.diagnostic_component_id else None
@@ -120,6 +123,10 @@ def assemble(mission, member, *, content=True):
             source__deleted_at__isnull=True, source__space__owner_id=F("seat__member__user_id")
         ).values_list("seat_id", flat=True))
     active = set(active_members().filter(workspace_id=member.workspace_id).values_list("pk", flat=True))
+    sheets = ReleaseSheet.objects.filter(seat__mission=mission).select_related("seat__member", "source__space").defer("source__text")
+    release, sheet_states = release_checks.projection(list(sheets), active, member, content)
+    if release:
+        result["releaseCheck"] = release
     # The team-side assembler checks live evidence metadata without reading private resource bodies.
     runs = eligible_runs().filter(pk__in=[s.run_id for s in seats if s.run_id])
     if flow:
@@ -141,6 +148,8 @@ def assemble(mission, member, *, content=True):
         if needs_shared_steps and seat.state in ("ready", "blocked"):
             live = live and seat.pk in shared_seats
         state = seat.state if live else "unavailable"
+        if release and live:
+            state = sheet_states.get(seat.member_id, "ready")
         counts[state] += 1
         revisions.append((str(seat.member_id), seat.revision, state))
         row = {"username": seat.member.user.username, "state": state, "mine": seat.member_id == member.pk}
@@ -208,6 +217,7 @@ def report(request, space_id, item_id):
 
 
 ACTION_LABELS = {
+    "release-authorize": "授权发布核对清单", "release-supplement": "补充测试结果",
     "contribute": "提交我的进展", "resolve": "查看成员报告的阻碍", "review": "验收这版报告",
     "authorize": "授权我的分工", "review-draft": "复核我的私人草稿", "retry": "检查并重试我的分工", "revise": "补正我的结论",
     "propose": "拟定本轮行动议案", "vote": "会签当前议案", "convert": "将议案转为任务",
@@ -218,6 +228,15 @@ ACTION_LABELS = {
 
 def next_action(mission, member, info):
     mine = next(p["state"] for p in info["participants"] if p["mine"])
+    release = info.get("releaseCheck")
+    if release:
+        if any(not item["authorized"] for item in release["mine"]):
+            return "release-authorize"
+        if release["stage"] == "gaps" and any(item["kind"] == "tests" for item in release["mine"]):
+            return "release-supplement"
+        if info["isOrganizer"] and info["outcome"] == "complete" and not info["receipt"]:
+            return "review"
+        return None
     reason = None
     if mine in ("pending", "unavailable"):
         if mission.plan_digest:
@@ -316,7 +335,8 @@ def change(request, space_id, item_id, action):
     if action == "withdraw":
         MissionSeat.withdraw_where(pk=seat.pk)
         return reply(request, event, 200, {"ok": True}, member_id=member.pk)
-    if mission.plan_digest or mission.closed or mission.expires_at <= timezone.now():
+    if (mission.plan_digest or mission.closed or mission.expires_at <= timezone.now()
+            or ReleaseSheet.objects.filter(seat__mission=mission).exists()):
         return reply(request, event, 409)
     summary = data["summary"].strip()
     if data["state"] not in ("ready", "blocked") or not summary or len(summary) > 320:

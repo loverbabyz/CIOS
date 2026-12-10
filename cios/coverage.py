@@ -66,7 +66,7 @@ def source_items(proposal):
     return items
 
 
-def audit(proposal, steps):
+def audit(proposal, steps, route=local_model.OFFLINE, authorized=None):
     items = source_items(proposal)
     if not items:
         raise local_model.ModelError()
@@ -79,7 +79,7 @@ def audit(proposal, steps):
     for offset in range(0, len(items), 8):
         chunk = items[offset:offset+8]
         checks = {str(i): item["source"] for i, item in enumerate(chunk, 1)}
-        targets = local_model.infer("coverage", {"proposal": proposal, "requirements": checks, "steps": choices, "workflow": flow})
+        targets = route.infer("coverage", {"proposal": proposal, "requirements": checks, "steps": choices, "workflow": flow}, authorized)
         for i, item in enumerate(chunk, 1):
             target = targets[str(i)]
             anchor = item["anchor"]

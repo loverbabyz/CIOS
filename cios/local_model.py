@@ -1,10 +1,11 @@
-"""Narrow, offline interface to the pinned local instruction model."""
+"""Pinned inference routes share the same constrained outputs and checks."""
 import hashlib
 import json
 import os
 import re
 import subprocess
 import threading
+from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 
@@ -31,7 +32,13 @@ def verified(path, inode, size, modified):
 
 
 def valid(value, cap):
-    return isinstance(value, str) and 0 < len(value.strip()) <= cap and "\0" not in value
+    if not isinstance(value, str) or not value.strip() or len(value) > cap or "\0" in value:
+        return False
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
 
 
 def checked_review(result, passages, answer):
@@ -50,26 +57,93 @@ def checked_review(result, passages, answer):
     return {"quote": quote, "verdict": result["verdict"], "reason": result["reason"]}
 
 
-def infer(mode, payload):
+@dataclass(frozen=True)
+class Route:
+    name: str
+    digest: str
+    user_id: int | None = field(default=None, compare=False)
+    consent: str = field(default="", compare=False)
+
+    @property
+    def dsh(self):
+        return (self.name.startswith("DSH · ") and " / " in self.name and self.digest != DIGEST
+                and bool(re.fullmatch("[0-9a-f]{64}", self.digest)))
+
+    @property
+    def supported(self):
+        return self == OFFLINE or self.dsh
+
+    def choice_active(self):
+        if self.user_id is None:
+            return True
+        from .models import Space
+        return Space.objects.filter(owner_id=self.user_id, model_preference={
+            "name": self.name, "digest": self.digest, "consent": self.consent}).exists()
+
+    def infer(self, mode, payload, authorized=None):
+        if self == OFFLINE:
+            return infer(mode, payload)
+        if not self.dsh:
+            raise ModelError(409)
+        def allowed():
+            return self.choice_active() and (authorized is None or authorized())
+        return infer(mode, payload, route=self, authorized=allowed)
+
+
+OFFLINE = Route(MODEL, DIGEST)
+
+
+def selected(user_id):
+    from .models import Space
+    saved = Space.objects.values_list("model_preference", flat=True).get(owner_id=user_id)
+    if not saved:
+        return OFFLINE
+    from .host_model import current
+    route = current()
+    if route != Route(saved["name"], saved["digest"]) or not saved.get("consent"):
+        raise ModelError(409)
+    return Route(route.name, route.digest, user_id, saved["consent"])
+
+
+def ticket_status(user_id, route, consent):
+    """A new publication requires the still-current choice. Existing runs keep their original route."""
+    try:
+        choice = selected(user_id)
+    except ModelError as error:
+        return error.status
+    return 200 if choice == route and choice.consent == consent else 409
+
+
+def mission_route(mission):
+    if not mission.plan_digest and not mission.model_name and not mission.model_digest:
+        return OFFLINE
+    return Route(mission.model_name, mission.model_digest)
+
+
+def infer(mode, payload, *, route=OFFLINE, authorized=None):
     if not SLOT.acquire(blocking=False):
         raise ModelError(429)
     try:
-        base = directory()
-        path = base / FILENAME
-        s = path.stat()
-        if not verified(path, s.st_ino, s.st_size, s.st_mtime_ns):
-            raise ModelError()
         if mode == "review":
             payload = payload.copy()
             source = payload.pop("source")
             payload["passages"] = {str(i // 128 + 1): source[i:i + 128] for i in range(0, len(source), 128)}
-        interpreter = os.environ.get("CIOS_MODEL_PYTHON") or str(base / "venv/bin/python")
-        child = subprocess.run([interpreter, "-I", "-B",
-                                str(Path(__file__).with_name("model_worker.py")), str(path), mode],
-                               input=json.dumps(payload, ensure_ascii=False).encode(), stdout=subprocess.PIPE,
-                               stderr=subprocess.DEVNULL, timeout=LIMIT, check=True,
-                               env={"PATH": "/usr/bin:/bin", "LANG": "en_US.UTF-8"})
-        result = json.loads(child.stdout)
+        if route == OFFLINE:
+            base = directory()
+            path = base / FILENAME
+            s = path.stat()
+            if not verified(path, s.st_ino, s.st_size, s.st_mtime_ns):
+                raise ModelError()
+            interpreter = os.environ.get("CIOS_MODEL_PYTHON") or str(base / "venv/bin/python")
+            child = subprocess.run([interpreter, "-I", "-B",
+                                    str(Path(__file__).with_name("model_worker.py")), str(path), mode],
+                                   input=json.dumps(payload, ensure_ascii=False).encode(), stdout=subprocess.PIPE,
+                                   stderr=subprocess.DEVNULL, timeout=LIMIT, check=True,
+                                   env={"PATH": "/usr/bin:/bin", "LANG": "en_US.UTF-8"})
+            result = json.loads(child.stdout)
+        else:
+            from .host_model import generate
+            result = generate(route, mode, payload, authorized)
         if mode == "case-question":
             if result not in ({"intent": k} for k in ("rules", "counts", "action", "unsupported")):
                 raise ModelError()
@@ -100,7 +174,7 @@ def infer(mode, payload):
         if not isinstance(result, dict) or set(result) != {"summary"} or not valid(result["summary"], 320):
             raise ModelError()
         return result["summary"].strip()
-    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+    except (OSError, ValueError, RecursionError, subprocess.SubprocessError) as exc:
         raise ModelError() from exc
     finally:
         SLOT.release()

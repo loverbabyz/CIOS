@@ -3,6 +3,7 @@ import { app, Menu, dialog } from 'electron';
 import { mkdirSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
+import {homedir, tmpdir} from 'node:os';
 import { pathToFileURL } from 'node:url';
 
 const resources = process.resourcesPath;
@@ -17,7 +18,7 @@ process.env.DSH_TELEMETRY_DISABLED='1';
 const python=path.join(resources,'python/bin/python3.12');
 const setup=path.join(resources,'engine/desktop/launch.py');
 const parameters=['-I','-B',setup,'--resources',resources,'--cios-profile',home];
-const init=spawnSync(python,parameters,{encoding:'utf8'});
+const init=spawnSync(python,parameters,{encoding:'utf8',env:{PATH:'/usr/bin:/bin',HOME:homedir(),TMPDIR:tmpdir(),LANG:'en_US.UTF-8'}});
 if(init.status!==0) {
   dialog.showErrorBox('桌面配置初始化失败',init.stderr?.trim().split('\n').pop() || '无法装入桌面配置');
   app.exit(1);

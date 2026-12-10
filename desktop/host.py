@@ -88,6 +88,7 @@ def serve(state, domain):
     environment(state, domain)
     import django
     django.setup()
+    from cios import host_model
     from django.db import connection
     from django.db.migrations.executor import MigrationExecutor
     executor = MigrationExecutor(connection)
@@ -125,6 +126,9 @@ def serve(state, domain):
             for line in sys.stdin.buffer:
                 try:
                     data = json.loads(line)
+                    if "modelReply" in data:
+                        host_model.deliver(data)
+                        continue
                     message = UUID(data["message"])
                     with lock:
                         if data.get("cancel") is True:
@@ -139,10 +143,13 @@ def serve(state, domain):
                             send_to_host({"message": str(message), "text": "本机正在处理另一个目标，请稍后重试。"})
                 except (KeyError, ValueError, TypeError):
                     continue
+            host_model.disconnected()
             with lock:
                 for event in running.values():
                     event.set()
             os.kill(os.getpid(), signal.SIGINT)
+    if os.getenv("CIOS_DSH_MODEL_BRIDGE") == "1":
+        host_model.attached.set()
     threading.Thread(target=parent_commands, daemon=True).start()
     from django.core.management import call_command
     call_command(DesktopServer(stdout=sys.stderr), "127.0.0.1:0", use_reloader=False, verbosity=0)

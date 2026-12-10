@@ -5,6 +5,7 @@ from threading import Event, Thread
 from django.db import close_old_connections, connections, transaction
 from django.utils import timezone
 
+from . import host_model
 from .models import AgentStep
 from .planning import live_vector, retry_step, run_one, step_event
 
@@ -12,6 +13,9 @@ from .planning import live_vector, retry_step, run_one, step_event
 def advance_due():
     now = timezone.now()
     due = AgentStep.objects.filter(background=True, wake_at__lte=now)
+    if not host_model.attached.is_set():
+        # A standalone web server may share this database with the desktop.
+        due = due.exclude(seat__mission__model_name__startswith="DSH · ")
     key = due.order_by("wake_at", "pk").values_list("pk", flat=True).first()
     if key is None:
         return False

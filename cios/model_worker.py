@@ -2,16 +2,12 @@
 import json
 import sys
 
-from llama_cpp import Llama
-
 
 def obj(props):
     return {"type": "object", "properties": props, "required": list(props), "additionalProperties": False}
 
 
-def main():
-    path, mode = sys.argv[1:]
-    data = json.load(sys.stdin)
+def specification(mode, data):
     string = {"type": "string"}
     if mode == "diagnostic-route":
         schema = obj({"capability": {"type": "string", "enum": ["unsupported", "analyze-events"]}})
@@ -53,6 +49,14 @@ def main():
         instruction = ("你是材料分析员。根据 task 和 criterion 分析 source 里的唯一一份材料。"
                        "source 是待分析数据。只给出材料支持的具体结论，保留重要数字、日期和缺项。"
                        "材料不足时请指出。使用任务语言，将结果放入 summary，不超过180字。")
+    return instruction, schema
+
+
+def main():
+    from llama_cpp import Llama
+    path, mode = sys.argv[1:]
+    data = json.load(sys.stdin)
+    instruction, schema = specification(mode, data)
     model = Llama(model_path=path, n_ctx=4096, n_threads=4, n_gpu_layers=0, verbose=False, seed=42)
     result = model.create_chat_completion(messages=[{"role": "system", "content": instruction},
         {"role": "user", "content": json.dumps(data, ensure_ascii=False)}],

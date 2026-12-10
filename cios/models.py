@@ -8,6 +8,7 @@ from django.utils import timezone
 class Space(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     owner = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    model_preference = models.JSONField(null=True)
 
 
 class Resource(models.Model):
@@ -90,6 +91,7 @@ class Membership(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     accepted_at = models.DateTimeField(null=True)
     ended_at = models.DateTimeField(null=True)
+    release_role = models.CharField(max_length=8, blank=True)
 
     class Meta:
         constraints = [models.UniqueConstraint(
@@ -267,7 +269,7 @@ class Mission(models.Model):
     closed = models.BooleanField(default=False)
     plan_digest = models.CharField(max_length=64, blank=True)
     model_digest = models.CharField(max_length=64, blank=True)
-    model_name = models.CharField(max_length=80, blank=True)
+    model_name = models.CharField(max_length=430, blank=True)
     diagnostic_component = models.ForeignKey(ComponentVersion, null=True, on_delete=models.PROTECT)
     accepted_version = models.CharField(max_length=64, blank=True)
     accepted_at = models.DateTimeField(null=True)
@@ -295,8 +297,9 @@ class MissionSeat(models.Model):
     def withdraw_where(cls, *conditions, **filters):
         seats = list(cls.objects.filter(*conditions, **filters).values_list("pk", flat=True))
         JointDecision.clear_for(cls.objects.filter(pk__in=seats).values("mission_id"))
+        ReleaseSheet.objects.filter(seat_id__in=seats).update(source=None, entries={}, example=False)
         AgentStep.objects.filter(seat_id__in=seats).update(
-            source=None, grant=None, phase="pending", output="", assessment=None,
+            source=None, grant=None, provider_consent="", phase="pending", output="", assessment=None,
             background=False, attempts=0, wake_at=None, change_request="", member_summary="")
         return cls.objects.filter(pk__in=seats).update(
             state="pending", summary="", run=None, proof=None, revision=models.F("revision") + 1)
@@ -309,6 +312,18 @@ class MissionSeat(models.Model):
                  (models.Q(run=None, proof=None) | models.Q(run__isnull=False, proof__isnull=False)))),
                 name="valid_mission_contribution"),
         ]
+
+class ReleaseSheet(models.Model):
+    """Only normalized IDs, outcomes and line numbers are shareable after consent."""
+    seat = models.ForeignKey(MissionSeat, on_delete=models.CASCADE, related_name="release_sheets")
+    kind = models.CharField(max_length=8)
+    source = models.ForeignKey(Resource, null=True, on_delete=models.PROTECT)
+    entries = models.JSONField(default=dict)
+    example = models.BooleanField(default=False)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["seat", "kind"], name="one_sheet_per_role")]
+
 
 class DiagnosticAgentFlow(models.Model):
     mission = models.OneToOneField(Mission, primary_key=True, on_delete=models.CASCADE, related_name="agent_flow")
@@ -323,7 +338,7 @@ class JointDecision(models.Model):
     proposal = models.CharField(max_length=320, blank=True)
     ballots = models.JSONField(default=dict)
     accepted_at = models.DateTimeField(null=True)
-    split_model = models.CharField(max_length=100, blank=True)
+    split_model = models.CharField(max_length=450, blank=True)
     summary = models.CharField(max_length=800, blank=True)
     summary_version = models.CharField(max_length=64, blank=True)
     summarized_at = models.DateTimeField(null=True)
@@ -372,6 +387,7 @@ class AgentStep(models.Model):
     criterion = models.CharField(max_length=240)
     source = models.ForeignKey(Resource, null=True, on_delete=models.PROTECT)
     grant = models.UUIDField(null=True)
+    provider_consent = models.CharField(max_length=64, blank=True)
     phase = models.CharField(max_length=12, default="pending")
     output = models.CharField(max_length=320, blank=True)
     member_summary = models.CharField(max_length=320, blank=True)

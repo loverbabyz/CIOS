@@ -56,7 +56,8 @@ def dispatch_goal(owner, key, goal, authorized, *, mission_id=None):
     if repeat is not None:
         return repeat
     try:
-        capability = local_model.infer("diagnostic-route", {"goal": goal})
+        route = local_model.selected(owner.user_id)
+        capability = route.infer("diagnostic-route", {"goal": goal}, lambda: authorized() and roster.filter(pk=owner.pk).exists())
     except local_model.ModelError as error:
         return error.status, None
     with transaction.atomic():
@@ -65,6 +66,8 @@ def dispatch_goal(owner, key, goal, authorized, *, mission_id=None):
         repeat = existing()
         if repeat is not None:
             return repeat
+        if not route.choice_active():
+            return 409, None
         if capability != "analyze-events" or not supported_goal(goal):
             return 200, {"match": False, "reason": "unsupported"}
         component = available()
@@ -76,8 +79,8 @@ def dispatch_goal(owner, key, goal, authorized, *, mission_id=None):
             return 200, {"match": False, "reason": "no-analyst"}
         now = timezone.now()
         mission = Mission.objects.create(pk=mission_id, creator=owner, request_key=key, title=goal, created_at=now,
-            expires_at=now + timedelta(days=7), diagnostic_component=component, model_name=local_model.MODEL,
-            model_digest=local_model.DIGEST)
+            expires_at=now + timedelta(days=7), diagnostic_component=component, model_name=route.name,
+            model_digest=route.digest)
         MissionSeat.objects.create(mission=mission, member=owner, state="ready", summary="已提交诊断目标，负责签收。")
         MissionSeat.objects.create(mission=mission, member=analyst)
         DiagnosticAgentFlow.objects.create(mission=mission)

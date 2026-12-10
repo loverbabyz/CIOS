@@ -157,7 +157,8 @@ def delete_source(request, space_id, resource_id):
     while pending:
         batch, pending = pending[:300], pending[300:]
         live.filter(pk__in=batch).update(text="", deleted_at=now)
-        MissionSeat.withdraw_where(Q(run__source_id__in=batch) | Q(run__artifact_id__in=batch) | Q(agent_step__source_id__in=batch))
+        MissionSeat.withdraw_where(Q(run__source_id__in=batch) | Q(run__artifact_id__in=batch)
+                                   | Q(agent_step__source_id__in=batch) | Q(release_sheets__source_id__in=batch))
         affected = DecisionTask.objects.filter(Q(run__source_id__in=batch) | Q(run__artifact_id__in=batch))
         JointDecision.objects.filter(pk__in=affected.filter(position__gt=0).values("decision_id")).update(
             summary="", summary_version="", summarized_at=None)

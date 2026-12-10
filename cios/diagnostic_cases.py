@@ -16,13 +16,14 @@ from .sharing import active_members
 RULE_ID = r"DKRA-[A-Z0-9]+(?:-[A-Z0-9]+)*"
 
 
-def question_intent(question):
+def question_intent(question, member=None):
     # A change in sampled events cannot establish a physical repair or a root cause.
     if re.search(r"根因|根本原因|修好|修复了吗|是否修复|已[经]?修复|是否恢复|恢复正常|故障消除|故障排除了吗", question):
         return "unsupported"
     if re.search(r"事件|会话", question) and re.search(r"多少|几[个条次]|总数|数量", question):
         return "counts"
-    return local_model.infer("case-question", {"question": question})
+    route = local_model.selected(member.user_id) if member else local_model.OFFLINE
+    return route.infer("case-question", {"question": question}, lambda: active_members().filter(pk=member.pk).exists())
 
 
 def membership(request, space_id):
@@ -87,7 +88,7 @@ def search(request, space_id):
         return reply(request, "case.search", 400)
     rule = codes[0] if codes else ""
     try:
-        intent = question_intent(question)
+        intent = question_intent(question, member)
     except local_model.ModelError as error:
         return reply(request, "case.search", error.status)
     with transaction.atomic():

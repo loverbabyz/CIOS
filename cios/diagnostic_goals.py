@@ -51,20 +51,24 @@ def preview(request, space_id):
         return reply(request, event, 404)
     goal = data["goal"].strip()
     try:
-        capability = local_model.infer("diagnostic-route", {"goal": goal})
+        route = local_model.selected(request.user.pk)
+        capability = route.infer("diagnostic-route", {"goal": goal}, lambda: roster(space_id, request.user, [peer]) == owner)
     except local_model.ModelError as error:
         return reply(request, event, error.status)
     with transaction.atomic():
         if roster(space_id, request.user, [peer]) != owner:
             return reply(request, event, 404)
+        if not route.choice_active():
+            return reply(request, event, 409)
         if capability != "analyze-events" or not supported_goal(goal):
             return reply(request, event, 200, {"match": False, "reason": "unsupported"})
         component = available()
         if not component:
             return reply(request, event, 200, {"match": False, "reason": "unavailable"})
         plan = {"goal": goal, "group": str(space_id), "owner": str(owner.pk), "analyst": str(peer),
-                "component": str(component.pk), "sha256": component.digest, "modelDigest": local_model.DIGEST}
-        return reply(request, event, 200, {"match": True, "model": local_model.MODEL, "version": component.version,
+                **({"modelGrant": route.consent} if route.dsh else {}),
+                "component": str(component.pk), "sha256": component.digest, "model": route.name, "modelDigest": route.digest}
+        return reply(request, event, 200, {"match": True, "model": route.name, "version": component.version,
                      "capability": capability, "sha256": component.digest, "ticket": signing.dumps(plan, salt=SALT)})
 
 
@@ -86,17 +90,22 @@ def publish(request, space_id):
     if not owner or str(owner.pk) != plan["owner"] or str(space_id) != plan["group"]:
         return reply(request, event, 404)
     component = available()
+    route = local_model.Route(plan.get("model", local_model.MODEL), plan["modelDigest"])
     if (not component or str(component.pk) != plan["component"] or component.digest != plan["sha256"]
-            or plan["modelDigest"] != local_model.DIGEST):
+            or not route.supported):
         return reply(request, event, 409)
+    if not Mission.objects.filter(creator=owner, request_key=key).exists():
+        status = local_model.ticket_status(owner.user_id, route, plan.get("modelGrant", ""))
+        if status != 200:
+            return reply(request, event, status)
     now = timezone.now()
     mission, created = Mission.objects.get_or_create(creator=owner, request_key=key, defaults={
         "title": plan["goal"], "created_at": now, "expires_at": now + timedelta(days=7),
-        "diagnostic_component": component, "model_name": local_model.MODEL, "model_digest": local_model.DIGEST})
+        "diagnostic_component": component, "model_name": route.name, "model_digest": route.digest})
     if created:
         MissionSeat.objects.create(mission=mission, member=owner, state="ready", summary="已确认诊断目标，负责复核。")
         MissionSeat.objects.create(mission=mission, member_id=peer)
-    elif (mission.diagnostic_component_id != component.pk or mission.title != plan["goal"] or hasattr(mission, "retest") or hasattr(mission, "agent_flow")
+    elif (mission.diagnostic_component_id != component.pk or local_model.mission_route(mission) != route or mission.title != plan["goal"] or hasattr(mission, "retest") or hasattr(mission, "agent_flow")
           or not mission.seats.filter(member_id=peer).exists()):
         return reply(request, event, 409)
     return reply(request, event, 201 if created else 200, brief(mission), member_id=owner.pk, item_id=mission.pk)

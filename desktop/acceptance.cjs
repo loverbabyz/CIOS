@@ -194,6 +194,98 @@ async function shareDraft(g) {
   await g.click('确认分享本次结果');
   await until(()=>g.run(()=>!document.querySelector('dialog').open),'本人分享未返回');
 }
+async function registerReleaseRole(g,role) {
+  await g.click('我的能力');
+  await g.wait('我在发布核对中的职责');
+  await g.run(value=>{
+    const form=[...document.forms].find(f=>f.innerText.includes('保存发布职责'));
+    form.querySelector('select').value=value;
+    form.requestSubmit();
+  },role);
+  await g.wait('已保存本空间的发布职责');
+}
+
+async function releaseCheck(app,page,goal,stopAtGap=false) {
+  let reviewer=await seat(app,page,'企业 · 复核人');
+  await registerReleaseRole(reviewer,'changes');
+  let analyst=await seat(app,page,'企业 · 分析员');
+  await registerReleaseRole(analyst,'tests');
+  reviewer=await seat(app,page,'企业 · 复核人');
+  await reviewer.click('工作台首页');
+  const started=Date.now();
+  await nativeGoal(page,reviewer,goal,'授权发布核对清单');
+  reviewer=await seat(app,page,'企业 · 复核人');
+  await openReport(reviewer,goal);
+  await reviewer.click('授权发布变更清单');
+  await reviewer.click('授权并核对');
+  await reviewer.wait('更换发布变更清单');
+  analyst=await seat(app,page,'企业 · 分析员');
+  await openReport(analyst,goal);
+  await analyst.click('授权测试结果清单');
+  await analyst.click('授权并核对');
+  await analyst.wait('CHG-102 · 缺少测试记录');
+  await analyst.wait('变更清单第 2 行');
+  reviewer=await seat(app,page,'企业 · 复核人');
+  await openReport(reviewer,goal);
+  await reviewer.wait('CHG-102 · 缺少测试记录');
+  assert.doesNotMatch(await reviewer.text(),/验收这份报告/);
+  if(stopAtGap) return;
+  analyst=await seat(app,page,'企业 · 分析员');
+  await openReport(analyst,goal);
+  await analyst.click('补充测试结果');
+  await analyst.click('授权并核对');
+  await analyst.wait('CHG-102 · 通过');
+  reviewer=await seat(app,page,'企业 · 复核人');
+  await openReport(reviewer,goal);
+  await reviewer.wait('变更清单第 2 行 · 测试清单第 2 行');
+  await reviewer.click('验收这份报告');
+  await reviewer.click('确认验收');
+  await reviewer.click('已验收 · synthetic-reviewer');
+  const signed=(await reviewer.text()).match(/报告版本 ([0-9a-f]{64})/)[1];
+  await reportProgress(page,reviewer,'签收了吗？','当前签收版本 '+signed);
+  console.log('发布核对桌面验收通过：同一原生入口选中发布工具，CHG-102 缺项阻止签收，补证后回执一致。'
+    +' 已登记职责后，复核人授权与签收各一次，清单提供者授权与补证各一次。自动化用时 '+((Date.now()-started)/1000).toFixed(1)+' 秒。');
+}
+
+// Use the same two synthetic seats and missing change to compare the existing manual path.
+async function manualReleaseBaseline(app,page) {
+  const title='合成发布核对 · 手工对照';
+  const started=Date.now();
+  let reviewer=await seat(app,page,'企业 · 复核人');
+  await reviewer.click('协作目标');
+  await reviewer.click('发起协作目标');
+  await reviewer.wait('创建目标');
+  await reviewer.run(value=>{
+    const form=document.querySelector('dialog form');
+    form.querySelector('input:not([type=number]):not([type=checkbox])').value=value;
+    form.querySelector('input[type=checkbox]').checked=true;
+  },title);
+  await reviewer.click('创建目标');
+  async function contribute(g,state,summary) {
+    await g.click('提交我的进展');
+    await g.wait('确认分享给参与者');
+    await g.run(([state,summary])=>{
+      const form=document.querySelector('dialog form');
+      form.querySelector('select').value=state;
+      form.querySelector('textarea').value=summary;
+    },[state,summary]);
+    await g.click('确认分享给参与者');
+    await g.wait(summary);
+  }
+  await contribute(reviewer,'ready','CHG-101、CHG-102 均要求验证。');
+  const analyst=await seat(app,page,'企业 · 分析员');
+  await openReport(analyst,title);
+  await contribute(analyst,'blocked','手工对照发现 CHG-102 缺少测试记录。');
+  await contribute(analyst,'ready','补证后手工对照，CHG-101 和 CHG-102 均通过。');
+  reviewer=await seat(app,page,'企业 · 复核人');
+  await openReport(reviewer,title);
+  await reviewer.click('验收这份报告');
+  await reviewer.click('确认验收');
+  await reviewer.wait('已验收 · synthetic-reviewer');
+  console.log('相同清单的通用手工目标通过：发起人选人并创建、两人填写三份陈述、发起人签收。'
+    +' 自动化用时 '+((Date.now()-started)/1000).toFixed(1)+' 秒，预写陈述不包含人的阅读和判断时间。');
+}
+
 async function main() {
   if(!wheel)throw Error('需要提供 CIOS.app 和 Digital Key 0.5.0 wheel');
   const home=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'cios-dsh-')));
@@ -240,6 +332,8 @@ async function main() {
     const version=await receipt(reviewer);
     await seat(app,page,'企业 · 分析员');
     assert.equal(await receipt(analyst),version);
+    await releaseCheck(app,page,'核对本次合成发布的变更和测试结果，告诉我哪项缺验证。');
+    if (process.argv.includes('--compare-manual')) await manualReleaseBaseline(app,page);
     let family=await seat(app,page,'家庭 · 成员一');
     await login(family,state,'alice');
     const goal='请两人各自核对自己的物资名称和库存数量并报告。';
@@ -292,8 +386,7 @@ async function main() {
     await plugins(page,home,true);
     const restored=await seat(app,page,'企业 · 复核人');
     await login(restored,state,'reviewer');
-    await restored.click('协作目标');
-    await restored.click('查看报告');
+    await openReport(restored,diagnosis);
     assert.equal(await receipt(restored),version);
     assert.equal(await restored.run(()=>location.hash),hash);
     const restoredFamily=await seat(app,page,'家庭 · 成员一');
@@ -312,9 +405,9 @@ async function main() {
     assert.doesNotMatch(await restoredFamily.text(),/DKRA-IOS-001|synthetic-analyst/);
     await seat(app,page,'企业 · 复核人');
     await restored.click('工作台首页');
-    await restored.wait('提交诊断目标');
+    await restored.wait('分发协作目标');
     await restored.run(()=>{document.querySelector('.desk-composer input').value='请核对手机钥匙连接日志中的超时记录。';});
-    await restored.click('提交诊断目标');
+    await restored.click('分发协作目标');
     await restored.wait('三个 Agent 的处理记录');
     assert.match(await restored.text(),/synthetic-analyst · Digital Key 0.5.0/);
     await openReport(restored,diagnosis);
@@ -337,4 +430,4 @@ async function main() {
   }
 }
 if(require.main===module)main().catch(err=>{console.error(err);process.exitCode=1;});
-module.exports={panel,seat,stop,login,nativeGoal,openReport,reportProgress};
+module.exports={panel,seat,stop,login,nativeGoal,openReport,reportProgress,releaseCheck};

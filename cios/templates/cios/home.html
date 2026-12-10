@@ -17,7 +17,7 @@
   <script src="/web/app.js" defer></script>
   {% endif %}
 </head>
-<body {% if native_chat %}data-native-chat="1" {% endif %}data-user="{{ username }}" data-domain="{% if enterprise %}enterprise{% else %}local{% endif %}">
+<body {% if model_bridge %}data-model-bridge="1" {% endif %}{% if native_chat %}data-native-chat="1" {% endif %}data-user="{{ username }}" data-domain="{% if enterprise %}enterprise{% else %}local{% endif %}">
 <header class="mast"><div class="mast-inner">
   <div class="brand"><i class="mark" aria-hidden="true"></i><strong>CIOS</strong><span class="divider"></span><span>{% if workbench %}{% if enterprise %}企业域{% else %}个人域{% endif %} · 协作工作台{% else %}家庭手记{% endif %}</span></div>
   {% if username %}<div class="account">{% if not workbench %}<a href="/workbench/">协作工作台</a>{% elif not enterprise %}<a href="/">家庭手记</a>{% endif %}<span class="dot"></span><span>{{ username }}</span><button class="link" id="logout">退出</button></div>

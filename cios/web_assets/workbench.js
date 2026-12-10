@@ -92,7 +92,7 @@ async function newGoal(g, withModel = false, initialGoal = "") {
     if (withModel) {
       if (participants.length > 3) throw Error("每份模型计划支持 2 至 4 人（含你）。");
       const goal = title.value.trim();
-      announce("本机模型正在拆解目标…");
+      announce("模型正在拆解目标…");
       const draft = await api(groupPath(g) + "/plans/preview", {goal, participants});
       const names = [username, ...participants.map(id => peers.find(m => m.id === id).username)];
       const list = element("ol");
@@ -107,7 +107,7 @@ async function newGoal(g, withModel = false, initialGoal = "") {
         const result = await api(groupPath(g) + "/plans/publish", {ticket: draft.ticket, days: days.value, requestId,
           ...(acceptance.value === "unanimous" ? {acceptance: "unanimous"} : {})});
         await finish("mission/" + g.id + "/" + result.id);
-      }, element("p", goal), element("p", draft.model + " · 本机推理"), list, field("验收方式", acceptance),
+      }, element("p", goal), element("p", draft.model), list, field("验收方式", acceptance),
       element("p", "发布后，参与者各自选择资料并授权。此草案 15 分钟内有效。")));
       return;
     }
@@ -116,25 +116,27 @@ async function newGoal(g, withModel = false, initialGoal = "") {
   }, field(withModel ? "你希望大家一起完成什么？" : "目标名称", title), roster, field("报告有效天数（1–30）", days),
   element("p", "只有本次点名的成员可查看目标和主动提交的内容。", "hint")));
 }
-function diagnosisForm(getGroup) {
+function diagnosisForm(getGroup, allTools = false) {
   const goal = input(160);
-  goal.placeholder = "请从手机钥匙的连接日志中找出超时线索。";
+  goal.placeholder = allTools ? "例如：核对发布变更和测试结果，告诉我哪项缺验证。" : "请从手机钥匙的连接日志中找出超时线索。";
   let operation;
-  return form("提交诊断目标", async () => {
+  return form(allTools ? "分发协作目标" : "提交诊断目标", async () => {
     const group = getGroup(), text = goal.value.trim(), view = renderId;
     if (!group || !text) throw Error("请选择协作空间并填写诊断目标。");
     if (!operation || operation.group !== group.id || operation.text !== text)
       operation = {group: group.id, text, requestId: crypto.randomUUID()};
     announce("分发 Agent 正在匹配工具和有调用许可的成员…");
-    const result = await api(groupPath(group) + "/diagnoses/dispatch", {goal: text, requestId: operation.requestId});
+    const result = await api(groupPath(group) + (allTools ? "/capabilities/dispatch" : "/diagnoses/dispatch"), {goal: text, requestId: operation.requestId});
     if (!goal.isConnected || view !== renderId || (goal.closest("dialog") && !dialog.open)) return;
     if (!result.id) {
       const reasons = {unsupported: "当前工具支持从数字钥匙连接日志核对 BLE 事件。",
         unavailable: "企业域尚未登记 Digital Key 0.5.0。", "no-analyst": "组内尚无其他成员持有 Digital Key 0.5.0 调用许可。"};
-      return announce(reasons[result.reason]);
+      return announce(result.message || reasons[result.reason]);
     }
     await finish("mission/" + group.id + "/" + result.id, "目标已分发。");
-  }, field("诊断目标", goal), element("p", "分发 Agent 选择分析员和工具。分析员授权日志后，验证 Agent 独立复算，再由你签收。", "hint"));
+  }, field(allTools ? "协作目标" : "诊断目标", goal), element("p", allTools ?
+    "可核对发布变更与测试结果，或诊断数字钥匙日志。资料由持有人逐次授权。" :
+    "分析员授权日志后，验证 Agent 独立复算，再由你签收。", "hint"));
 }
 function dispatchDiagnosis(g) {
   modal("三个 Agent 协作诊断", diagnosisForm(() => g));
@@ -151,7 +153,7 @@ async function newDiagnosis(g) {
   if (peers.length === 1) analyst.value = peers[0].id;
   modal("用自然语言发起诊断", form("让 Agent 选择能力", async () => {
     const text = goal.value.trim(), member = analyst.value, view = renderId;
-    announce("本机模型正在核对目标与可用能力…");
+    announce("模型正在核对目标与可用能力…");
     const draft = await api(groupPath(g) + "/diagnoses/preview", {goal: text, analyst: member});
     if (!dialog.open || !dialog.contains(goal) || view !== renderId) return;
     if (!draft.match) return announce(draft.reason === "unsupported" ?
@@ -161,7 +163,7 @@ async function newDiagnosis(g) {
       const m = await api(groupPath(g) + "/diagnoses/publish", {ticket: draft.ticket, requestId});
       await finish("mission/" + g.id + "/" + m.id, "已送达分析员，等待本人选择日志并授权。");
     }, element("p", text), row("Agent 选用 Digital Key BLE Reliability Agent · " + draft.version,
-      draft.model + " · 本机推理"), row("日志分析员", peers.find(m => m.id === member).username),
+      draft.model), row("日志分析员", peers.find(m => m.id === member).username),
     row("复核人", username), element("p", "分析员同意后，组件读取一份日志并交付事件数、会话数和候选规则及等级。目标有效期为 7 天。")));
   }, field("诊断目标", goal), field("日志分析员", analyst), element("p", "你将复核这份报告。请在目标里描述问题，日志由分析员在自己的空间选择。")));
 }
@@ -218,7 +220,7 @@ async function deskView() {
   const part = document.createDocumentFragment();
   const [all, inbox] = await Promise.all([groups(), memberInbox(true)]);
   const enterprise = document.body.dataset.domain === "enterprise";
-  const composer = section(enterprise ? "发起 Agent 诊断" : "规划家庭协作");
+  const composer = section(enterprise ? "发起 Agent 诊断或发布核对" : "规划家庭协作");
   composer.classList.add("desk-composer");
   if (!all.length) {
     composer.append(empty("先创建或加入一个协作空间。"), button("管理空间", () => navigate("spaces")));
@@ -236,7 +238,7 @@ async function deskView() {
         await openNativeChat(group.id);
       }), element("p", "每条对话跟进一个目标；发起其他目标时请另开对话。私人资料由成员逐次授权，目标文字保存在桌面对话历史中。", "hint"));
     }
-    if (enterprise) composer.append(diagnosisForm(current));
+    if (enterprise) composer.append(diagnosisForm(current, true));
     else {
       const goal = input(160);
       goal.placeholder = "例如：一起安排下周家庭采购，分工并核对清单。";
@@ -312,15 +314,20 @@ async function authorizeStep(report, path, key, mine) {
   const source = select("选择本人的资料", notes.map(n => ({id: n.id, name: noteTitle(n.text)})));
   const review = Object.assign(element("input"), {type: "checkbox", checked: true});
   const reviewLabel = element("label", undefined, "member-check");
-  reviewLabel.append(review, document.createTextNode("允许本机模型再次读取这份输入，对照标准复核并引用原文"));
+  reviewLabel.append(review, document.createTextNode("允许本次任务的模型再次读取这份输入，对照标准复核并引用原文"));
+  const consent = Object.assign(element("input"), {type: "checkbox", required: true});
+  const providerLabel = element("label", undefined, "member-check");
+  providerLabel.append(consent, document.createTextNode("同意将这份私人输入、我的分工和验收标准发送给 " +
+    report.model + "。提供方可能位于网络上；如勾选复核，模型还会收到草稿和原文片段。"));
   const preview = element("pre");
   source.onchange = () => { preview.textContent = notes.find(n => n.id === source.value)?.text || ""; };
   modal("授权我的 Agent", form("确认授权本次任务", async () => {
     const grant = await api(path + "/agent/authorize", {source: source.value, revision: mine.revision,
-      schedule: "background", ...(review.checked ? {review: "yes"} : {})});
+      schedule: "background", ...(report.providerConsent && consent.checked ? {providerConsent: report.providerConsent} : {}),
+      ...(review.checked ? {review: "yes"} : {})});
     await finish(key, grant.startVersion ? "已进入本机队列，可关闭页面，稍后回来复核。" : "已授权，等待其他成员。");
   }, element("p", mine.task), element("p", "验收标准 · " + mine.criterion),
-  field("只读这份私人输入", source), preview, reviewLabel, element("p", report.model + " 在全员授权后由本机服务执行，关闭网页后继续。每轮最多尝试 3 次。结果先由你复核，有效至 " +
+  field("只读这份私人输入", source), preview, ...(report.providerConsent ? [providerLabel] : []), reviewLabel, element("p", report.model + (report.providerConsent ? " 在全员授权后由桌面工作台执行，请保持桌面应用运行。" : " 在全员授权后由本机服务执行，关闭网页后继续。") + "每轮最多尝试 3 次。结果先由你复核，有效至 " +
     localDate(report.expiresAt) + "。你可以随时撤回。")));
 }
 
@@ -391,14 +398,14 @@ function modelControls(report, path, key, mine) {
       controls.append(element("p", mine.attempts ? "本机服务将重试，可稍后回来查看。" : "本机服务已接收任务。"));
     } else {
       controls.append(button("执行已授权分工", async () => {
-        announce("本机模型正在分别处理各成员授权的资料…");
+        announce("模型正在分别处理各成员授权的资料…");
         await api(path + "/agent/dispatch", {reportVersion: report.reportVersion});
         await finish(key, "执行完成，请核对私人草稿。");
       }, "primary"));
     }
   }
   if (mine.phase === "paused") {
-    controls.append(element("p", "本轮尝试已用完，请检查本机模型后重试。"),
+    controls.append(element("p", "本轮尝试已用完，请检查该任务的模型后重试。"),
       button("重试我的分工", async () => {
         await api(path + "/agent/resume", {revision: mine.revision});
         await finish(key, "已重新排队。");
@@ -436,12 +443,14 @@ function splitPreview(report, path, send, selected = 2, previous = null) {
   count.value = String(selected);
   const version = report.decision.receipt.version;
   modal("拆分已通过的议案", form("生成子任务草案", async () => {
-    announce("本机模型正在根据已会签议案生成分工…");
-    const request = {version, count: count.value};
+    announce("模型正在根据已会签议案生成分工…");
+    const request = {version, count: count.value, ...(report.providerConsent ? {providerConsent: report.providerConsent} : {})};
     if (previous) request.ticket = previous.ticket;
     const draft = await api(path + "/decision/parallel/preview", request);
     splitReview(report, path, send, draft);
-  }, element("p", report.decision.proposal), field("拆成几项", count)));
+  }, element("p", report.decision.proposal), ...(report.providerConsent ? [
+    element("p", "提交后，会签议案、分工及核对要求将交给 " + (report.model || report.diagnosis.model) + " 处理。该提供方可能联网。")
+  ] : []), field("拆成几项", count)));
 }
 
 function splitReview(report, path, send, draft) {
@@ -494,9 +503,10 @@ function editSplit(report, path, send, draft) {
     const pairs = Array.from(rows.children, group => Array.from(group.querySelectorAll("textarea"), f => f.value.trim()));
     announce("正在逐项核对补正后的草案…");
     const checked = await api(path + "/decision/parallel/recheck", {version: report.decision.receipt.version,
-      ticket: draft.ticket, tasks: pairs.map(p => p[0]), criteria: pairs.map(p => p[1])});
+      ticket: draft.ticket, tasks: pairs.map(p => p[0]), criteria: pairs.map(p => p[1]),
+      ...(report.providerConsent ? {providerConsent: report.providerConsent} : {})});
     splitReview(report, path, send, checked);
-  }, row("已通过的议案", report.decision.proposal), ...errors, rows, add, remove));
+  }, row("已通过的议案", report.decision.proposal), ...(report.providerConsent ? [element("p", "补正内容与原议案将发送给 " + draft.model + " 重新核对。")] : []), ...errors, rows, add, remove));
 }
 
 function parallelPanel(report, path, key, send) {
@@ -668,6 +678,42 @@ function retestPanel(report, g, m) {
   return panel;
 }
 
+const releaseLabels = {changes: "发布变更清单", tests: "测试结果清单"};
+async function grantRelease(kind, report, path, key, mine) {
+  const supplement = report.releaseCheck.stage === "gaps" && kind === "tests";
+  const sample = "sample:" + (supplement ? "supplement" : kind);
+  const options = [{id: sample, name: supplement ? "合成补证 · 两项测试均通过" :
+    kind === "changes" ? "合成变更 · CHG-101、CHG-102" : "合成测试 · 只有 CHG-101 通过"}];
+  const source = select("请选择清单", [...options, ...await savedInputs()]);
+  source.value = sample;
+  const format = kind === "changes" ? "每行填写变更编号，可附说明，如 CHG-102 收件箱筛选。" :
+    "每行填写编号和测试状态，如 CHG-102 PASS。状态支持 PASS、FAIL、SKIP。";
+  modal("授权" + releaseLabels[kind], form("授权并核对", async () => {
+    await api(path + "/release/authorize", {kind, source: source.value, revision: mine.revision,
+      consent: "share-release-ids-status-lines-v1"});
+    await finish(key, "已授权本次清单，核对结果随双方有效输入更新。");
+  }, field("本次使用的清单", source), element("p", format),
+  element("p", "本机核对工具将编号、测试状态和行号提供给本目标参与者。私人原文保留在你的空间。")));
+}
+
+function releasePanel(report, path, key, mine) {
+  const check = report.releaseCheck, panel = section(check.tool);
+  panel.append(element("p", check.stage === "awaiting" ? "等待资料持有人授权本次清单。" :
+    "共核对 " + check.total + " 项变更，待补证 " + check.gaps + " 项。"));
+  if (check.examples?.length) panel.append(element("p", "本次使用合成样例 · " + check.examples.join("、")));
+  for (const r of check.rows || []) {
+    const status = {PASS: "通过", FAIL: "失败", SKIP: "跳过", MISSING: "缺少测试记录"}[r.status];
+    panel.append(row(r.change + " · " + status, "变更清单第 " + r.changeLine + " 行" +
+      (r.testLine ? " · 测试清单第 " + r.testLine + " 行" : " · 测试结果中没有对应编号")));
+  }
+  for (const input of check.mine) {
+    const label = !input.authorized ? "授权" + releaseLabels[input.kind] :
+      input.kind === "tests" && check.stage === "gaps" ? "补充测试结果" : "更换" + releaseLabels[input.kind];
+    panel.append(button(label, () => grantRelease(input.kind, report, path, key, mine)));
+  }
+  return panel;
+}
+
 async function reportView(g, m, ticket) {
   const path = goalPath(g, m), key = "mission/" + g + "/" + m;
   const report = await api(path);
@@ -737,7 +783,8 @@ async function reportView(g, m, ticket) {
     }
     block.append(item);
   }
-  const controls = report.diagnosis ? actions() : report.model ? modelControls(report, path, key, mine) : actions(button("提交我的进展", () => contribute(report, path, key, mine.revision), "primary"));
+  if (report.releaseCheck) block.append(releasePanel(report, path, key, mine));
+  const controls = report.diagnosis || report.releaseCheck ? actions() : report.model ? modelControls(report, path, key, mine) : actions(button("提交我的进展", () => contribute(report, path, key, mine.revision), "primary"));
   if (report.diagnosis && !report.isOrganizer) {
     if (mine.state === "pending" || mine.recheckRequest) {
       const {components} = await api("/api/components");
@@ -766,8 +813,8 @@ async function reportView(g, m, ticket) {
   }
   if (report.decision || (report.diagnosis && report.isOrganizer && report.receipt)) block.append(jointPanel(report, path, key));
   if (report.retest || report.retestAction) block.append(retestPanel(report, g, m));
-  const mayWithdraw = report.diagnosis ? !report.isOrganizer : mine.state !== "pending" || (mine.phase && mine.phase !== "pending");
-  if (mayWithdraw) controls.append(button(report.model || report.diagnosis ? "撤回我的授权" : "撤回我的贡献", () => modal("撤回我的贡献",
+  const mayWithdraw = report.releaseCheck ? report.releaseCheck.mine.some(sheet => sheet.authorized) : report.diagnosis ? !report.isOrganizer : mine.state !== "pending" || (mine.phase && mine.phase !== "pending");
+  if (mayWithdraw) controls.append(button(report.model || report.diagnosis || report.releaseCheck ? "撤回我的授权" : "撤回我的贡献", () => modal("撤回我的贡献",
     form("确认撤回", async () => {
       await api(path + "/withdraw", {revision: mine.revision});
       await finish(key, "你的贡献已从报告移除。");
@@ -872,6 +919,47 @@ async function invokeComponent(component, returnTo = "tools", submitResult = nul
     if (diagnostic) await diagnosticReport(result.id, submitResult);
   }, field("私人输入", source), ...extra, element("p", "使用版本 " + component.manifest.metadata.version + "，结果先存入个人空间。")));
 }
+async function releaseRolePanel() {
+  const panel = section("我在发布核对中的职责");
+  panel.append(element("p", "登记后，分发 Agent 可在该空间把相应的清单交给你核对。每次使用资料都需另行授权。"));
+  for (const group of await groups()) {
+    const path = groupPath(group) + "/release-role";
+    const current = await api(path);
+    const choice = select("选择职责", [{id: "none", name: "未登记"}, {id: "changes", name: "提供发布变更清单"},
+      {id: "tests", name: "提供测试结果清单"}, {id: "both", name: "提供两份清单"}]);
+    choice.value = current.role;
+    panel.append(form("保存发布职责", async () => {
+      await api(path, {role: choice.value});
+      await finish("tools", "已保存本空间的发布职责。");
+    }, field(group.name + " · 发布职责", choice)));
+  }
+  return panel;
+}
+
+async function modelPreference() {
+  const path = own("model-preference");
+  const state = await api(path);
+  const panel = section("协作推理模型");
+  panel.append(row("我的选择", state.selected?.name || state.offline));
+  if (state.available) {
+    panel.append(row("DSH 默认模型", state.available.name));
+    if (state.selected && state.selected.digest !== state.available.digest)
+      panel.append(element("p", "DSH 默认模型已变更。请确认新提供方，或恢复离线模型后再发起新目标。"));
+    if (state.selected?.digest !== state.available.digest) {
+      panel.append(button("使用 DSH 默认模型", () => modal("确认模型提供方", form("确认用于我发起的协作", async () => {
+        await api(path, {use: "dsh", routeDigest: state.available.digest});
+        await finish("tools", "已保存模型选择。");
+      }, element("p", state.available.name),
+      element("p", "你的新目标、案例查询和该目标后续拆分的会签议案可发送给此提供方，提供方可能位于网络上。各成员仍须单独同意发送所选的私人输入。原始 Digital Key 日志由离线组件处理。")))));
+    }
+  } else panel.append(empty("DSH 暂无可用默认模型。请在桌面模型设置中配置。"));
+  if (state.selected) panel.append(button("恢复本机离线模型", async () => {
+    await api(path, {use: "offline"});
+    await finish("tools", "新目标将使用本机模型。已授权的任务沿用原模型。");
+  }));
+  return panel;
+}
+
 async function toolsView() {
   const part = document.createDocumentFragment();
   const [{components}, {runs}] = await Promise.all([api("/api/components"), api(own("evidence"))]);
@@ -886,7 +974,9 @@ async function toolsView() {
     receipts.append(row(proofText(r.proof), "组件 SHA-256 · " + r.proof.sha256, ...controls));
   }
   if (!runs.length) receipts.append(empty("尚无可引用的成功运行。"));
+  if (document.body.dataset.modelBridge) part.append(await modelPreference());
   part.append(available, receipts);
+  if (document.body.dataset.domain === "enterprise") part.append(await releaseRolePanel());
   return part;
 }
 

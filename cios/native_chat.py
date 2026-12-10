@@ -1,7 +1,6 @@
 """Only a live, authenticated desktop seat can open a goal-writing conversation."""
 import hashlib
 import json
-import os
 import re
 import uuid
 from collections import Counter
@@ -15,18 +14,13 @@ from django.core.cache import cache
 from django.db import transaction
 from django.utils import timezone
 
-from . import local_model
+from . import capability_router, local_model
 from .api import endpoint, fields, reply
-from .diagnostic_agents import dispatch_goal
-from .diagnostic_goals import supported_goal
+from .host_model import send as send_to_host
 from .missions import ACTION_LABELS, assemble, for_member, next_action
 from .models import AuditEvent, Mission
 from .planning import assign_steps
 from .sharing import active_members, identifier
-
-
-def send_to_host(event):
-    os.write(1, (json.dumps(event, ensure_ascii=False) + "\n").encode())
 
 
 def cache_key(chat):
@@ -127,10 +121,8 @@ def dispatch(chat, message, goal, cancelled):
         if mission.title != goal:
             return record(409, "消息已用于另一个目标，请重新发送。")
         count = mission.seats.count()
-        if mission.diagnostic_component_id:
-            plan = ["分析员授权指定日志后，分析 Agent 调用 Digital Key 0.5.0。",
-                    "验证 Agent 独立核对证据并复算。", "复核人签收报告。"]
-        else:
+        plan = capability_router.plan(mission)
+        if plan is None:
             # Only newly assigned tasks may enter chat; even on replay never read grants or results.
             rows = mission.seats.order_by("pk").values_list("member_id", "agent_step__task")
             plan = []
@@ -158,31 +150,32 @@ def dispatch(chat, message, goal, cancelled):
                         r"签收了吗|是否已签收|轮到谁了|我该做什么|我的下一步)[？?。！! ]*", goal):
             return record(200, "这条对话还没有目标。请先描述要协作完成的事，或从已有报告打开进度对话。",
                           event="chat.progress")
-    if settings.ENTERPRISE and supported_goal(goal):
-        status, item = dispatch_goal(owner, key, goal, authorized, mission_id=target)
+    options = capability_router.route(goal)
+    if len(options) > 1:
+        return record(409, capability_router.REASONS["ambiguous"])
+    if options:
+        status, item = options[0].dispatch(owner, key, goal, authorized, mission_id=target)
         if isinstance(item, Mission):
             return receipt(item, status)
         reason = item.get("reason") if item else None
-        return record(status, {"unavailable": "请先在企业域登记 Digital Key。",
-                               "no-analyst": "当前空间缺少有 Digital Key 调用许可的分析员。",
-                               "unsupported": "该目标超出了 Digital Key 的日志诊断范围。"}
-                      .get(reason, expired if status == 404 else "诊断计划暂未发布，请稍后重试。"))
+        return record(status, capability_router.REASONS.get(reason, expired if status == 404 else "目标暂未发布，请稍后重试。"))
     seats = participants()
     if len(seats) < 2:
         return record(409, "协作空间还需要一位已加入的成员。")
     try:
-        steps = local_model.infer("plan", {"goal": goal, "members": len(seats)})
+        route = local_model.selected(owner.user_id)
+        steps = route.infer("plan", {"goal": goal, "members": len(seats)}, authorized)
     except local_model.ModelError as error:
-        return record(error.status, "本机模型暂时无法完成拆解，请稍后重试。")
+        return record(error.status, "模型选择或配置已变化，请在「我的能力」核对后重试。" if error.status == 409 else "模型暂时无法完成拆解，请在「我的能力」核对后重试。")
     with transaction.atomic():
-        if not authorized() or participants() != seats:
+        if not authorized() or not route.choice_active() or participants() != seats:
             return record(409, "登录、成员或发送状态已变化，请从工作台重新发起。")
         if item := for_member(owner).filter(pk=target).first():
             return receipt(item, 200) if item.request_key == key else record(409, "本对话已关联一个目标。")
         digest = hashlib.sha256(json.dumps([str(key), goal, steps, list(map(str, seats))],
                                            ensure_ascii=False, sort_keys=True).encode()).hexdigest()
         mission = Mission.objects.create(pk=target, creator=owner, request_key=key, title=goal, plan_digest=digest,
-                                         model_name=local_model.MODEL, model_digest=local_model.DIGEST,
+                                         model_name=route.name, model_digest=route.digest,
                                          expires_at=timezone.now() + timedelta(days=7))
         assign_steps(mission, seats, steps)
         return receipt(mission, 201)
