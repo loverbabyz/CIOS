@@ -6,7 +6,7 @@ module.exports = async function modelWorkflow(alice, bob, peer, origin) {
   for (const page of [alice, bob]) page.on("request", request => {
     if (/\/agent\/(dispatch|execute)$/.test(request.url())) clientDispatch.push(request.url());
   });
-  for (const [p, text] of [[alice, "合成水杯库存为 36 个。"], [bob, "合成号码布库存为 28 件。"]]) {
+  for (const p of [alice, bob]) {
     await p.goto(origin + "/workbench/#tools");
     await p.getByRole("heading", {name: "获准使用的组件"}).waitFor();
     assert.equal(await p.getByRole("button", {name: "使用此离线模型"}).count(), 0);
@@ -14,11 +14,6 @@ module.exports = async function modelWorkflow(alice, bob, peer, origin) {
     await p.goto(origin + "/workbench/#models");
     await p.getByText("模型配置已移至 CIOS 基座的「设置 → 模型」。").waitFor();
     assert.equal(new URL(p.url()).hash, "#desk");
-    await click(p, "我的能力");
-    await click(p, "保存私人输入");
-    await p.getByLabel("私人输入（请使用合成资料）").fill(text);
-    await click(p, "保存到我的空间");
-    await p.getByText("已保存，可以选择组件运行。").waitFor();
   }
   await click(alice, "协作目标");
   const group = alice.locator("section").filter({has: alice.getByRole("heading", {name: "合成验收组", exact: true})});
@@ -36,7 +31,18 @@ module.exports = async function modelWorkflow(alice, bob, peer, origin) {
   await bob.goto(report);
   for (const [p, label] of [[alice, "合成水杯库存为 36 个。"], [bob, "合成号码布库存为 28 件。"]]) {
     await click(p, "授权我的 Agent");
-    await p.getByLabel("只读这份私人输入").selectOption({label});
+    const requests = [];
+    const track = r => { if (r.method() === "POST") requests.push(new URL(r.url()).pathname); };
+    p.on("request", track);
+    await click(p, "新增本次资料");
+    await p.getByLabel("私人输入（请使用合成资料）").fill(label);
+    await click(p, "保存到我的空间");
+    await p.getByText(/请核对原文，再确认本次授权/).waitFor();
+    p.off("request", track);
+    assert.equal(requests.length, 1);
+    assert.match(requests[0], /^\/api\/spaces\/[\da-f-]+\/resources$/);
+    assert.equal(p.url(), report);
+    assert.equal(await p.locator("dialog pre").textContent(), label);
     await click(p, "确认授权本次任务");
     await p.getByRole("dialog").waitFor({state: "hidden", timeout: 260000});
   }

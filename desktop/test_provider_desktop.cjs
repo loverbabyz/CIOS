@@ -9,7 +9,7 @@ const {spawn} = require('node:child_process');
 const {randomUUID} = require('node:crypto');
 const {setTimeout:delay} = require('node:timers/promises');
 const {_electron,request} = require('playwright-core');
-const {seat,login} = require('./acceptance.cjs');
+const {seat,login,openReport} = require('./acceptance.cjs');
 const [bundleArg,firstModel,secondModel] = process.argv.slice(2);
 if (!bundleArg || Boolean(firstModel)!==Boolean(secondModel)) throw Error('Usage: node desktop/test_provider_desktop.cjs CIOS.app [first.gguf second.gguf]');
 const resources=path.join(path.resolve(bundleArg),'Contents/Resources');
@@ -182,11 +182,35 @@ async function run() {
       for (let i=0;i<paths.length;i++) {
         const actor=paths[i];
         const ownSpace=(await actor('get','/api/me')).data.space;
-        const source=await actor('post','/api/spaces/'+ownSpace+'/resources',{text:notes[i]});
+        const source=await actor('post','/api/spaces/'+ownSpace+'/resources',{text:i===0?'合成草稿，待更换。':notes[i]});
         assert.equal(source.code,201);
+        let sourceId=source.data.id;
+        if(i===0) {
+          const member=await seat(app,page,'家庭 · 成员一');
+          await openReport(member,fixtureGoal);
+          await member.click('授权我的 Agent');
+          await member.wait('确认授权本次任务');
+          await member.run(id=>{
+            const form=document.querySelector('dialog form');
+            form.querySelector('select').value=id;
+            form.querySelector('select').dispatchEvent(new Event('change'));
+            form.querySelector('input[required]').click();
+          },sourceId);
+          assert.ok(await member.run(()=>document.querySelector('dialog input[required]').checked));
+          await member.click('新增本次资料');
+          await member.run(text=>{document.querySelector('dialog textarea').value=text;},notes[i]);
+          await member.click('保存到我的空间');
+          await member.wait('请核对原文，再确认本次授权');
+          assert.equal(await member.run(()=>document.querySelector('dialog input[required]').checked),false);
+          assert.equal(await member.run(()=>document.querySelector('dialog pre').textContent),notes[i]);
+          sourceId=await member.run(()=>document.querySelector('dialog select').value);
+          assert.ok(sourceId && sourceId!==source.data.id);
+          assert.equal(attempts,2,'saving a private input must not call the provider');
+          await member.run(()=>document.querySelector('dialog').close());
+        }
         const report=await actor('get',root);
         assert.equal(report.data.providerConsent,digest);
-        const grant={revision:own(report).revision,source:source.data.id,review:'yes'};
+        const grant={revision:own(report).revision,source:sourceId,review:'yes'};
         assert.equal((await actor('post',root+'/agent/authorize',grant)).code,403);
         if(i===1) {
           assert.equal((await call('post',root+'/agent/dispatch',{reportVersion:report.data.reportVersion})).code,409);

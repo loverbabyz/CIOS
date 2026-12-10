@@ -111,6 +111,9 @@ dialog::backdrop { background: rgb(0 0 0 / 38%); }
 .note small, .task-state { display: block; }
 .note small { color: var(--dsw-alias-label-secondary); }
 .read, .task-name, .task-archive { margin-block: 12px; }
+.private-input-field { display: grid; gap: 8px; min-width: 0; }
+.private-input-field .read { margin: 0; max-height: 12rem; overflow: auto; }
+.private-input-field button { justify-self: start; }
 @media (max-width: 720px) {
   .workspace { display: block; }
   aside { padding-top: 12px; }

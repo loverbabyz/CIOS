@@ -28,6 +28,7 @@ PATTERNS = ("cios/**/*.py", "cios/templates/cios/*.html", "cios/web_assets/*.js"
             "docs/*.md", "docs/adr/*.md", "docs/GENESIS_ACCEPTANCE.html", "docs/LOCAL_ACCEPTANCE.html",
             "docs/WEB_LOGIN_403.html", "docs/adr/0012-dkra-050.html", "docs/adr/0013-personal-agent-delegation.html",
             "docs/WORKBENCH_ACCEPTANCE.html", "docs/adr/0027-three-diagnostic-agents.html", "docs/adr/0028-desktop-workbench.html",
+            "docs/adr/0029-native-conversation.html", "docs/adr/0030-capabilities-and-models.html",
             "scripts/build_local_kit.py", "scripts/verify_local.py",
             "scripts/install_model.py", "tests/ios_member.m", "docs/MODEL_ACCEPTANCE.html")
 

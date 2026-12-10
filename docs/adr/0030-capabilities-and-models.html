@@ -1047,20 +1047,61 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 <button class="am-export-item" type="button" role="menuitem" data-export="pdf" aria-describedby="am-export-pdf-note"><span>保存为 PDF</span><small class="am-export-note" id="am-export-pdf-note" aria-hidden="true"></small></button>
 </div>
 <main class="am-doc">
-<header class="am-head"><h1>企业能力分发与 DSH 模型配置</h1><p class="am-sub">CIOS 桌面基座 0.3.0 · 工作台 0.8.0</p><div class="am-intro am-md"><div class="am-md"><p>工作台复用 DSH 自带的模型设置。成员可把已配置的提供方用于协作。企业目标新增发布核对，能逐条指出哪项变更缺少测试，以及谁可以补证。</p>
+<header class="am-head"><h1>企业能力分发与 DSH 模型配置</h1><p class="am-sub">CIOS 桌面基座 0.3.0 · 工作台 0.10.0</p><div class="am-intro am-md"><div class="am-md"><p>工作台复用 DSH 自带的模型设置。成员可把已配置的提供方用于协作。企业目标新增发布核对，能逐条指出哪项变更缺少测试，以及谁可以补证。</p>
 </div></div></header>
 <div class="am-doc-layout am-doc-layout--rail-end">
-<nav class="am-toc" aria-label="目录" data-side="end" data-flow="in"><details class="am-outline"><summary aria-label="目录"><span class="am-ticks" aria-hidden="true"><i class="am-tick" data-id="A" data-title="A · 从一句话发起核对"></i><i class="am-tick" data-id="B" data-title="B · 两份清单如何核对"></i><i class="am-tick" data-id="C" data-title="C · 在这台 Mac 上更换离线模型"></i><i class="am-tick" data-id="D" data-title="D · 选择 DSH 提供方的模型"></i><i class="am-tick" data-id="E" data-title="E · 实现与复验"></i></span></summary><ol class="am-outline-list"><li><a href="#panel-A">A · 从一句话发起核对</a></li><li><a href="#panel-B">B · 两份清单如何核对</a></li><li><a href="#panel-C">C · 在这台 Mac 上更换离线模型</a></li><li><a href="#panel-D">D · 选择 DSH 提供方的模型</a></li><li><a href="#panel-E">E · 实现与复验</a></li></ol></details></nav>
+<nav class="am-toc" aria-label="目录" data-side="end" data-flow="in"><details class="am-outline"><summary aria-label="目录"><span class="am-ticks" aria-hidden="true"><i class="am-tick" data-id="A" data-title="A · Agent、工具和桌面插件在哪里管理"></i><i class="am-tick" data-id="B" data-title="B · 从一句话发起核对"></i><i class="am-tick" data-id="C" data-title="C · 两份清单如何核对"></i><i class="am-tick" data-id="D" data-title="D · 在这台 Mac 上更换离线模型"></i><i class="am-tick" data-id="E" data-title="E · 选择 DSH 提供方的模型"></i><i class="am-tick" data-id="F" data-title="F · 实现与复验"></i></span></summary><ol class="am-outline-list"><li><a href="#panel-A">A · Agent、工具和桌面插件在哪里管理</a></li><li><a href="#panel-B">B · 从一句话发起核对</a></li><li><a href="#panel-C">C · 两份清单如何核对</a></li><li><a href="#panel-D">D · 在这台 Mac 上更换离线模型</a></li><li><a href="#panel-E">E · 选择 DSH 提供方的模型</a></li><li><a href="#panel-F">F · 实现与复验</a></li></ol></details></nav>
 <div class="am-doc-body">
 <section class="am-panel" id="panel-A">
-<header class="am-panel-head"><span class="am-panel-id">A</span><h2>从一句话发起核对</h2></header>
+<header class="am-panel-head"><span class="am-panel-id">A</span><h2>Agent、工具和桌面插件在哪里管理</h2></header>
+<div class="am-panel-body"><div class="am-md"><p>CIOS 把人的目标、成员的分工与授权、运行证据和签收版本关联到同一项协作。诊断中的分发、分析和验证是这次协作的三个角色。分发阶段用所选模型匹配诊断能力，服务按许可选人。分析阶段调用 Digital Key 0.5.0 的 <code>analyze-events</code>，验证阶段独立统计原始证据并在新进程复算。发布核对走另一条路径，按已登记职责选人，逐行比较授权的清单，遇到缺项由提供者补证。</p>
+<div class="am-table-wrap"><table>
+<thead>
+<tr>
+<th>想看或管理什么</th>
+<th>当前入口</th>
+<th>可以做什么</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>一次任务的 Agent 分工和结果</td>
+<td>成员工作台 → 协作目标 → 查看报告</td>
+<td>查看该目标的分工、待授权事项、证据摘要与签收版本</td>
+</tr>
+<tr>
+<td>Digital Key 工具</td>
+<td>企业分析员 → 我的能力 → 获准使用的组件</td>
+<td>查看已获准调用的版本、运行诊断。本人可在「我的运行证据」查看私人产物</td>
+</tr>
+<tr>
+<td>发布核对人员</td>
+<td>企业席位 → 我的能力 → 我在发布核对中的职责</td>
+<td>为自己在某个空间登记或撤销清单提供职责</td>
+</tr>
+<tr>
+<td>域内的组件登记与调用许可</td>
+<td>部署方在对应域运行 <code>manage.py component</code></td>
+<td>用 <code>register</code> 登记核准的清单与发行件，用 <code>allow</code>、<code>revoke</code> 管理账户对该版本的调用许可</td>
+</tr>
+<tr>
+<td>桌面插件与模型</td>
+<td>DSH NEXT → 恢复助手 → 插件管理；基座设置 → 模型</td>
+<td>启停工作台、桌面与模型插件，或选择协作使用的模型</td>
+</tr>
+</tbody></table></div>
+<p>开发者可复用两层接口。业务分发层在 <code>cios/capability_router.py</code> 以 <code>matches</code>、<code>dispatch</code>、<code>plan</code> 接入目标匹配、分发和计划展示，共用任务、席位与签收机制。执行组件用 <code>cios/v1alpha1</code> 清单声明版本、能力、数据格式及运行权限，例子在 <code>components/digital-key/0.5.0/manifest.json</code>。桌面扩展另由 DSH 的 Cordis 插件生命周期管理。</p>
+<p>当前企业业务目录在源码中静态登记了两项。新增第三项业务仍需实现处理器、注册并发布。工作台尚无统一的业务 Agent 安装与启停页，分发、分析、验证三个角色也未封装成三个可独立安装的插件。</p>
+</div></div>
+</section>
+<section class="am-panel" id="panel-B">
+<header class="am-panel-head"><span class="am-panel-id">B</span><h2>从一句话发起核对</h2></header>
 <div class="am-panel-body"><div class="am-md"><p>在企业席位的「我的能力」中，为本空间登记自己能提供的清单。职责可选发布变更、测试结果或两者。登记职责后，每次使用清单仍需本人同意。</p>
 <p>在工作台首页的原生协作对话或目标输入框填写“核对本次发布的变更和测试结果，告诉我哪项缺验证”。分发器根据本空间有效成员的登记职责选人。缺少提供者时，它会说明缺哪一类资料。数字钥匙连接日志目标继续交给已许可的 Digital Key 分析员。</p>
 </div>
 <figure class="am-diagram am-flow"><svg viewBox="0 0 434 540" width="434" height="540" role="img" aria-label="流程图：企业目标、能力目录、数字钥匙日志诊断、发布变更与测试核对、清单提供者、逐项核对、测试清单提供者、复核人签收" xmlns="http://www.w3.org/2000/svg"><defs><marker id="am1-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="am-arrow" d="M0,0 L10,5 L0,10 z"/></marker></defs><g></g><g><g data-step="0"><path class="am-edge" d="M139.1,49 L139.1,60.5 Q139.1,72 139.1,83.5 L139.1,95" marker-end="url(#am1-arrow)"/></g><g data-step="1"><path class="am-edge" d="M118.2,130 L99.1,146 Q80,162 80,178 L80,194" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="29" y="153" width="102" height="18" rx="3"/><text x="80" y="162" text-anchor="middle" dominant-baseline="central">匹配日志分析目标</text></g></g><g data-step="2"><path class="am-edge" d="M179.1,129.7 L216.8,145.8 Q254.5,162 254.5,178 L254.5,194" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="203.5" y="153" width="102" height="18" rx="3"/><text x="254.5" y="162" text-anchor="middle" dominant-baseline="central">匹配发布核对目标</text></g></g><g data-step="3"><path class="am-edge" d="M254.5,229 L254.5,245 Q254.5,261 254.5,277 L254.5,293" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="203.5" y="252" width="102" height="18" rx="3"/><text x="254.5" y="261" text-anchor="middle" dominant-baseline="central">分别请求本次授权</text></g></g><g data-step="4"><path class="am-edge" d="M254.5,328 L254.5,344 Q254.5,360 254.5,376 L254.5,392" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="192" y="351" width="125" height="18" rx="3"/><text x="254.5" y="360" text-anchor="middle" dominant-baseline="central">核对编号、状态和行号</text></g></g><g data-step="5"><path class="am-edge" d="M290.4,427 L323.3,443 Q356.1,459 347,475 L337.9,491" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="293.6" y="450" width="125" height="18" rx="3"/><text x="356.1" y="459" text-anchor="middle" dominant-baseline="central">缺少记录、失败或跳过</text></g></g><g data-step="6"><path class="am-edge" d="M292.1,491 L259.2,475 Q226.4,459 235.5,443 L244.6,427" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="181.1" y="450" width="90.5" height="18" rx="3"/><text x="226.4" y="459" text-anchor="middle" dominant-baseline="central">补证并重新授权</text></g></g><g data-step="7"><path class="am-edge" d="M214.5,422 L155.4,440.5 Q96.3,459 96.3,475 L96.3,491" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="45.3" y="450" width="102" height="18" rx="3"/><text x="96.3" y="459" text-anchor="middle" dominant-baseline="central">每项变更均已通过</text></g></g></g><g><g class="am-node am-node--rect" data-key="企业目标" data-step="0"><rect class="am-node-shape" x="99.1" y="14" width="80" height="35" rx="3"/><text x="139.1" y="31.5" text-anchor="middle" dominant-baseline="central" class="am-node-text">企业目标</text></g><g class="am-node am-node--rect" data-key="能力目录" data-step="0"><rect class="am-node-shape" x="99.1" y="95" width="80" height="35" rx="3"/><text x="139.1" y="112.5" text-anchor="middle" dominant-baseline="central" class="am-node-text">能力目录</text></g><g class="am-node am-node--rect" data-key="数字钥匙日志诊断" data-step="1"><rect class="am-node-shape" x="14" y="194" width="132" height="35" rx="3"/><text x="80" y="211.5" text-anchor="middle" dominant-baseline="central" class="am-node-text">数字钥匙日志诊断</text></g><g class="am-node am-node--rect" data-key="发布变更与测试核对" data-step="2"><rect class="am-node-shape" x="182" y="194" width="145" height="35" rx="3"/><text x="254.5" y="211.5" text-anchor="middle" dominant-baseline="central" class="am-node-text">发布变更与测试核对</text></g><g class="am-node am-node--rect" data-key="清单提供者" data-step="3"><rect class="am-node-shape" x="208" y="293" width="93" height="35" rx="3"/><text x="254.5" y="310.5" text-anchor="middle" dominant-baseline="central" class="am-node-text">清单提供者</text></g><g class="am-node am-node--rect" data-key="逐项核对" data-step="4"><rect class="am-node-shape" x="214.5" y="392" width="80" height="35" rx="3"/><text x="254.5" y="409.5" text-anchor="middle" dominant-baseline="central" class="am-node-text">逐项核对</text></g><g class="am-node am-node--rect" data-key="测试清单提供者" data-step="5"><rect class="am-node-shape" x="268.5" y="491" width="119" height="35" rx="3"/><text x="328" y="508.5" text-anchor="middle" dominant-baseline="central" class="am-node-text">测试清单提供者</text></g><g class="am-node am-node--rect" data-key="复核人签收" data-step="7"><rect class="am-node-shape" x="49.8" y="491" width="93" height="35" rx="3"/><text x="96.3" y="508.5" text-anchor="middle" dominant-baseline="central" class="am-node-text">复核人签收</text></g></g></svg></figure></div>
 </section>
-<section class="am-panel" id="panel-B">
-<header class="am-panel-head"><span class="am-panel-id">B</span><h2>两份清单如何核对</h2></header>
+<section class="am-panel" id="panel-C">
+<header class="am-panel-head"><span class="am-panel-id">C</span><h2>两份清单如何核对</h2></header>
 <div class="am-panel-body"><div class="am-md"><p>变更清单每行一个编号，可附说明，例如 <code>CHG-102 收件箱筛选</code>。测试清单每行一个编号和状态，例如 <code>CHG-102 PASS</code>。支持 PASS、FAIL、SKIP，每份清单支持 1 至 50 个不同编号。重复编号或无法解析的行需要提供者修正。</p>
 <div class="am-table-wrap"><table>
 <thead>
@@ -1085,8 +1126,8 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 <p>核对在域服务内按编号执行。私有说明和原文保存在所属域。参与者得到已授权的编号、状态和行号，合成样例有标识。此结果只证明两份清单中存在对应的通过记录。判断测试设计是否充分仍由复核人负责。</p>
 </div></div>
 </section>
-<section class="am-panel" id="panel-C">
-<header class="am-panel-head"><span class="am-panel-id">C</span><h2>在这台 Mac 上更换离线模型</h2></header>
+<section class="am-panel" id="panel-D">
+<header class="am-panel-head"><span class="am-panel-id">D</span><h2>在这台 Mac 上更换离线模型</h2></header>
 <div class="am-panel-body"><div class="am-md"><ol>
 <li>打开基座的「设置 → 模型」。也可在 Dock 中右键点 CIOS 图标，选择「CIOS → 模型配置…」。</li>
 <li>在「基座默认模型」选择提供方「CIOS 离线」和已安装的模型，点击「保存基座默认模型」。</li>
@@ -1121,8 +1162,8 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 <p>文件需与随包 llama.cpp 兼容，导入需要足够空间保存一份副本。各量化版本的回答质量需用实际任务判断。导入试运行只验证加载及生成结构化回答。</p>
 </div></div>
 </section>
-<section class="am-panel" id="panel-D">
-<header class="am-panel-head"><span class="am-panel-id">D</span><h2>选择 DSH 提供方的模型</h2></header>
+<section class="am-panel" id="panel-E">
+<header class="am-panel-head"><span class="am-panel-id">E</span><h2>选择 DSH 提供方的模型</h2></header>
 <div class="am-panel-body"><div class="am-md"><ol>
 <li>打开桌面左下角账号菜单，选择「设置 → 模型」。</li>
 <li>若已有提供方，直接进入下一步。新增时选择「添加模型提供商 → 自定义模型 API」，填入提供方地址与模型 ID。兼容服务选 OpenAI Chat Completions，按服务要求在 DSH 填写凭据。</li>
@@ -1157,8 +1198,8 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 <p>CIOS 随桌面使用 Harness 0.2.2-rc.5。模型设置页面来自 <code>@deepseek-ai/dsh-client-ui-settings-models</code>，默认选择来自 <code>@deepseek-ai/dsh-agent-default-model</code>。自定义兼容 API 可使用 <code>@deepseek-ai/dsh-llm-pi-ai</code>。原生会话通过「CIOS 协作」把目标发给工作台。成员选定的模型执行推理。<a href="https://github.com/deepseek-ai/deepseek-harness/tree/9c2670d3bce5275e0d1610272958121af87787bb/packages/client/ui-settings-models">模型设置源码</a> · <a href="https://github.com/deepseek-ai/deepseek-harness/tree/9c2670d3bce5275e0d1610272958121af87787bb/packages/core/agent-default-model">默认模型服务</a> · <a href="https://github.com/deepseek-ai/deepseek-harness/tree/9c2670d3bce5275e0d1610272958121af87787bb/packages/llm/llm-pi-ai">模型提供方适配器</a></p>
 </div></div>
 </section>
-<section class="am-panel" id="panel-E">
-<header class="am-panel-head"><span class="am-panel-id">E</span><h2>实现与复验</h2></header>
+<section class="am-panel" id="panel-F">
+<header class="am-panel-head"><span class="am-panel-id">F</span><h2>实现与复验</h2></header>
 <div class="am-panel-body"><div class="am-md"><p><code>cios/capability_router.py</code> 为两个企业能力登记目标匹配、分发和回执。每项能力自行检查成员职责或调用许可。开放式文字协作仍走模型拆分。接入新的受支持业务时在目录登记处理器，聊天入口复用同一套分发代码。</p>
 <p><code>cios/release_checks.py</code> 逐行解析已授权清单；<code>cios/missions.py</code> 按当前成员和有效授权组装报告、待办、签收版本。<code>desktop/dsh-plugin/model-bridge.cjs</code> 复用上游 Host 模型接口；<code>cios/host_model.py</code> 限定管道协议与模型返回格式。模型设置、身份与清单分工分别持久化。</p>
 <p><code>desktop/base-models/</code> 在 DSH 的 <code>settings.models.footer</code> 注册默认模型选择器，并向 Host 注册离线推理提供方。设置读取上游模型目录，通过带版本的设置接口保存到 <code>agent-default-model</code>。模型插件通过桌面插件的可选菜单服务注册 Mac 快捷入口。菜单随插件停用退出，恢复后重新注册。相关插件及原生适配层的边界见<a href="0028-desktop-workbench.md">桌面插件设计</a>。</p>
@@ -1187,13 +1228,29 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 </div>
 <textarea id="am-source" hidden readonly aria-hidden="true">---
 title: 企业能力分发与 DSH 模型配置
-subtitle: CIOS 桌面基座 0.3.0 · 工作台 0.8.0
+subtitle: CIOS 桌面基座 0.3.0 · 工作台 0.10.0
 template: doc
 theme: blueprint
 lang: zh
 ---
 
 工作台复用 DSH 自带的模型设置。成员可把已配置的提供方用于协作。企业目标新增发布核对，能逐条指出哪项变更缺少测试，以及谁可以补证。
+
+## Agent、工具和桌面插件在哪里管理
+
+CIOS 把人的目标、成员的分工与授权、运行证据和签收版本关联到同一项协作。诊断中的分发、分析和验证是这次协作的三个角色。分发阶段用所选模型匹配诊断能力，服务按许可选人。分析阶段调用 Digital Key 0.5.0 的 `analyze-events`，验证阶段独立统计原始证据并在新进程复算。发布核对走另一条路径，按已登记职责选人，逐行比较授权的清单，遇到缺项由提供者补证。
+
+| 想看或管理什么 | 当前入口 | 可以做什么 |
+|---|---|---|
+| 一次任务的 Agent 分工和结果 | 成员工作台 → 协作目标 → 查看报告 | 查看该目标的分工、待授权事项、证据摘要与签收版本 |
+| Digital Key 工具 | 企业分析员 → 我的能力 → 获准使用的组件 | 查看已获准调用的版本、运行诊断。本人可在「我的运行证据」查看私人产物 |
+| 发布核对人员 | 企业席位 → 我的能力 → 我在发布核对中的职责 | 为自己在某个空间登记或撤销清单提供职责 |
+| 域内的组件登记与调用许可 | 部署方在对应域运行 `manage.py component` | 用 `register` 登记核准的清单与发行件，用 `allow`、`revoke` 管理账户对该版本的调用许可 |
+| 桌面插件与模型 | DSH NEXT → 恢复助手 → 插件管理；基座设置 → 模型 | 启停工作台、桌面与模型插件，或选择协作使用的模型 |
+
+开发者可复用两层接口。业务分发层在 `cios/capability_router.py` 以 `matches`、`dispatch`、`plan` 接入目标匹配、分发和计划展示，共用任务、席位与签收机制。执行组件用 `cios/v1alpha1` 清单声明版本、能力、数据格式及运行权限，例子在 `components/digital-key/0.5.0/manifest.json`。桌面扩展另由 DSH 的 Cordis 插件生命周期管理。
+
+当前企业业务目录在源码中静态登记了两项。新增第三项业务仍需实现处理器、注册并发布。工作台尚无统一的业务 Agent 安装与启停页，分发、分析、验证三个角色也未封装成三个可独立安装的插件。
 
 ## 从一句话发起核对
 

@@ -214,13 +214,14 @@ async function openReport(g,goal) {
     return Boolean(button);
   },goal),'目标未抵达此成员的工作台');
 }
-async function approveInput(g,note) {
-  await g.click('我的能力');
-  await g.click('保存私人输入');
-  await g.wait('保存到我的空间');
+async function prepareInput(g,note) {
+  const report=await g.run(()=>location.hash);
+  await g.click('新增本次资料');
   await g.run(text=>{document.querySelector('dialog textarea').value=text;},note);
   await g.click('保存到我的空间');
-  await g.wait('已保存');
+  await g.wait('请核对原文，再确认本次授权');
+  assert.equal(await g.run(()=>location.hash),report);
+  assert.equal(await g.run(()=>document.querySelector('dialog .private-input-field pre').textContent),note);
 }
 async function importOfflineModel(app,file) {
   // Supply only the OS file choice. The installed menu, importer, model probe and catalog are real.
@@ -271,11 +272,7 @@ async function verifyBaseConversation(page) {
 async function authorize(g,goal,note) {
   await openReport(g,goal);
   await g.click('授权我的 Agent');
-  await g.wait('确认授权本次任务');
-  await g.run(text=>{
-    const select=document.querySelector('dialog select');
-    select.value=[...select.options].find(o=>o.text===text).value;
-  },note);
+  await prepareInput(g,note);
   await g.click('确认授权本次任务');
   await until(()=>g.run(()=>!document.querySelector('dialog').open),'授权未返回');
 }
@@ -317,6 +314,7 @@ async function releaseCheck(app,page,goal,stopAtGap=false) {
   reviewer=await seat(app,page,'企业 · 复核人');
   await openReport(reviewer,goal);
   await reviewer.click('授权发布变更清单');
+  await prepareInput(reviewer,'CHG-101 合成界面修改\nCHG-102 合成协作修改');
   await reviewer.click('授权并核对');
   await reviewer.wait('更换发布变更清单');
   analyst=await seat(app,page,'企业 · 分析员');
@@ -424,6 +422,7 @@ async function main() {
     await analyst.wait('选择日志并授权诊断');
     await analyst.click('去处理');
     await analyst.click('选择日志并授权');
+    await prepareInput(analyst,fs.readFileSync(path.join(__dirname,'../components/digital-key/example.jsonl'),'utf8').trimEnd());
     await analyst.click('同意分析并交付摘要');
     await analyst.wait('诊断摘要已交给 synthetic-reviewer 复核');
     await seat(app,page,'企业 · 复核人');
@@ -455,8 +454,6 @@ async function main() {
     }
     const goal='请两人各自核对自己的物资名称和库存数量并报告。';
     const notes=['合成水杯库存为 36 个。','合成号码布库存为 28 件。'];
-    await approveInput(family,notes[0]);
-    await family.click('工作台首页');
     await nativeGoal(page,family,goal,'待授权 2',()=>openModelSettings(app));
     await page.getByRole('region',{name:'基座默认模型'}).waitFor();
     await page.keyboard.press('Escape');
@@ -472,7 +469,6 @@ async function main() {
     const bob=await seat(app,page,'家庭 · 成员二');
     await login(bob,state,'bob');
     await bob.wait('授权我的分工');
-    await approveInput(bob,notes[1]);
     await authorize(bob,goal,notes[1]);
     await shareDraft(bob);
     await seat(app,page,'家庭 · 成员一');

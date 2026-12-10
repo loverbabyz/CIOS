@@ -169,15 +169,22 @@ async function newDiagnosis(g) {
 }
 
 async function authorizeDiagnosis(report, path, key, mine) {
+  const notes = [];
   const source = select("选择输入", [{id: "example", name: "随包合成日志 · 连接开始与超时"}]);
   if (report.retest) source.add(new Option("随包复测日志 · 仅连接开始", "example-start"));
   source.value = mine.recheckRequest || report.retest ? "" : "example";
   const load = button("选择我的私人日志", async () => {
     const inputs = await savedInputs();
+    if (!load.isConnected || !dialog.open) return;
     if (!inputs.length) return announce("还没有已保存的私人输入，可以使用随包合成日志。");
-    for (const r of inputs) source.add(new Option(r.name, r.id));
-    source.value = "";
-    load.hidden = true;
+    const known = new Set(notes.map(note => note.id));
+    for (const r of inputs.filter(r => !known.has(r.id))) {
+      notes.push(r);
+      source.add(new Option(r.name, r.id));
+    }
+    if (!known.has(source.value)) source.value = "";
+    source.dispatchEvent(new Event("change"));
+    load.remove();
     source.focus();
   });
   modal("授权本次日志诊断", form("同意分析并交付摘要", async event => {
@@ -195,7 +202,7 @@ async function authorizeDiagnosis(report, path, key, mine) {
   }, ...(mine.recheckRequest ? [row(report.diagnosis.agents?.status === "mismatch" ? "验证 Agent 要求补证" : "复核人要求补充", mine.recheckRequest)] : []),
   ...(report.diagnosis.agents ? [row("授权分析 Agent 与验证 Agent", "两者仅使用本次选择的日志。验证 Agent 核对原始证据行，并在新的隔离进程复算同一版本。")] : []),
   ...(report.retest ? [element("p", "本次授权仅用于这轮复测。签收后，你与复核人可对照两轮仍有效的共享摘要。")] : []),
-  field("本次日志", source), load, row("允许 Digital Key " + report.diagnosis.version + " 读取所选日志",
+  privateInputField("本次日志", source, notes), load, row("允许 Digital Key " + report.diagnosis.version + " 读取所选日志",
     "随包样例会保存到你的私人空间。"), row("交给 " + report.organizer, "事件数、会话数、候选规则编号和等级，以及组件版本、摘要和完成时间。原始日志和证据行保存在你的私人空间。")));
 }
 
@@ -306,11 +313,6 @@ async function contribute(report, path, key, revision) {
 }
 async function authorizeStep(report, path, key, mine) {
   const {ids} = await api(resources());
-  if (!ids.length) {
-    const box = element("div");
-    box.append(empty("本次任务需要一份自己的输入。保存后返回该目标即可授权。"), button("保存私人输入", createInput));
-    return modal("选择本次输入", box);
-  }
   const notes = await Promise.all(ids.map(id => api(resources() + "/" + id)));
   const source = select("选择本人的资料", notes.map(n => ({id: n.id, name: noteTitle(n.text)})));
   const review = Object.assign(element("input"), {type: "checkbox", checked: true});
@@ -320,15 +322,14 @@ async function authorizeStep(report, path, key, mine) {
   const providerLabel = element("label", undefined, "member-check");
   providerLabel.append(consent, document.createTextNode("同意将这份私人输入、我的分工和验收标准发送给 " +
     report.model + "。提供方可能位于网络上；如勾选复核，模型还会收到草稿和原文片段。"));
-  const preview = element("pre");
-  source.onchange = () => { preview.textContent = notes.find(n => n.id === source.value)?.text || ""; };
+  source.addEventListener("change", () => { consent.checked = false; });
   modal("授权我的 Agent", form("确认授权本次任务", async () => {
     const grant = await api(path + "/agent/authorize", {source: source.value, revision: mine.revision,
       schedule: "background", ...(report.providerConsent && consent.checked ? {providerConsent: report.providerConsent} : {}),
       ...(review.checked ? {review: "yes"} : {})});
     await finish(key, grant.startVersion ? "已进入本机队列，可关闭页面，稍后回来复核。" : "已授权，等待其他成员。");
   }, element("p", mine.task), element("p", "验收标准 · " + mine.criterion),
-  field("只读这份私人输入", source), preview, ...(report.providerConsent ? [providerLabel] : []), reviewLabel, element("p", report.model + (report.providerConsent ? " 在全员授权后由桌面工作台执行，请保持桌面应用运行。" : " 在全员授权后由本机服务执行，关闭网页后继续。") + "每轮最多尝试 3 次。结果先由你复核，有效至 " +
+  privateInputField("只读这份私人输入", source, notes), ...(report.providerConsent ? [providerLabel] : []), reviewLabel, element("p", report.model + (report.providerConsent ? " 在全员授权后由桌面工作台执行，请保持桌面应用运行。" : " 在全员授权后由本机服务执行，关闭网页后继续。") + "每轮最多尝试 3 次。结果先由你复核，有效至 " +
     localDate(report.expiresAt) + "。你可以随时撤回。")));
 }
 
@@ -685,7 +686,8 @@ async function grantRelease(kind, report, path, key, mine) {
   const sample = "sample:" + (supplement ? "supplement" : kind);
   const options = [{id: sample, name: supplement ? "合成补证 · 两项测试均通过" :
     kind === "changes" ? "合成变更 · CHG-101、CHG-102" : "合成测试 · 只有 CHG-101 通过"}];
-  const source = select("请选择清单", [...options, ...await savedInputs()]);
+  const notes = await savedInputs();
+  const source = select("请选择清单", [...options, ...notes]);
   source.value = sample;
   const format = kind === "changes" ? "每行填写变更编号，可附说明，如 CHG-102 收件箱筛选。" :
     "每行填写编号和测试状态，如 CHG-102 PASS。状态支持 PASS、FAIL、SKIP。";
@@ -693,7 +695,7 @@ async function grantRelease(kind, report, path, key, mine) {
     await api(path + "/release/authorize", {kind, source: source.value, revision: mine.revision,
       consent: "share-release-ids-status-lines-v1"});
     await finish(key, "已授权本次清单，核对结果随双方有效输入更新。");
-  }, field("本次使用的清单", source), element("p", format),
+  }, privateInputField("本次使用的清单", source, notes), element("p", format),
   element("p", "本机核对工具将编号、测试状态和行号提供给本目标参与者。私人原文保留在你的空间。")));
 }
 
@@ -828,12 +830,45 @@ async function reportView(g, m, ticket) {
   return block;
 }
 
-function createInput() {
+function privateInputForm(saved, ...instructions) {
   const body = Object.assign(element("textarea"), {required: true, maxLength: 2000});
-  modal("保存私人输入", form("保存到我的空间", async () => {
-    await api(resources(), {text: body.value});
-    await finish("tools", "已保存，可以选择组件运行。");
-  }, field("私人输入（请使用合成资料）", body)));
+  return form("保存到我的空间", async () => {
+    const text = body.value;
+    if (!text.trim()) throw Error("请输入资料内容。");
+    const {id} = await api(resources(), {text});
+    if (dialog.open && body.isConnected) await saved({id, text, name: noteTitle(text)});
+  }, ...instructions, field("私人输入（请使用合成资料）", body));
+}
+
+function createInput() {
+  modal("保存私人输入", privateInputForm(() => finish("tools", "已保存，可以选择组件运行。")));
+}
+
+function privateInputField(label, source, notes) {
+  const group = element("div", undefined, "private-input-field");
+  const preview = element("pre", "", "read");
+  source.addEventListener("change", () => {
+    preview.textContent = notes.find(note => note.id === source.value)?.text || "";
+    preview.hidden = !preview.textContent;
+  });
+  preview.hidden = true;
+  const add = button("新增本次资料", () => {
+    const authorization = source.form, title = $("#dialog-title").textContent;
+    const restore = () => { modal(title, authorization); source.focus(); };
+    const editor = privateInputForm(note => {
+      notes.push(note);
+      source.add(new Option(note.name, note.id));
+      source.value = note.id;
+      source.dispatchEvent(new Event("change"));
+      restore();
+      announce("资料已保存到你的私人空间。请核对原文，再确认本次授权。");
+    }, element("p", "保存后返回当前授权窗口。只有确认授权后，Agent 才能使用这份资料。"));
+    editor.append(button("返回授权窗口", restore));
+    modal("新增本次资料", editor);
+    editor.querySelector("textarea").focus();
+  });
+  group.append(field(label, source), preview, add);
+  return group;
 }
 function isBleDiagnostic(component) {
   return component.manifest.spec.adapter === "dkra-events-macos/v1" && component.manifest.metadata.version === "0.5.0";
@@ -874,7 +909,7 @@ async function savedInputs() {
   const entries = [];
   for (const id of ids) {
     const r = await api(resources() + "/" + id);
-    entries.push({id, name: noteTitle(r.text)});
+    entries.push({id, text: r.text, name: noteTitle(r.text)});
   }
   return entries;
 }
