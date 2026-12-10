@@ -132,7 +132,7 @@ def serve(state, domain):
         from concurrent.futures import ThreadPoolExecutor
         from uuid import UUID
         from django.db import connections
-        from cios.native_chat import dispatch, send_to_host
+        from cios_app.collaboration.native_chat import dispatch, send_to_host
         running = {}
         lock = threading.Lock()
 

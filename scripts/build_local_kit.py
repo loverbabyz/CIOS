@@ -22,8 +22,8 @@ ROOT_FILES = ("manage.py", "requirements.txt", ".gitignore", "AGENTS.md", "READM
               "PROGRESS.md", "IMPOSSIBLE.md", "体验 Digital Key.command", "启动企业域.command",
               "启动家庭网页版.command", "体验协作工作台.command", "体验模型协作.command", "体验验收补正.command", "体验三人会签.command",
               "体验议案任务.command", "体验并行子任务.command", "体验议案漏项补正.command", "体验企业诊断协作.command", "体验自然语言诊断.command", "开始使用.md")
-PATTERNS = ("cios/**/*.py", "desktop/browser-compat/*.html", "desktop/dsh-plugin/assets/*.js",
-            "desktop/dsh-plugin/assets/*.css", "desktop/accounts/assets/*.js", "desktop/accounts/descriptor.json",
+PATTERNS = ("cios/**/*.py", "cios_app/**/*.py", "desktop/browser_compat.py", "desktop/browser-compat/*.html", "desktop/browser-compat/*.js", "desktop/dsh-plugin/assets/*.js",
+            "desktop/dsh-plugin/assets/*.css", "desktop/accounts/assets/*.js",
             "desktop/features/*/descriptor.json", "desktop/features/*/assets/*.js", "desktop/distribution.json",
             "examples/*.py", "tests/*.py", "tests/browser_*.cjs", "components/**/manifest.json",
             "components/line-count/**/module.wat", "components/digital-key/example.jsonl", "components/digital-key/retest.jsonl",

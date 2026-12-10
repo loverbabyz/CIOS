@@ -12,8 +12,8 @@ class QuietHandler(WSGIRequestHandler):
 
 
 @contextmanager
-def demo_server(*, background=False):
-    app = get_wsgi_application()
+def demo_server(*, background=False, application=None):
+    app = application if application is not None else get_wsgi_application()
     with ThreadedWSGIServer(("127.0.0.1", 0), QuietHandler) as server:
         server.set_app(app)
         serving = Thread(target=server.serve_forever, daemon=True)

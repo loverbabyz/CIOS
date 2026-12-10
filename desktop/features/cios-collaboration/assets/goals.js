@@ -60,13 +60,13 @@ function diagnosisForm(getGroup, allTools = false) {
   goal.placeholder = allTools ? "例如：核对发布变更和测试结果，同时从手机钥匙连接日志中找出超时线索。" : "请从手机钥匙的连接日志中找出超时线索。";
   let operation;
   return form(allTools ? "分发协作目标" : "提交诊断目标", async () => {
-    const group = getGroup(), text = goal.value.trim(), view = renderId;
+    const group = getGroup(), text = goal.value.trim(), view = revision();
     if (!group || !text) throw Error("请选择协作空间并填写目标。");
     if (!operation || operation.group !== group.id || operation.text !== text)
       operation = {group: group.id, text, requestId: crypto.randomUUID()};
     announce("分发 Agent 正在匹配工具和有调用许可的成员…");
     const result = await api(groupPath(group) + (allTools ? "/capabilities/dispatch" : "/diagnoses/dispatch"), {goal: text, requestId: operation.requestId});
-    if (!goal.isConnected || view !== renderId || (goal.closest("dialog") && !dialog.open)) return;
+    if (!goal.isConnected || view !== revision() || (goal.closest("dialog") && !dialog.open)) return;
     if (!result.id) {
       const reasons = {unsupported: "当前工具支持从数字钥匙连接日志核对 BLE 事件。",
         unavailable: "企业域尚未登记 Digital Key 0.5.0。", "no-analyst": "组内尚无其他成员持有 Digital Key 0.5.0 调用许可。"};
@@ -91,10 +91,10 @@ async function newDiagnosis(g) {
   const analyst = select("选择分析员", peers.map(m => ({id: m.id, name: m.username})));
   if (peers.length === 1) analyst.value = peers[0].id;
   modal("用自然语言发起诊断", form("让 Agent 选择能力", async () => {
-    const text = goal.value.trim(), member = analyst.value, view = renderId;
+    const text = goal.value.trim(), member = analyst.value, view = revision();
     announce("模型正在核对目标与可用能力…");
     const draft = await api(groupPath(g) + "/diagnoses/preview", {goal: text, analyst: member});
-    if (!dialog.open || !dialog.contains(goal) || view !== renderId) return;
+    if (!dialog.open || !dialog.contains(goal) || view !== revision()) return;
     if (!draft.match) return announce(draft.reason === "unsupported" ?
       "未匹配可用能力。请说明要从数字钥匙或 BLE 连接记录中核对什么。" : "企业域尚未登记所需的组件版本。");
     const requestId = crypto.randomUUID();
@@ -159,13 +159,13 @@ async function memberInbox(showEmpty = false) {
 
 async function openNativeChat(groupId, body = {}) {
   const {chat} = await api("/api/groups/" + groupId + "/desktop-chats", body);
-  location.hash = "chat/" + chat;
+  await viewHost.openChat(chat);
 }
 
 async function deskView() {
   const part = document.createDocumentFragment();
   const [all, inbox] = await Promise.all([groups(), memberInbox(true)]);
-  const enterprise = document.body.dataset.domain === "enterprise";
+  const enterprise = viewHost.data.domain === "enterprise";
   const composer = section(enterprise ? "发起 Agent 诊断或发布核对" : "规划家庭协作");
   composer.classList.add("desk-composer");
   if (!all.length) {
@@ -177,7 +177,7 @@ async function deskView() {
       composer.append(element("p", all[0].name, "desk-space"));
     } else composer.append(field("协作空间", chooser));
     const current = () => all.find(g => g.id === chooser.value);
-    if (document.body.dataset.nativeChat) {
+    if (viewHost.data.nativeChat) {
       composer.append(button("打开原生协作对话", async () => {
         const group = current();
         if (!group) throw Error("请先选择协作空间。");
@@ -195,7 +195,7 @@ async function deskView() {
       }, field("协作目标", goal)));
     }
   }
-  if (document.body.dataset.modelBridge) composer.append(button("协作模型授权", providerConsent));
+  if (viewHost.data.modelBridge) composer.append(button("协作模型授权", providerConsent));
   part.append(composer, inbox);
   return part;
 }
@@ -209,7 +209,7 @@ async function goalsView() {
     const block = section(g.name);
     block.append(actions(button("用大模型拆解目标", () => newGoal(g, true), "primary"),
       button("发起协作目标", () => newGoal(g))));
-    if (document.body.dataset.domain === "enterprise") block.append(actions(
+    if (viewHost.data.domain === "enterprise") block.append(actions(
       button("三个 Agent 协作诊断", () => dispatchDiagnosis(g), "primary"),
       button("用自然语言发起诊断", () => newDiagnosis(g)), ...(details.has("cases") ? [button("查询诊断经验", () => navigate("cases/" + g.id))] : [])));
     const {missions} = await api(goalPath(g.id));

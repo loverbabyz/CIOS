@@ -47,10 +47,10 @@ def main():
         for name in (FILENAME, "Qwen-LICENSE.txt"):
             subprocess.run(["cp", "-c", args.model_assets / name, inference / name], check=True)
     engine = args.output / "engine"
-    for folder in ("cios", "components"):
+    for folder in ("cios", "cios_app", "components"):
         exclude = ["__pycache__", "*.pyc", ".DS_Store"]
         if folder == "cios":
-            exclude += ["web.py", "urls.py", "test_*.py", "tests.py"]
+            exclude += ["test_*.py", "tests.py"]
         shutil.copytree(ROOT / folder, engine / folder, ignore=shutil.ignore_patterns(*exclude))
     (engine / "desktop").mkdir()
     shutil.copyfile(ROOT / "desktop/host.py", engine / "desktop/host.py")

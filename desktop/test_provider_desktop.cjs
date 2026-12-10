@@ -153,7 +153,7 @@ async function run() {
     await member.click('工作台首页');
     await member.click('协作模型授权');
     await member.wait('确认用于我发起的协作');
-    assert.ok(await member.run(name=>document.querySelector('dialog').innerText.includes(name),route.name));
+    assert.ok(await member.run((root,name)=>root.querySelector('dialog').innerText.includes(name),route.name));
     await member.click('确认用于我发起的协作');
     await member.wait('已保存本账号的模型授权');
     const result=await preview();
@@ -190,23 +190,23 @@ async function run() {
           await openReport(member,fixtureGoal);
           await member.click('授权我的 Agent');
           await member.wait('确认授权本次任务');
-          await member.run(id=>{
-            const form=document.querySelector('dialog form');
+          await member.run((root,id)=>{
+            const form=root.querySelector('dialog form');
             form.querySelector('select').value=id;
             form.querySelector('select').dispatchEvent(new Event('change'));
             form.querySelector('input[required]').click();
           },sourceId);
-          assert.ok(await member.run(()=>document.querySelector('dialog input[required]').checked));
+          assert.ok(await member.run(root=>root.querySelector('dialog input[required]').checked));
           await member.click('新增本次资料');
-          await member.run(text=>{document.querySelector('dialog textarea').value=text;},notes[i]);
+          await member.run((root,text)=>{root.querySelector('dialog textarea').value=text;},notes[i]);
           await member.click('保存到我的空间');
           await member.wait('请核对原文，再确认本次授权');
-          assert.equal(await member.run(()=>document.querySelector('dialog input[required]').checked),false);
-          assert.equal(await member.run(()=>document.querySelector('dialog pre').textContent),notes[i]);
-          sourceId=await member.run(()=>document.querySelector('dialog select').value);
+          assert.equal(await member.run(root=>root.querySelector('dialog input[required]').checked),false);
+          assert.equal(await member.run(root=>root.querySelector('dialog pre').textContent),notes[i]);
+          sourceId=await member.run(root=>root.querySelector('dialog select').value);
           assert.ok(sourceId && sourceId!==source.data.id);
           assert.equal(attempts,2,'saving a private input must not call the provider');
-          await member.run(()=>document.querySelector('dialog').close());
+          await member.run(root=>root.querySelector('dialog').close());
         }
         const report=await actor('get',root);
         assert.equal(report.data.providerConsent,digest);

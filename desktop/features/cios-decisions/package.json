@@ -1,12 +1,23 @@
 {
   "name": "cios-decisions",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "description": "多人会签、并行任务执行与验收",
   "main": "./host.cjs",
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "cios-workbench"
+      ]
     }
+  },
+  "exports": {
+    ".": "./host.cjs",
+    "./client": "./client.js",
+    "./package.json": "./package.json"
   }
 }

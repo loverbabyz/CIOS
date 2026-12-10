@@ -60,7 +60,7 @@ async function libraryView() {
         const version = generation;
         try {
           const result = await api(path);
-          if (version === generation && !document.hidden) modal("资料原文", element("p", result.text, "read"), "shared");
+          if (version === generation && !viewHost.hidden) modal("资料原文", element("p", result.text, "read"), "shared");
         } catch (err) {
           if (err.status !== 404) throw err;
           if (version === generation) await show("library", "来源已失效。");

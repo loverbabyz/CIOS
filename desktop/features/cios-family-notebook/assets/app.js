@@ -290,11 +290,11 @@ const views = {
 };
 async function show(view, notice = "") {
   current = view;
-  const hash = ["tasks", "availability", "library", "personal"].includes(view) ? "#" + view : "";
-  if (location.hash !== hash) history.replaceState(null, "", location.pathname + hash);
+  const linked = viewHost.native || ["tasks", "availability", "library", "personal"].includes(view) ? view : "";
+  if (viewHost.route !== linked) viewHost.setRoute(linked, true);
   const version = ++generation;
   const [title, description, render, action, callback] = views[view];
-  document.querySelectorAll("[data-view]").forEach((tab) => {
+  viewHost.root.querySelectorAll("[data-view]").forEach((tab) => {
     if (tab.dataset.view === view) tab.setAttribute("aria-current", "page");
     else tab.removeAttribute("aria-current");
   });
@@ -319,11 +319,11 @@ async function start() {
     tab.prepend(icon);
     return tab;
   }));
-  const linkedView = () => (["#tasks", "#availability", "#library", "#personal"].includes(location.hash) ? location.hash.slice(1) : "notes");
-  window.addEventListener("hashchange", () => { if (dialog.open) dialog.close(); show(linkedView()); });
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden && dialog.open && ["shared", "availability"].includes(dialog.dataset.kind)) dialog.close();
-    if (!document.hidden && !dialog.open && ["shares", "family", "tasks", "availability", "library", "personal"].includes(current)) show(current);
+  const linkedView = () => (Object.hasOwn(views, viewHost.route) ? viewHost.route : "notes");
+  viewHost.onRoute(() => { if (dialog.open) dialog.close(); show(linkedView()); });
+  viewHost.onVisibility(() => {
+    if (viewHost.hidden && dialog.open && ["shared", "availability"].includes(dialog.dataset.kind)) dialog.close();
+    if (!viewHost.hidden && !dialog.open && ["shares", "family", "tasks", "availability", "library", "personal"].includes(current)) show(current);
   });
   await show(linkedView());
 }

@@ -1,3 +1,4 @@
+import nativeClients from './native-clients.cjs';
 import { packager } from '@electron/packager';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -35,6 +36,7 @@ try {
     if (manifest.name !== name) throw Error('分发清单中的插件名称不匹配');
     if (source && manifest.cios?.macMenu) nativeMenus[name] = manifest.cios.macMenu;
   }
+  nativeClients.stageNativeClients(plugins);
   writeFileSync(path.join(plugins,'native-menus.json'),JSON.stringify(nativeMenus));
   execFileSync('python3.12',[path.join(desktop,'scripts/stage.py'), stage, ...process.argv.slice(2)], {stdio:'inherit'});
   const shell = path.join(stage,'shell');

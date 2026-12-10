@@ -6,7 +6,7 @@ from django.db import IntegrityError, transaction
 from django.test import Client, TestCase, override_settings
 from django.utils.timezone import now
 
-from .availability import today
+from cios_app.family.availability import today
 from .models import AuditEvent, AvailabilityActivity, FirstSlotDelegation, Membership, Resource, SharedWorkspace
 from .tests import provision
 

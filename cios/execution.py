@@ -8,9 +8,9 @@ from django.utils import timezone
 from . import dkra
 from .api import endpoint, fields, reply
 from .models import AuditEvent, Execution, InvocationPermit, Resource, Space
-from .releases import history
+from cios_app.components.releases import history
 from .runtime import run_module
-from .sharing import identifier
+from cios_app.spaces.sharing import identifier
 from .wasm_worker import TIMEOUT
 
 

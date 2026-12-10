@@ -6,7 +6,7 @@ from django.core.management.base import CommandError
 from .runserver import Command as RunServer
 from django.db import OperationalError, close_old_connections, connections
 
-from cios.reminders import deliver_due
+from cios_app.family.reminders import deliver_due
 
 
 class Command(RunServer):

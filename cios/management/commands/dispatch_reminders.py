@@ -2,7 +2,7 @@ import time
 
 from django.core.management.base import BaseCommand
 
-from cios.reminders import deliver_due
+from cios_app.family.reminders import deliver_due
 
 
 class Command(BaseCommand):

@@ -6,7 +6,7 @@ from django.core.cache import cache
 from django.test import Client, TestCase, override_settings
 from django.utils import timezone
 
-from . import native_chat
+from cios_app.collaboration import native_chat
 from .models import AgentStep, AuditEvent, Membership, Mission, SharedWorkspace
 from .tests import provision
 

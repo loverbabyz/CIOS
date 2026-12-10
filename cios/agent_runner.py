@@ -7,7 +7,7 @@ from django.utils import timezone
 
 from . import host_model
 from .models import AgentStep
-from .planning import live_vector, retry_step, run_one, step_event
+from cios_app.collaboration.planning import live_vector, retry_step, run_one, step_event
 
 
 def advance_due():

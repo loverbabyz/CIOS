@@ -153,7 +153,7 @@ class HostModelTests(TestCase):
             self.post(0, self.root + "/plans/preview", self.goal, 503)
             self.post(0, self.pref(0), {"use": "dsh", "routeDigest": self.first["routeDigest"]}, 404)
             send.assert_not_called()
-            self.assertNotIn(b"data-model-bridge", self.clients[0].get("/workbench/").content)
+            self.assertFalse(self.clients[0].get("/api/session").json()["modelBridge"])
 
     def test_revocation_while_resolving_provider_prevents_goal_from_being_sent(self):
         self.enable()

@@ -7,7 +7,8 @@ const isId = value => /^[a-f0-9-]{36}$/.test(value);
 const metricLabels = {value: "结果", eventCount: "事件数", sessionCount: "会话数"};
 const own = part => "/api/spaces/" + space + "/" + part;
 let renderId = 0;
-const route = () => location.hash.slice(1) || (pages.has("goals") ? "goals" : pages.keys().next().value || "");
+const revision = () => renderId;
+const route = () => viewHost.route || (pages.has("goals") ? "goals" : pages.keys().next().value || "");
 const localDate = date => new Date(date).toLocaleString("zh-CN", {hour12: false});
 const input = (max) => Object.assign(element("input"), {required: true, maxLength: max});
 const actions = (...nodes) => {
@@ -21,12 +22,12 @@ function proofText(p) {
   return [p.component + " " + p.version, ...metrics, localDate(p.finishedAt)].join(" · ");
 }
 function navigate(key) {
-  if (location.hash === "#" + key) return draw();
-  location.hash = key;
+  if (viewHost.route === key) return draw();
+  viewHost.setRoute(key);
 }
 async function finish(key, message) {
   if (dialog.open) dialog.close();
-  history.replaceState(null, "", "#" + key);
+  viewHost.setRoute(key, true);
   await draw(message);
 }
 function privateInputForm(saved, ...instructions) {
@@ -53,15 +54,15 @@ function pageLinks(id, label) {
 }
 
 async function draw(message = "") {
-  if (location.hash === "#models") {
-    history.replaceState(null, "", "#desk");
+  if (viewHost.route === "models") {
+    viewHost.setRoute("desk", true);
     message = "模型配置已移至 CIOS 基座的「设置 → 模型」。";
   }
-  if (location.hash === "#desk" && !pages.has("desk") && pages.size) {
-    history.replaceState(null, "", "#" + pages.keys().next().value);
+  if (viewHost.route === "desk" && !pages.has("desk") && pages.size) {
+    viewHost.setRoute(pages.keys().next().value, true);
   }
   const ticket = ++renderId, key = route(), parts = key.split("/");
-  if (parts[0] === "chat" && document.body.dataset.nativeChat) {
+  if (parts[0] === "chat" && viewHost.data.nativeChat) {
     $("#notice").textContent = "正在打开桌面原生对话…";
     return;
   }
@@ -92,9 +93,9 @@ async function draw(message = "") {
 }
 async function startWorkbench() {
   if (!await startSession()) return;
-  window.addEventListener("hashchange", () => { if (dialog.open) dialog.close(); draw(); });
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) {
+  viewHost.onRoute(() => { if (dialog.open) dialog.close(); draw(); });
+  viewHost.onVisibility(() => {
+    if (viewHost.hidden) {
       ++renderId;
       if (dialog.open) dialog.close();
       $("#content").replaceChildren();

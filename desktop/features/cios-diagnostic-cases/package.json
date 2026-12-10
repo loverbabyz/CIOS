@@ -1,12 +1,23 @@
 {
   "name": "cios-diagnostic-cases",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "description": "企业诊断经验与签收依据",
   "main": "./host.cjs",
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "cios-workbench"
+      ]
     }
+  },
+  "exports": {
+    ".": "./host.cjs",
+    "./client": "./client.js",
+    "./package.json": "./package.json"
   }
 }

@@ -1,6 +1,6 @@
 ---
 title: 桌面插件、用户身份与空间角色
-subtitle: CIOS 桌面 0.4.0 · 工作台插件 0.13.0
+subtitle: CIOS 桌面 0.5.0 · 工作台插件 0.14.0
 template: doc
 theme: blueprint
 lang: zh
@@ -56,8 +56,43 @@ Agent 管理插件 -> 域服务: 成员请求管理本空间的 Agent
 
 ## 应用与后台的边界
 
-DSH 插件在 Cordis 生命周期中登记或撤回脚本和页面。安装的插件清单见 `desktop/distribution.json`。App 为当前身份分配隔离的浏览器会话，在回环地址提供插件资源，并把同源 API 请求转发到当地域。
+登录表单在 DSH 主窗口中创建。七个业务插件分别向主窗口登记页面、操作或家庭手记。已登录界面直接使用当前窗口的主题、焦点和输入控件。
 
-桌面服务端仅注册 `cios/service_urls.py` 中的 JSON API。账号和角色来自 `cios/identity.py` 及 `cios/models.py` 的 Membership。每次管理请求在服务端重查权限。浏览器兼容入口继续复用 App 插件的业务脚本。
+```flow
+成员 -> 账户插件: 在 DSH 主窗口登录
+账户插件 -> JSON 域服务: 用本域隔离会话认证
+域服务 -> 账户插件: 返回当前身份
+业务插件 -> 主窗口: 挂载导航、表单和报告
+业务插件 -> 应用服务: 按本次身份提交授权或签收
+应用服务 -> Django: 核验成员与证据，事务写入回执
+Django -> 业务插件: 返回本次操作的 JSON 结果
+```
+
+| 位置 | 职责 |
+|---|---|
+| `desktop/distribution.json` | 关联 DSH 安装包与对应的应用服务入口 |
+| `desktop/features/`、`desktop/accounts/` | 注册七项业务界面，以及独立的身份插件 |
+| `desktop/dsh-plugin/client.js`、`surface.js` | 组合已启用的界面，在 DSH 主窗口挂载可见控件 |
+| `cios_app/` | 拥有账户、空间、家庭、组件、协作、议案、诊断、Agent 管理和模型服务的接口 |
+| `cios/service_urls.py`、`cios/models.py` | 装载插件声明的 JSON 接口，提供持久化和数据库约束 |
+| `desktop/browser_compat.py` | 在独立浏览器启动时提供静态客户端，业务请求交给同一 JSON 服务 |
+
+账户插件用不可见的 DSH 会话分区访问本域的 `/api/session`。Cookie 与 CSRF 令牌留在该分区。切换账号时先确认旧会话退出，再显示新账号的数据。
+
+停用桌面插件会撤下它提供的界面。服务端按当前成员、作用域和工具许可检查访问。在空间内停用某个 Agent，会阻止该 Agent 接收新的分工。
+
+独立启动 `manage.py runserver` 只会提供 JSON 服务；原有家庭与企业浏览器启动器仍可用。
+
+新业务的可见操作由桌面插件贡献。需要持久化或跨成员授权时，在 `cios_app/` 注册该模块的 JSON 接口。桌面和兼容浏览器共用业务契约。
 
 原生对话中的新操作会重新校验绑定的 CIOS 登录会话。DSH 将已经写入的对话文本保存在当前桌面配置中。多人共用一台 Mac 且需要隔离历史对话时，应使用各自的系统账户和 DSH 配置。
+
+
+## 新功能如何接入
+
+1. 为功能建立独立 DSH 插件包，提供客户端入口。
+2. 在客户端注入 `ciosNativeFeatures`。用 `ctx.effect` 注册贡献，插件停用时自动撤回。
+3. 在 `workbench(sdk)` 中登记导航、详情页或操作。通过 `sdk.api` 请求当前账号获准的数据。
+4. 需要后台能力时，为应用模块建立 `routes.py`，在分发清单的 `service` 字段声明该入口。
+
+组件调用插件提供可运行的参考。其页面列出当前用户可调用的工具，运行证据属于该用户的私人空间。对应代码是 `desktop/features/cios-components/assets/components.js` 和 `cios_app/components/routes.py`。

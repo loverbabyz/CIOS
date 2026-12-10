@@ -7,7 +7,7 @@ from django.db import IntegrityError, transaction
 from django.test import Client, TestCase, override_settings
 
 from .models import AuditEvent, PersonalTask, ReminderNotice, TaskReminder
-from .reminders import deliver, deliver_due
+from cios_app.family.reminders import deliver, deliver_due
 from .tests import provision
 
 
@@ -28,7 +28,7 @@ class ReminderTests(TestCase):
             self.clients.append(client)
         self.root = [f"/api/spaces/{s.pk}" for s in self.spaces]
         self.t = datetime(2030, 1, 1, 9, tzinfo=timezone.utc)
-        self.clock = self.enterContext(patch("cios.reminders.timezone"))
+        self.clock = self.enterContext(patch("cios_app.family.reminders.timezone"))
         self.clock.now.return_value = self.t
         self.data = {"requestId": str(uuid4()), "firstAt": self.t.isoformat(),
                      "expiresAt": (self.t + timedelta(hours=2)).isoformat(), "intervalMinutes": "10", "maxRuns": "2"}

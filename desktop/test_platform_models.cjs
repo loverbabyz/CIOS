@@ -5,7 +5,7 @@ const os=require('node:os');
 const path=require('node:path');
 const {execFileSync}=require('node:child_process');
 const {_electron}=require('playwright-core');
-const {desktopWindow,stop,chooseOfflineModel,verifyBaseConversation,switchBundle,until,account,bindFixtureState}=require('./acceptance.cjs');
+const {independentAPI,desktopWindow,stop,chooseOfflineModel,verifyBaseConversation,switchBundle,until,account,bindFixtureState}=require('./acceptance.cjs');
 
 async function main() {
   const bundle=path.resolve(process.argv[2] || 'dist/CIOS-darwin-arm64/CIOS.app');
@@ -58,19 +58,15 @@ async function main() {
     await page.keyboard.press('Escape');
     bindFixtureState(app,path.join(home,'workspace'));
     const member=await account(app,page,'family','synthetic-alice');
-    const status=await member.run(async()=>{
-      const json=async url=>(await fetch(url)).json();
-      const {csrfToken}=await json('/api/session');
-      const {groups}=await json('/api/groups');
+    const client=await independentAPI(member);
+    try {
+      const {groups}=await (await client.get('/api/groups')).json();
       const url='/api/groups/'+groups[0].id;
-      const {members}=await json(url+'/members');
+      const {members}=await (await client.get(url+'/members')).json();
       const bob=members.find(m=>m.username==='synthetic-bob');
-      const response=await fetch(url+'/plans/preview',{method:'POST',referrerPolicy:'same-origin',
-        headers:{'Content-Type':'application/json','X-CSRFToken':csrfToken},
-        body:JSON.stringify({goal:'两人核对各自的合成库存。',participants:[bob.id]})});
-      return response.status;
-    });
-    assert.equal(status,503,'停用离线插件后，旧的默认值不能继续发起推理');
+      const result=await client.post(url+'/plans/preview',{goal:'两人核对各自的合成库存。',participants:[bob.id]});
+      assert.equal(result.status(),503,'停用离线插件后，旧的默认值不能继续发起推理');
+    } finally {await client.close();}
     console.log('模型插件停用后设置卡和原生菜单退出。工作台可登录，调用停用模型得到 503。');
     page=await restartAfter('cios-platform-models',true);
     await modelTab(page);

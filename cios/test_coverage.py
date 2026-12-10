@@ -1,7 +1,7 @@
 from unittest import TestCase
 from unittest.mock import patch
 
-from .coverage import audit
+from cios_app.decisions.coverage import audit
 
 
 class ProposalCoverageTests(TestCase):

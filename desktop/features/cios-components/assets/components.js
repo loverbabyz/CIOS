@@ -8,7 +8,7 @@ function createInput() {
   modal("保存私人输入", privateInputForm(() => finish("tools", "已保存，可以选择组件运行。")));
 }
 async function diagnosticReport(runId, submitResult) {
-  const view = renderId;
+  const view = revision();
   const run = await api(own("runs/" + runId));
   if (run.status !== "succeeded" || !run.artifact) throw Error("此运行没有可读取的诊断产物。");
   const [input, artifact] = await Promise.all([run.input, run.artifact].map(id => api(resources() + "/" + id)));
@@ -34,7 +34,7 @@ async function diagnosticReport(runId, submitResult) {
   body.append(rules, refs, hashes);
   if (submitResult) body.append(button("用这份证据提交任务", () => submitResult(run.id,
     "已复核 BLE 诊断，共 " + output.eventCount + " 个事件、" + output.sessionCount + " 个会话。"), "primary"));
-  if (view === renderId) modal("我的 BLE 诊断报告", body);
+  if (view === revision()) modal("我的 BLE 诊断报告", body);
 }
 async function invokeComponent(component, returnTo = "tools", submitResult = null) {
   const diagnostic = isBleDiagnostic(component);
@@ -64,10 +64,10 @@ async function invokeComponent(component, returnTo = "tools", submitResult = nul
   }
   if (diagnostic) source.value = "example";
   modal(diagnostic ? "运行 Digital Key BLE 诊断" : component.manifest.metadata.id, form("确认运行", async event => {
-    const submittedForm = event.currentTarget, view = renderId;
+    const submittedForm = event.currentTarget, view = revision();
     const selected = source.value === "example" ? {example: "synthetic-ble"} : {resource: source.value};
     const result = await api(own("components/" + component.id + "/runs"), {requestId: key, ...selected});
-    if (diagnostic && (view !== renderId || !dialog.open || !dialog.contains(submittedForm))) return;
+    if (diagnostic && (view !== revision() || !dialog.open || !dialog.contains(submittedForm))) return;
     if (result.status !== "succeeded") {
       if (result.status !== "running") key = crypto.randomUUID();
       throw Error(diagnostic && result.error === "INVALID_INPUT" ? "输入须为 dkra-event/1 格式的合成 JSONL 日志。" :
@@ -116,7 +116,7 @@ async function toolsView() {
   }
   if (!runs.length) receipts.append(empty("尚无可引用的成功运行。"));
   part.append(available, receipts);
-  if (document.body.dataset.domain === "enterprise") part.append(await releaseRolePanel());
+  if (viewHost.data.domain === "enterprise") part.append(await releaseRolePanel());
   return part;
 }
 

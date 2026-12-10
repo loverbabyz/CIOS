@@ -15,7 +15,8 @@
   {
     "name": "cios-platform-models",
     "source": "base-models",
-    "since": 3
+    "since": 3,
+    "service": "cios_app.models.routes"
   },
   {
     "name": "cios-desktop-shell",
@@ -30,41 +31,49 @@
   {
     "name": "cios-accounts",
     "source": "accounts",
-    "since": 5
+    "since": 5,
+    "service": "cios_app.accounts.routes"
   },
   {
     "name": "cios-spaces",
     "source": "features/cios-spaces",
-    "since": 5
+    "since": 5,
+    "service": "cios_app.spaces.routes"
   },
   {
     "name": "cios-components",
     "source": "features/cios-components",
-    "since": 5
+    "since": 5,
+    "service": "cios_app.components.routes"
   },
   {
     "name": "cios-agent-manager",
     "source": "features/cios-agent-manager",
-    "since": 5
+    "since": 5,
+    "service": "cios_app.agent_manager.routes"
   },
   {
     "name": "cios-family-notebook",
     "source": "features/cios-family-notebook",
-    "since": 5
+    "since": 5,
+    "service": "cios_app.family.routes"
   },
   {
     "name": "cios-collaboration",
     "source": "features/cios-collaboration",
-    "since": 5
+    "since": 5,
+    "service": "cios_app.collaboration.routes"
   },
   {
     "name": "cios-decisions",
     "source": "features/cios-decisions",
-    "since": 5
+    "since": 5,
+    "service": "cios_app.decisions.routes"
   },
   {
     "name": "cios-diagnostic-cases",
     "source": "features/cios-diagnostic-cases",
-    "since": 5
+    "since": 5,
+    "service": "cios_app.diagnostics.routes"
   }
 ]

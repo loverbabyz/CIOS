@@ -6,6 +6,10 @@ CIOS 桌面基座 0.3.0 在「设置 → 模型」管理提供方和默认模型
 
 ## macOS 桌面版
 
+Apple Silicon 的桌面离线包为 `CIOS-desktop-0.5.0-macOS-arm64.zip`。解压后可将 `CIOS.app` 拖到「应用程序」并打开，Python 与本机推理模型随 App 提供。完整离线模型需要 macOS 26 或更高版本。
+
+从源码完成桌面构建后，可在仓库根目录用 `ditto -c -k --keepParent dist/CIOS-darwin-arm64/CIOS.app dist/CIOS-desktop-0.5.0-macOS-arm64.zip` 生成同格式的安装包。
+
 双击 `CIOS.app`，从 DSH 侧栏进入「CIOS 工作台」，选域并登录自己的账号。打开「身份与权限」可查看本人在各空间的角色和工具调用许可。切换身份需要重新认证。首次使用会创建家庭体验空间，Dock 菜单可连接已有 CIOS 目录。
 
 空间创建者可在「空间与成员」将已加入的成员设为 Agent 管理员，或撤销该角色。管理员可管理本空间的 Agent 目录，每次工具调用、资料共享和报告签收仍遵循各自的授权。家庭和企业账号分别认证。[账号、角色与插件设计](docs/adr/0033-app-feature-plugins.html)
@@ -16,7 +20,7 @@ CIOS 桌面基座 0.3.0 在「设置 → 模型」管理提供方和默认模型
 
 在「工作台首页」选定空间，点击「打开原生协作对话」，直接输入目标。例如「请从手机钥匙连接日志里找出超时线索，交给我复核」。基座选择的离线模型可直接用于新的桌面协作。使用外部模型时，发起人在首页点「协作模型授权」并确认提供方。输入框旁的「CIOS 工作台」可返回成员待办。成员可在授权窗口点「新增本次资料」，保存后核对原文，再确认授权、复核结果。发起人签收当前版本。分发后可在原对话问“签收了吗”。已有目标从「协作目标 → 查看报告 → 在对话中查看进度」进入，回复显示当前阶段、本人待办和有效回执。[对话与授权设计](docs/adr/0029-native-conversation.md) · [离线图解](docs/adr/0029-native-conversation.html)
 
-CIOS 运行完整 DSH Desktop NEXT 主进程、Cordis Host 和客户端，用独立插件注册域服务、侧栏导航与主面板。成员在 DSH 原生沙箱视图中授权、执行和签收。完整构建内含本机 Python 和离线 Qwen。企业诊断使用部署方持有的 Digital Key 0.5.0 wheel。[桌面构建与体验](docs/adr/0028-desktop-workbench.md) · [离线图解](docs/adr/0028-desktop-workbench.html)
+CIOS 运行完整 DSH Desktop NEXT 主进程、Cordis Host 和客户端，用独立插件注册域服务、侧栏导航与主面板。成员直接在 DSH 主窗口中授权、执行和签收。应用业务模块位于 `cios_app/`，与对应桌面插件在 `desktop/distribution.json` 中关联。Django 仅装入这些模块声明的 JSON 服务。独立运行 `manage.py runserver` 提供 API；原有双击启动器会额外启动兼容浏览器客户端。完整构建内含本机 Python 和离线 Qwen。企业诊断使用部署方持有的 Digital Key 0.5.0 wheel。[桌面构建与体验](docs/adr/0028-desktop-workbench.md) · [离线图解](docs/adr/0028-desktop-workbench.html)
 
 ## 企业工作台的 Digital Key BLE 诊断
 

@@ -118,7 +118,7 @@ def main():
         component = manage("component", "register", str(PROFILE), str(args.wheel.resolve()))
         manage("component", "allow", component, "demo-analyst")
         from django.conf import settings
-        from cios.loopback import demo_server
+        from desktop.browser_compat import demo_server
         kind = "goal" if args.goal else "task"
         settings.SESSION_COOKIE_NAME = "cios_ble_" + kind + "_session"
         settings.CSRF_COOKIE_NAME = "cios_ble_" + kind + "_csrf"

@@ -227,7 +227,7 @@ async function reportView(g, m, ticket) {
   const block = section(report.title);
   if (report.schedulerParent) block.append(button("返回跨 Agent 总报告", () => navigate("mission/" + g + "/" + report.schedulerParent)));
   if (report.agentPlugin) block.append(row(report.agentPlugin.name, report.agentPlugin.id + " · " + report.agentPlugin.version));
-  if (document.body.dataset.nativeChat) {
+  if (viewHost.data.nativeChat) {
     block.append(button("在对话中查看进度", () => openNativeChat(g, {mission: m})),
       element("p", "可问“进展如何”或“签收了吗”。进度和签收版本会保存在本机对话历史中。", "hint"));
   }
@@ -271,11 +271,11 @@ async function reportView(g, m, ticket) {
   if (mine?.background && ["approved", "running"].includes(mine.phase)) {
     const delay = report.participants.some(p => p.phase === "pending") ? 15000 : 2500;
     const refresh = () => {
-      if (ticket !== renderId || document.hidden || route() !== key) return;
-      if (dialog.open) setTimeout(refresh, delay);
+      if (ticket !== revision() || viewHost.hidden || route() !== key) return;
+      if (dialog.open) viewHost.later(refresh, delay);
       else draw();
     };
-    setTimeout(refresh, delay);
+    viewHost.later(refresh, delay);
   }
   for (const p of report.participants) {
     const item = row(p.username, p.recheckRequest ? "待补证" : seatLabels[p.state]);

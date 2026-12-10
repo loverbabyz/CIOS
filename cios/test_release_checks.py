@@ -5,7 +5,9 @@ from unittest.mock import patch
 from django.test import Client, TestCase, override_settings
 from django.utils import timezone
 
-from . import capability_router, native_chat, release_checks
+from cios_app.agent_manager import capability_router
+from cios_app.collaboration import native_chat
+from cios_app.components import release_checks
 from .models import AuditEvent, Membership, Mission, Resource, SharedWorkspace
 from .tests import provision
 
@@ -93,7 +95,7 @@ class ReleaseChecks(TestCase):
         self.assertEqual(capability_router.route(self.goal),[capability_router.ReleaseCheck])
         self.assertEqual(capability_router.route("编写宣传文案"),[])
         self.post(1,"/release-role",{"role":"both"})
-        with patch("cios.native_chat.send_to_host"):
+        with patch("cios_app.collaboration.native_chat.send_to_host"):
             chat=uuid.UUID(self.post(0,"/desktop-chats",{}).json()["chat"])
         message=uuid.uuid4()
         for _ in range(2):

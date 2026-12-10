@@ -335,7 +335,7 @@ def main():
         for name, password in zip(names, passwords):
             manage("provision", name, password=password)
         from django.conf import settings
-        from cios.loopback import demo_server
+        from desktop.browser_compat import demo_server
         prefix = "cios_action" if args.action else ("cios_joint" if joint else "cios_model")
         if args.parallel:
             prefix = "cios_parallel"

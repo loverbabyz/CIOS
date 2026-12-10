@@ -19,8 +19,7 @@ CIOS_DKRA_WHEEL = os.environ.get("CIOS_DKRA_WHEEL") if ENTERPRISE else None
 CIOS_NATIVE_CHAT = os.environ.get("CIOS_DESKTOP_CHAT") == "1"
 DEBUG = False
 ALLOWED_HOSTS = ["127.0.0.1", "localhost", "[::1]"]
-ROOT_URLCONF = "cios.service_urls" if os.environ.get("CIOS_API_ONLY") == "1" else "cios.urls"
-TEMPLATES = [{"BACKEND": "django.template.backends.django.DjangoTemplates", "DIRS": [BASE_DIR / "desktop/browser-compat"]}]
+ROOT_URLCONF = "cios.service_urls"
 INSTALLED_APPS = [
     "django.contrib.contenttypes",
     "django.contrib.auth",

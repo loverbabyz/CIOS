@@ -1,12 +1,23 @@
 {
   "name": "cios-components",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "description": "获准使用的组件与私人运行证据",
   "main": "./host.cjs",
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "cios-workbench"
+      ]
     }
+  },
+  "exports": {
+    ".": "./host.cjs",
+    "./client": "./client.js",
+    "./package.json": "./package.json"
   }
 }

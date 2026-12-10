@@ -8,7 +8,7 @@ from django.core.serializers.json import DjangoJSONEncoder
 from django.db import transaction
 
 from cios.models import AuditEvent, ComponentRelease, ComponentVersion
-from cios.releases import compatible, history, release_info
+from cios_app.components.releases import compatible, history, release_info
 
 
 def version_tuple(component):

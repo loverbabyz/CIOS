@@ -11,7 +11,7 @@ from django.db import IntegrityError
 from django.test import Client, TestCase, override_settings
 
 from .models import AuditEvent, ComponentRelease, ComponentVersion, Execution, InvocationPermit, Resource
-from .releases import compatible
+from cios_app.components.releases import compatible
 from .test_execution import FIXTURE, admin
 from .tests import provision
 from .wasm_worker import evaluate

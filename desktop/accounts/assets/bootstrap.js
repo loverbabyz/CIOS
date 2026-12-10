@@ -1,15 +1,12 @@
 "use strict";
 
 // Trusted plugin markup contains only structural elements. Session values are assigned as text.
-window.ciosMountAccount = async function mountAccount({domain, view, features}) {
-  const response = await fetch("/api/session", {credentials: "same-origin", mode: "same-origin", cache: "no-store"});
-  if (!response.ok) throw Error("无法读取本域会话，请重新打开账户。");
-  const session = await response.json();
+window.ciosMountAccount = async function mountAccount({domain, view, features, session}) {
   const username = session.username || "";
   const workbench = view === "workbench";
   const title = workbench ? (domain === "enterprise" ? "企业域" : "个人域") + " · 协作工作台" : "家庭手记";
   document.title = title + " · CIOS";
-  document.documentElement.classList.add("cios-workbench");
+  document.documentElement.classList.toggle("cios-workbench", workbench);
   document.body.dataset.user = username;
   document.body.dataset.domain = domain === "enterprise" ? "enterprise" : "local";
   if (session.modelBridge) document.body.dataset.modelBridge = "1";
@@ -31,16 +28,23 @@ window.ciosMountAccount = async function mountAccount({domain, view, features}) 
         <label>密码<input name="password" type="password" required autocomplete="current-password"></label>
         <button type="submit" class="primary wide" disabled>登录</button>
       </form><p class="feedback" role="status" id="notice"></p>
-      <p class="hint login-help">切换账户时需要重新登录。</p></section>`;
+      <p class="hint login-help">两人同时试用时，请使用两个独立的浏览器个人资料。</p></section>`;
     login.querySelector(".intro").textContent = workbench ?
       "登录本域账号，查看参与的目标和获准使用的能力。" : "在这里写私人笔记，把选中的一页分享给家人。";
+    if (!workbench) {
+      const cover = document.createElement("div");
+      cover.className = "cover";
+      cover.setAttribute("aria-hidden", "true");
+      cover.innerHTML = '<div class="book"><div class="binding"></div><div class="foil"><span>CIOS</span><b>家庭<br>手记</b><i></i></div><span class="ribbon"></span></div>';
+      login.prepend(cover);
+    }
     document.body.append(login);
     return;
   }
   const account = header.querySelector(".account");
   if (domain === "family" && (!workbench || features.includes("cios-family-notebook"))) {
     const link = document.createElement("a");
-    link.href = workbench ? "/family/" : "/app/#desk";
+    link.href = workbench ? "/" : "/workbench/#desk";
     link.textContent = workbench ? "家庭手记" : "协作工作台";
     account.prepend(link);
   }

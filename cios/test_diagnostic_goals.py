@@ -6,8 +6,9 @@ from uuid import uuid4
 from django.test import Client, TestCase, override_settings
 from django.utils import timezone
 
-from . import diagnostic_agents, dkra
-from .diagnostic_goals import SCOPE
+from cios_app.diagnostics import diagnostic_agents
+from . import dkra
+from cios_app.diagnostics.diagnostic_goals import SCOPE
 from .models import AuditEvent, ComponentVersion, Execution, InvocationPermit, Membership, Mission, Resource, SharedWorkspace
 from .tests import provision
 
@@ -125,7 +126,7 @@ class DiagnosticGoalsTests(TestCase):
         self.post(1, auth, retry, 409)
 
     def test_scheduler_receipt_tracks_grants_and_shared_audience(self):
-        from .release_checks import CONSENT
+        from cios_app.components.release_checks import CONSENT
         goal = "核对发布变更和测试结果，同时诊断手机钥匙连接超时"
         self.post(0, self.team + "/release-role", {"role": "changes"}, 200)
         self.post(2, self.team + "/release-role", {"role": "tests"}, 200)

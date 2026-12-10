@@ -1,53 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"{% if workbench or native_chat %} class="cios-workbench"{% endif %}>
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="color-scheme" content="{% if workbench or native_chat %}light dark{% else %}light{% endif %}">
-  <title>{% if workbench %}协作工作台{% else %}家庭手记{% endif %} · CIOS</title>
-  <script src="/workbench/session.js" defer></script>
-  {% if workbench or native_chat %}
-  <link rel="stylesheet" href="/workbench/style.css">
-  {% else %}
-  <link rel="stylesheet" href="/web/style.css">
-  {% endif %}
-  {% if workbench %}
-  <script src="/workbench/app.js" defer></script>
-  {% else %}
-  <script src="/web/availability.js" defer></script>
-  <script src="/web/personal.js" defer></script>
-  <script src="/web/app.js" defer></script>
-  {% endif %}
-</head>
-<body {% if model_bridge %}data-model-bridge="1" {% endif %}{% if native_chat %}data-native-chat="1" {% endif %}data-user="{{ username }}" data-domain="{% if enterprise %}enterprise{% else %}local{% endif %}">
-<header class="mast"><div class="mast-inner">
-  <div class="brand"><i class="mark" aria-hidden="true"></i><strong>CIOS</strong><span class="divider"></span><span>{% if workbench %}{% if enterprise %}企业域{% else %}个人域{% endif %} · 协作工作台{% else %}家庭手记{% endif %}</span></div>
-  {% if username %}<div class="account">{% if not workbench %}<a href="/workbench/">协作工作台</a>{% elif not enterprise %}<a href="/">家庭手记</a>{% endif %}<span class="dot"></span><span>{{ username }}</span><button class="link" id="logout">退出</button></div>
-  {% else %}<div class="account"><span class="dot"></span>本机空间</div>{% endif %}
-</div></header>
-<noscript>请启用 JavaScript 以登录和使用笔记。</noscript>
-{% if not username %}
-<main class="login">
-  {% if not workbench and not native_chat %}<div class="cover" aria-hidden="true"><div class="book"><div class="binding"></div><div class="foil"><span>CIOS</span><b>家庭<br>手记</b><i></i></div><span class="ribbon"></span></div></div>{% endif %}
-  <section class="login-form"><h1>登录你的空间</h1><p class="intro">{% if workbench %}登录本域账号，查看参与的目标和获准使用的能力。{% else %}在这里写私人笔记，把选中的一页分享给家人。{% endif %}</p>
-    <form id="login" method="post" action="{% if workbench %}/workbench/{% else %}/{% endif %}">
-      <label>用户名<input name="username" required autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="150"></label>
-      <label>密码<input name="password" type="password" required autocomplete="current-password"></label>
-      <button type="submit" class="primary wide">登录{% if not workbench and not native_chat %}<span aria-hidden="true">↗</span>{% endif %}</button>
-    </form>
-    <p class="feedback" role="status" id="notice"></p>
-    <p class="hint login-help">{% if native_chat %}切换账户时需要重新登录。{% else %}两人同时试用时，请使用两个浏览器或独立的浏览器个人资料。{% endif %}</p>
-  </section>
-</main>
-{% else %}
-<div class="workspace">
-  <aside><nav aria-label="空间导航"></nav></aside>
-  <main class="desk" id="desk">
-    <div class="page-head"><div><h1 id="title">{% if workbench %}协作目标{% else %}私人笔记{% endif %}</h1><p class="intro" id="description">{% if not workbench %}新笔记默认仅自己可见。{% endif %}</p></div><div id="action"></div></div>
-    <p class="feedback" role="status" id="notice"></p>
-    <div id="content" aria-live="polite"></div>
-  </main>
-</div>
-<dialog aria-labelledby="dialog-title"><div class="dialog-head"><h2 id="dialog-title"></h2><button id="close" class="icon-btn" aria-label="关闭">×</button></div><div id="dialog-body"></div><p class="feedback" role="status" id="dialog-notice"></p></dialog>
-{% endif %}
-</body></html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CIOS</title><script src="/client/start.js" defer></script>
+</head><body><p role="status">正在打开 CIOS…</p><noscript>请启用 JavaScript 以登录你的空间。</noscript></body></html>

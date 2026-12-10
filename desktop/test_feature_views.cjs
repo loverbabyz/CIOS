@@ -1,56 +1,71 @@
 const assert = require('node:assert/strict');
-const {readFileSync} = require('node:fs');
+const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
-const {test} = require('node:test');
+const {test, after} = require('node:test');
 const vm = require('node:vm');
-const {createViews} = require('./dsh-plugin/views.cjs');
+const {stageNativeClients} = require('./scripts/native-clients.cjs');
+const distribution = require('./distribution.json');
 
-const bundles = require('./distribution.json').filter(entry => entry.source?.startsWith('features/'));
+const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'cios-plugin-clients-'));
+after(() => fs.rmSync(temp, {recursive: true, force: true}));
+const modules = path.join(temp, 'node_modules');
+const features = distribution.filter(p => p.source?.startsWith('features/'));
+for (const {source, name} of distribution.filter(p => p.source)) {
+  fs.cpSync(path.join(__dirname, source), path.join(modules, name), {recursive: true});
+}
+// This consumer isolates the packaged feature clients from React layout during the lifecycle test.
+fs.writeFileSync(path.join(modules, 'cios-accounts/client.js'),
+  '(() => { /* CIOS_NATIVE_SURFACE */ })();');
+stageNativeClients(temp);
 
-function profile() {
-  const views = createViews(), dispose = new Map();
-  for (const {name, source} of bundles) {
-    const plugin = require('./' + source);
-    plugin.apply({ciosAppViews: views, effect: effect => dispose.set(name, effect())});
+function activate(names) {
+  const active = new Map(), dispose = new Map();
+  const ctx = {effect: callback => callback(), ciosNativeFeatures: {
+    register(feature) {
+      active.set(feature.id, feature);
+      dispose.set(feature.id, () => active.delete(feature.id));
+      return dispose.get(feature.id);
+    }
+  }};
+  for (const name of names) {
+    const file = path.join(modules, name, 'client.js');
+    const loader = {load(entry) {
+      assert.equal(entry.id, name);
+      const plugin = entry.factory();
+      assert.deepEqual([...plugin.inject], ['ciosNativeFeatures']);
+      plugin.apply(ctx);
+    }};
+    vm.runInNewContext(fs.readFileSync(file, 'utf8'), {window: {__ModuleLoader__: loader}}, {filename: file});
   }
-  return {views, dispose};
+  return {active, dispose};
 }
 
-function renderProfile(views, domain = 'enterprise') {
-  const context = vm.createContext({document: {body: {dataset: {domain}}}});
-  vm.runInContext(readFileSync(path.join(__dirname, 'dsh-plugin/assets/navigation.js'), 'utf8'), context);
-  for (const name of views.config(domain, 'workbench').scripts) {
-    vm.runInContext(views.asset(name).toString(), context, {filename: name});
-  }
-  return expression => vm.runInContext(expression, context);
+function contributions(active, domain = 'enterprise') {
+  const sdk = {pages: new Map(), details: new Map(), viewActions: new Map(), viewHost: {data: {domain}}};
+  for (const feature of active.values()) feature.workbench?.(sdk);
+  return sdk;
 }
 
-test('each business bundle withdraws its pages, report actions or family scripts', () => {
-  for (const [name, expression] of [
-    ['cios-spaces', 'pages.has("spaces")'], ['cios-agent-manager', 'pages.has("agents")'],
-    ['cios-components', 'pages.has("tools") || viewActions.has("chooseComponent")'],
-    ['cios-collaboration', 'pages.has("goals") || details.has("mission")'],
-    ['cios-decisions', 'viewActions.has("decision")'], ['cios-diagnostic-cases', 'details.has("cases")']
+test('individual DSH clients register and dispose their published pages or report actions', () => {
+  for (const [name, collection, key] of [
+    ['cios-spaces', 'pages', 'spaces'], ['cios-agent-manager', 'pages', 'agents'],
+    ['cios-components', 'viewActions', 'chooseComponent'], ['cios-collaboration', 'details', 'mission'],
+    ['cios-decisions', 'viewActions', 'decision'], ['cios-diagnostic-cases', 'details', 'cases']
   ]) {
-    const {views, dispose} = profile();
-    assert.equal(renderProfile(views)(expression), true, name);
+    const {active, dispose} = activate([name]);
+    assert.ok(contributions(active)[collection].has(key), name);
     dispose.get(name)();
-    assert.equal(renderProfile(views)(expression), false, name);
+    assert.equal(contributions(active)[collection].has(key), false, name);
   }
-  const {views, dispose} = profile();
-  const {scripts} = views.config('family', 'family');
-  assert.ok(scripts.length > 0);
-  dispose.get('cios-family-notebook')();
-  assert.deepEqual(views.config('family', 'family').scripts, []);
-  assert.ok(scripts.every(file => !views.asset(file)));
 });
 
-test('individual pages load with all optional sibling features absent', () => {
-  for (const {name} of bundles) {
-    const {views, dispose} = profile();
-    for (const [other, stop] of dispose) if (other !== name) stop();
-    assert.doesNotThrow(() => renderProfile(views), name);
-  }
-  const {views} = profile();
-  assert.equal(renderProfile(views, 'family')('details.has("cases")'), false);
+test('notebook and diagnostic cases honor the active bundle and chosen domain', () => {
+  const {active, dispose} = activate(features.map(f => f.name));
+  assert.equal(typeof active.get('cios-family-notebook').family, 'function');
+  dispose.get('cios-family-notebook')();
+  assert.ok(![...active.values()].some(f => f.family));
+  assert.ok(!contributions(active, 'family').details.has('cases'));
+  assert.deepEqual([...contributions(active).pages.keys()].sort(), ['agents', 'desk', 'goals', 'spaces', 'tools']);
+  new vm.Script(fs.readFileSync(path.join(modules, 'cios-accounts/client.js'), 'utf8'));
 });

@@ -87,7 +87,7 @@ def main():
         for name in ("demo-alice", "demo-bob"):
             manage("component", "allow", component, name)
         from django.conf import settings
-        from cios.loopback import demo_server
+        from desktop.browser_compat import demo_server
         settings.SESSION_COOKIE_NAME = "cios_workbench_demo_session"
         settings.CSRF_COOKIE_NAME = "cios_workbench_demo_csrf"
         with demo_server() as port:

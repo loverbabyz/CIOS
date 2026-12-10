@@ -6,7 +6,8 @@ from unittest.mock import patch
 from django.test import Client, TestCase, override_settings
 from django.utils import timezone
 
-from . import agent_plugins, native_chat
+from cios_app.agent_manager import agent_plugins
+from cios_app.collaboration import native_chat
 from .models import AgentStep, AuditEvent, Membership, Mission, SharedWorkspace
 from .tests import provision
 
