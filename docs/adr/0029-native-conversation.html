@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-9Cp6hnc8sP/sa8Lq43qTII6muTQlEjGjq2sjqOfrkRU=' 'sha256-U29bHzy4sZKP875375HeDK+KOJw9yvgTM3ocXP1TGOw='; style-src 'unsafe-inline'; img-src data:; font-src data:; media-src data:; connect-src 'self'; form-action 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="generator" content="Answer me with HTML 0.6.4">
-<title>从桌面对话分发协作目标</title>
+<title>从桌面对话分发和跟进协作目标</title>
 <style>
 html[data-theme="blueprint"], html[data-theme="blueprint"][data-mode="light"] {
   color-scheme: light;
@@ -1047,9 +1047,9 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 <button class="am-export-item" type="button" role="menuitem" data-export="pdf" aria-describedby="am-export-pdf-note"><span>保存为 PDF</span><small class="am-export-note" id="am-export-pdf-note" aria-hidden="true"></small></button>
 </div>
 <main class="am-doc">
-<header class="am-head"><h1>从桌面对话分发协作目标</h1><p class="am-sub">DSH 会话、CIOS 成员授权与版本化签收</p></header>
+<header class="am-head"><h1>从桌面对话分发和跟进协作目标</h1><p class="am-sub">DSH 会话、CIOS 成员授权与版本化签收</p></header>
 <div class="am-doc-layout am-doc-layout--rail-end">
-<nav class="am-toc" aria-label="目录" data-side="end" data-flow="in"><details class="am-outline"><summary aria-label="目录"><span class="am-ticks" aria-hidden="true"><i class="am-tick" data-id="A" data-title="A · 从日常工作台开始"></i><i class="am-tick" data-id="B" data-title="B · 一条目标经过哪些模块"></i><i class="am-tick" data-id="C" data-title="C · 身份与失败处理"></i><i class="am-tick" data-id="D" data-title="D · 离线复验"></i></span></summary><ol class="am-outline-list"><li><a href="#panel-A">A · 从日常工作台开始</a></li><li><a href="#panel-B">B · 一条目标经过哪些模块</a></li><li><a href="#panel-C">C · 身份与失败处理</a></li><li><a href="#panel-D">D · 离线复验</a></li></ol></details></nav>
+<nav class="am-toc" aria-label="目录" data-side="end" data-flow="in"><details class="am-outline"><summary aria-label="目录"><span class="am-ticks" aria-hidden="true"><i class="am-tick" data-id="A" data-title="A · 从日常工作台开始"></i><i class="am-tick" data-id="B" data-title="B · 一条目标经过哪些模块"></i><i class="am-tick" data-id="C" data-title="C · 在对话中跟进同一份报告"></i><i class="am-tick" data-id="D" data-title="D · 身份与失败处理"></i><i class="am-tick" data-id="E" data-title="E · 离线复验"></i></span></summary><ol class="am-outline-list"><li><a href="#panel-A">A · 从日常工作台开始</a></li><li><a href="#panel-B">B · 一条目标经过哪些模块</a></li><li><a href="#panel-C">C · 在对话中跟进同一份报告</a></li><li><a href="#panel-D">D · 身份与失败处理</a></li><li><a href="#panel-E">E · 离线复验</a></li></ol></details></nav>
 <div class="am-doc-body">
 <section class="am-panel" id="panel-A">
 <header class="am-panel-head"><span class="am-panel-id">A</span><h2>从日常工作台开始</h2></header>
@@ -1085,7 +1085,34 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 </div></div>
 </section>
 <section class="am-panel" id="panel-C">
-<header class="am-panel-head"><span class="am-panel-id">C</span><h2>身份与失败处理</h2></header>
+<header class="am-panel-head"><span class="am-panel-id">C</span><h2>在对话中跟进同一份报告</h2></header>
+<div class="am-panel-body"><div class="am-md"><p>工作台 0.4.0 起，每条桌面对话对应一个目标。首页对话成功分发后，直接问“进展如何”或“签收了吗”。发起另一个目标时，从首页另开一条对话。要跟进已有事项，在「协作目标 → 查看报告」点击「在对话中查看进度」。这个入口也适用于较早版本创建的目标。重新登录后，可以从报告打开新的进度对话。</p>
+<div class="am-table-wrap"><table>
+<thead>
+<tr>
+<th>成员想了解</th>
+<th>回复依据</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>执行到哪一步了</td>
+<td>普通计划显示待授权、已授权、执行中、待本人复核和已分享等阶段的人数。企业诊断显示授权、验证或补证状态。</td>
+</tr>
+<tr>
+<td>轮到我做什么</td>
+<td>对话与工作台待办共用下一步判定，按当前登录席位回答。需要操作时，回工作台办理。</td>
+</tr>
+<tr>
+<td>回执是否还有效</td>
+<td>域服务重新计算当前报告及其有效签收或会签版本。成员撤回后再次提问，回答会反映新的状态。对话中较早的答复是当时的快照。</td>
+</tr>
+</tbody></table></div>
+<p><strong>目标绑定。</strong> 从首页开启对话时服务端分别生成会话 ID 和预留目标 ID。首次分发沿用消息去重规则，后续消息只查询同一目标。从报告发起时，接口要求用户是指定报告的有效参与者，只读绑定在目标缺失或不可见时结束查询。聊天消息不能指定任意目标 ID。</p>
+<p><strong>状态读取。</strong> 域服务在同一事务中核对登录身份、成员资格和报告受众，再计算当前报告版本。回复只列出人数、阶段、本人待办和有效回执。查询不调用模型或 Digital Key，不读取结果供模型推理。报告正文、私人草稿、日志、引文和签收动作留在工作台。审计记录主体、事项与结果码。</p>
+</div></div>
+</section>
+<section class="am-panel" id="panel-D">
+<header class="am-panel-head"><span class="am-panel-id">D</span><h2>身份与失败处理</h2></header>
 <div class="am-panel-body"><div class="am-md"><div class="am-table-wrap"><table>
 <thead>
 <tr>
@@ -1099,7 +1126,7 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 </tr>
 <tr>
 <td>接收消息</td>
-<td>桌面与域进程只通过父子管道传递本轮文字和消息标识。协议允许分发目标，没有执行组件、访问资料或签收的操作。辅助标题请求不产生任务。</td>
+<td>桌面与域进程只通过父子管道传递本轮文字和消息标识。协议支持首次分发和后续进度查询。授权、执行和签收分别使用工作台已有接口。辅助标题请求不产生任务。</td>
 </tr>
 <tr>
 <td>发布前</td>
@@ -1116,12 +1143,12 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 </tbody></table></div>
 </div></div>
 </section>
-<section class="am-panel" id="panel-D">
-<header class="am-panel-head"><span class="am-panel-id">D</span><h2>离线复验</h2></header>
+<section class="am-panel" id="panel-E">
+<header class="am-panel-head"><span class="am-panel-id">E</span><h2>离线复验</h2></header>
 <div class="am-panel-body"><div class="am-md"><p>按 ADR 0028 的 macOS 离线构建步骤生成 CIOS.app。在已安装 Playwright 的环境运行以下命令，最后一个参数是部署方持有的原版 0.5.0 wheel 路径。</p>
 </div>
 <figure class="am-codeblock"><figcaption class="am-code-head"><span class="am-code-title"></span><span class="am-code-lang">sh</span><button class="am-code-copy" type="button" data-am="copy-code" data-done="已复制 ✓" data-failed="复制失败">复制</button></figcaption><pre class="am-code"><code data-lang="sh"><span class="am-ln">node desktop/acceptance.cjs /path/to/CIOS.app /path/to/digital_key_reliability-0.5.0-py3-none-any.whl --check-lan</span></code></pre></figure>
-<div class="am-md"><p>验收器使用临时 Profile，实际操作桌面编辑器和四个登录席位；关闭并重新启用工作台插件后，再读取两个域的签收报告。Django 回归覆盖双向跨空间拒绝、跨域绑定、重放、退出登录及推理期间成员变更。</p>
+<div class="am-md"><p>验收器使用临时 Profile，实际操作桌面编辑器和四个登录席位。关闭并重新启用工作台插件后，从双方已签报告打开进度对话，核对回执版本，再撤回家庭成员授权并复查。Django 回归覆盖双向跨空间拒绝、跨域绑定、重放、退出登录及推理期间成员变更。</p>
 </div></div>
 </section>
 </div>
@@ -1143,7 +1170,7 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 </div>
 </div>
 <textarea id="am-source" hidden readonly aria-hidden="true">---
-title: 从桌面对话分发协作目标
+title: 从桌面对话分发和跟进协作目标
 subtitle: DSH 会话、CIOS 成员授权与版本化签收
 theme: blueprint
 template: doc
@@ -1180,12 +1207,26 @@ DSH Host -&gt; 原生对话: 创建域工作区会话，选定本地适配器
 
 **执行与验收。** 普通计划在全员分别选定私人输入并授权后进入本机队列。各人先看自己的草稿，再决定向团队分享什么。诊断计划只允许分析和验证 Agent 读取分析员此次选择的日志。签收、撤回和补正均沿用现有报告版本机制。
 
+## 在对话中跟进同一份报告
+
+工作台 0.4.0 起，每条桌面对话对应一个目标。首页对话成功分发后，直接问“进展如何”或“签收了吗”。发起另一个目标时，从首页另开一条对话。要跟进已有事项，在「协作目标 → 查看报告」点击「在对话中查看进度」。这个入口也适用于较早版本创建的目标。重新登录后，可以从报告打开新的进度对话。
+
+| 成员想了解 | 回复依据 |
+|---|---|
+| 执行到哪一步了 | 普通计划显示待授权、已授权、执行中、待本人复核和已分享等阶段的人数。企业诊断显示授权、验证或补证状态。 |
+| 轮到我做什么 | 对话与工作台待办共用下一步判定，按当前登录席位回答。需要操作时，回工作台办理。 |
+| 回执是否还有效 | 域服务重新计算当前报告及其有效签收或会签版本。成员撤回后再次提问，回答会反映新的状态。对话中较早的答复是当时的快照。 |
+
+**目标绑定。** 从首页开启对话时服务端分别生成会话 ID 和预留目标 ID。首次分发沿用消息去重规则，后续消息只查询同一目标。从报告发起时，接口要求用户是指定报告的有效参与者，只读绑定在目标缺失或不可见时结束查询。聊天消息不能指定任意目标 ID。
+
+**状态读取。** 域服务在同一事务中核对登录身份、成员资格和报告受众，再计算当前报告版本。回复只列出人数、阶段、本人待办和有效回执。查询不调用模型或 Digital Key，不读取结果供模型推理。报告正文、私人草稿、日志、引文和签收动作留在工作台。审计记录主体、事项与结果码。
+
 ## 身份与失败处理
 
 | 位置 | 校验和恢复方式 |
 |---|---|
 | 开启对话 | 接口要求 CIOS 登录、CSRF 和所选空间的有效成员身份。服务端生成会话 ID，绑定成员和本次登录。 |
-| 接收消息 | 桌面与域进程只通过父子管道传递本轮文字和消息标识。协议允许分发目标，没有执行组件、访问资料或签收的操作。辅助标题请求不产生任务。 |
+| 接收消息 | 桌面与域进程只通过父子管道传递本轮文字和消息标识。协议支持首次分发和后续进度查询。授权、执行和签收分别使用工作台已有接口。辅助标题请求不产生任务。 |
 | 发布前 | 复查原登录和成员身份。普通计划还复查参与席位，诊断复查组件和分析员许可。相同会话、相同消息重放只产生一份任务。 |
 | 退出或重启 | 对话绑定保存在进程内，最多有效一小时。退出登录、成员退出或桌面服务重启后，从工作台重新打开对话。已发布任务和签收版本保存在原域数据库里。 |
 | 停止、超时或模型忙 | 发布前取消会留下原有业务状态。若发布与停止同时发生，工作台的目标列表和签收记录是核对依据。 |
@@ -1198,7 +1239,7 @@ DSH Host -&gt; 原生对话: 创建域工作区会话，选定本地适配器
 node desktop/acceptance.cjs /path/to/CIOS.app /path/to/digital_key_reliability-0.5.0-py3-none-any.whl --check-lan
 ```
 
-验收器使用临时 Profile，实际操作桌面编辑器和四个登录席位；关闭并重新启用工作台插件后，再读取两个域的签收报告。Django 回归覆盖双向跨空间拒绝、跨域绑定、重放、退出登录及推理期间成员变更。
+验收器使用临时 Profile，实际操作桌面编辑器和四个登录席位。关闭并重新启用工作台插件后，从双方已签报告打开进度对话，核对回执版本，再撤回家庭成员授权并复查。Django 回归覆盖双向跨空间拒绝、跨域绑定、重放、退出登录及推理期间成员变更。
 </textarea>
 <script>
 (() => {

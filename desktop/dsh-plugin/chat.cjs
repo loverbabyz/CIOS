@@ -25,7 +25,7 @@ exports.install = function install(ctx, home, resources) {
   const fresh = '请从已登录的 CIOS 工作台打开原生协作对话。';
   const cwd = path.join(home,'cios-conversations');
 
-  async function open(record,id) {
+  async function open(record,id,tracking) {
     if (!uuid.test(id) || conversations.has(id)) return;
     const now = Date.now();
     for (const [key,value] of conversations) if (value.expires<=now) conversations.delete(key);
@@ -41,7 +41,7 @@ exports.install = function install(ctx, home, resources) {
       const {agent} = await ctx.sessionController.resolveAgent(id);
       await ctx.llm.resolveCallConfig({provider,model});
       agent.model.select({provider,model});
-      await ctx.sessionController.rename({sessionId:id,title});
+      await ctx.sessionController.rename({sessionId:id,title:tracking ? title+"进度" : title});
       chat.ready = true;
     } catch {
       conversations.delete(id);
@@ -100,7 +100,7 @@ exports.install = function install(ctx, home, resources) {
   ctx.llm.registerAdapter([provider],new Collaboration());
   return {
     event(record,event) {
-      if (event.openChat) { void open(record,event.openChat); return true; }
+      if (event.openChat) { void open(record,event.openChat,event.tracking); return true; }
       if (!event.message) return false;
       const job = pending.get(event.message);
       if (job?.record === record && typeof event.text === 'string') job.finish(event.text);

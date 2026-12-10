@@ -41,7 +41,7 @@ def dispatch(request, space_id):
     return reply(request, event, status, result)
 
 
-def dispatch_goal(owner, key, goal, authorized):
+def dispatch_goal(owner, key, goal, authorized, *, mission_id=None):
     from .diagnostic_goals import available, supported_goal
     roster = active_members().filter(workspace_id=owner.workspace_id)
 
@@ -75,7 +75,7 @@ def dispatch_goal(owner, key, goal, authorized):
         if not analyst:
             return 200, {"match": False, "reason": "no-analyst"}
         now = timezone.now()
-        mission = Mission.objects.create(creator=owner, request_key=key, title=goal, created_at=now,
+        mission = Mission.objects.create(pk=mission_id, creator=owner, request_key=key, title=goal, created_at=now,
             expires_at=now + timedelta(days=7), diagnostic_component=component, model_name=local_model.MODEL,
             model_digest=local_model.DIGEST)
         MissionSeat.objects.create(mission=mission, member=owner, state="ready", summary="已提交诊断目标，负责签收。")

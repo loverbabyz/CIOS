@@ -204,15 +204,14 @@ async function memberInbox(showEmpty = false) {
     if (!showEmpty) return document.createDocumentFragment();
     inbox.append(empty("目前没有需要你处理的协作事项。"));
   }
-  const labels = {contribute: "提交我的进展", resolve: "查看成员报告的阻碍", review: "验收这版报告",
-    authorize: "授权我的分工", "review-draft": "复核我的私人草稿", retry: "检查并重试我的分工", revise: "补正我的结论",
-    propose: "拟定本轮行动议案", vote: "会签当前议案", convert: "将议案转为任务",
-    "claim-task": "认领议案任务", "start-task": "开始执行任务", "submit-task": "提交执行结果", "accept-task": "验收执行结果",
-    "review-parallel": "汇总验收子任务", "authorize-diagnosis": "选择日志并授权诊断",
-    "recheck-diagnosis": "补充日志并重新授权"};
-  for (const i of items) inbox.append(row(i.title, labels[i.action],
+  for (const i of items) inbox.append(row(i.title, i.actionLabel,
     button("去处理", () => navigate("mission/" + i.group + "/" + i.mission))));
   return inbox;
+}
+
+async function openNativeChat(groupId, body = {}) {
+  const {chat} = await api("/api/groups/" + groupId + "/desktop-chats", body);
+  location.hash = "chat/" + chat;
 }
 
 async function deskView() {
@@ -234,9 +233,8 @@ async function deskView() {
       composer.append(button("打开原生协作对话", async () => {
         const group = current();
         if (!group) throw Error("请先选择协作空间。");
-        const {chat} = await api(groupPath(group) + "/desktop-chats", {});
-        location.hash = "chat/" + chat;
-      }), element("p", "此对话可向所选空间分发目标。私人资料由成员逐次授权，目标文字保存在桌面对话历史中。", "hint"));
+        await openNativeChat(group.id);
+      }), element("p", "每条对话跟进一个目标；发起其他目标时请另开对话。私人资料由成员逐次授权，目标文字保存在桌面对话历史中。", "hint"));
     }
     if (enterprise) composer.append(diagnosisForm(current));
     else {
@@ -674,6 +672,10 @@ async function reportView(g, m, ticket) {
   const path = goalPath(g, m), key = "mission/" + g + "/" + m;
   const report = await api(path);
   const block = section(report.title);
+  if (document.body.dataset.nativeChat) {
+    block.append(button("在对话中查看进度", () => openNativeChat(g, {mission: m})),
+      element("p", "可问“进展如何”或“签收了吗”。进度和签收版本会保存在本机对话历史中。", "hint"));
+  }
   if (report.state !== "open") {
     block.append(empty(report.state === "closed" ? "目标已关闭。" : "授权已到期。"));
     return block;

@@ -123,7 +123,19 @@ async function switchWorkbench(app,home,enable) {
   const manifest=path.join(home,'profiles/cios/package.json');
   await until(()=>JSON.parse(fs.readFileSync(manifest)).dsh.profile.bundles.includes('cios-workbench')===enable,'插件选择未保存');
 }
-async function nativeGoal(page,g,goal) {
+async function askProgress(page,question,expected) {
+  const input=page.locator('[data-composer-input][contenteditable=true]:visible');
+  await input.waitFor({timeout:30000});
+  await input.fill(question);
+  await input.press('Enter');
+  await page.getByText(expected,{exact:false}).last().waitFor({timeout:30000});
+}
+async function reportProgress(page,g,question,expected) {
+  await g.click('在对话中查看进度');
+  await askProgress(page,question,expected);
+  await page.getByRole('button',{name:'CIOS 工作台',exact:true}).last().click();
+}
+async function nativeGoal(page,g,goal,expectedProgress) {
   await g.click('打开原生协作对话');
   const input=page.locator('[data-composer-input][contenteditable=true]:visible');
   await input.waitFor({timeout:30000}).catch(async err=>{
@@ -135,6 +147,7 @@ async function nativeGoal(page,g,goal) {
   await outcome.waitFor({timeout:150000});
   assert.match(await outcome.innerText(),/已分发至 2 位成员的工作台/);
   assert.ok(await page.getByText(goal,{exact:true}).count());
+  if(expectedProgress)await askProgress(page,'进展如何？',expectedProgress);
   await page.getByRole('button',{name:'CIOS 工作台',exact:true}).last().click();
 }
 async function openReport(g,goal) {
@@ -196,7 +209,7 @@ async function main() {
     await login(reviewer,state,'reviewer');
     assert.equal(await reviewer.run(()=>location.hash),'#desk');
     const diagnosis='请从这份手机钥匙连接记录里找出超时线索，交给我复核。';
-    await nativeGoal(page,reviewer,diagnosis);
+    await nativeGoal(page,reviewer,diagnosis,'正在等待本次日志授权或验证结果');
     reviewer=await seat(app,page,'企业 · 复核人');
     await openReport(reviewer,diagnosis);
     await reviewer.wait('三个 Agent 的处理记录');
@@ -233,7 +246,7 @@ async function main() {
     const notes=['合成水杯库存为 36 个。','合成号码布库存为 28 件。'];
     await approveInput(family,notes[0]);
     await family.click('工作台首页');
-    await nativeGoal(page,family,goal);
+    await nativeGoal(page,family,goal,'待授权 2');
     family=await seat(app,page,'家庭 · 成员一');
     await authorize(family,goal,notes[0]);
     assert.doesNotMatch(await family.text(),/复核我的结果|DKRA-IOS-001|synthetic-analyst/);
@@ -304,6 +317,19 @@ async function main() {
     await restored.click('提交诊断目标');
     await restored.wait('三个 Agent 的处理记录');
     assert.match(await restored.text(),/synthetic-analyst · Digital Key 0.5.0/);
+    await openReport(restored,diagnosis);
+    await reportProgress(page,restored,'签收了吗？','当前签收版本 '+version.split(' ')[1]);
+    const signedFamily=await seat(app,page,'家庭 · 成员一');
+    await openReport(signedFamily,goal);
+    await reportProgress(page,signedFamily,'签收了吗？','当前签收版本 '+familyVersion.split(' ')[1]);
+    const withdrawing=await seat(app,page,'家庭 · 成员二');
+    await login(withdrawing,state,'bob');
+    await openReport(withdrawing,goal);
+    await withdrawing.click('撤回我的授权');
+    await withdrawing.click('确认撤回');
+    await withdrawing.wait('你的贡献已从报告移除');
+    await reportProgress(page,withdrawing,'签收还有效吗？','当前没有有效签收回执');
+    console.log('通过：原对话跟进、两域已签回执逐字核对，家庭席位撤回后回执即时失效。');
     console.log('通过：原生聊天输入、家庭双人模型拆解和执行、企业 Digital Key 分发和独立验证、四席位授权、两个签收版本重启回读、工作台插件停用与恢复。');
   } finally {
     if(app)await stop(app);
@@ -311,4 +337,4 @@ async function main() {
   }
 }
 if(require.main===module)main().catch(err=>{console.error(err);process.exitCode=1;});
-module.exports={panel,seat,stop,login,nativeGoal,openReport};
+module.exports={panel,seat,stop,login,nativeGoal,openReport,reportProgress};

@@ -146,9 +146,11 @@ def assemble(mission, member, *, content=True):
         row = {"username": seat.member.user.username, "state": state, "mine": seat.member_id == member.pk}
         if mission.diagnostic_component_id and decision is not None and live and content and result["isOrganizer"]:
             row["member"] = seat.member_id
+        if mission.plan_digest and live:
+            row["phase"] = seat.agent_step.phase
         if mission.plan_digest and content and live:
             step = seat.agent_step
-            row.update(task=step.task, criterion=step.criterion, phase=step.phase)
+            row.update(task=step.task, criterion=step.criterion)
             if row["mine"] and step.background:
                 row.update(background=True, attempts=step.attempts)
             if step.phase == "shared":
@@ -205,6 +207,52 @@ def report(request, space_id, item_id):
     return reply(request, "mission.report", 200, result, member_id=member.pk)
 
 
+ACTION_LABELS = {
+    "contribute": "提交我的进展", "resolve": "查看成员报告的阻碍", "review": "验收这版报告",
+    "authorize": "授权我的分工", "review-draft": "复核我的私人草稿", "retry": "检查并重试我的分工", "revise": "补正我的结论",
+    "propose": "拟定本轮行动议案", "vote": "会签当前议案", "convert": "将议案转为任务",
+    "claim-task": "认领议案任务", "start-task": "开始执行任务", "submit-task": "提交执行结果", "accept-task": "验收执行结果",
+    "review-parallel": "汇总验收子任务", "authorize-diagnosis": "选择日志并授权诊断", "recheck-diagnosis": "补充日志并重新授权",
+}
+
+
+def next_action(mission, member, info):
+    mine = next(p["state"] for p in info["participants"] if p["mine"])
+    reason = None
+    if mine in ("pending", "unavailable"):
+        if mission.plan_digest:
+            phase, background = AgentStep.objects.filter(seat__mission=mission, seat__member=member
+                                                        ).values_list("phase", "background").get()
+            reason = {"pending": "authorize", "done": "review-draft", "paused": "retry",
+                      "changes": "revise"}.get(phase)
+            if phase == "approved" and not background:
+                reason = "contribute"
+        else:
+            reason = "authorize-diagnosis" if mission.diagnostic_component_id else "contribute"
+    elif mission.diagnostic_component_id and info["outcome"] == "blocked":
+        if mine == "blocked":
+            reason = "recheck-diagnosis"
+    elif info["isOrganizer"] and info["outcome"] == "blocked":
+        reason = "resolve"
+    elif info.get("decision", {}).get("receipt"):
+        task = info["decision"]["task"]
+        if "parallel" in info["decision"]:
+            reason = info["decision"]["parallel"]["myAction"]
+        elif task is None and info["isOrganizer"]:
+            reason = "convert"
+        elif task:
+            reason = task["myAction"]
+    elif info["outcome"] == "complete":
+        decision = info.get("decision")
+        if decision and decision["state"] == "voting" and not decision["myChoice"]:
+            reason = "vote"
+        elif info["isOrganizer"] and decision and decision["state"] in ("draft", "changes"):
+            reason = "propose"
+        elif info["isOrganizer"] and not decision and not info["receipt"]:
+            reason = "review"
+    return reason
+
+
 @endpoint("mission.inbox", ["GET"])
 @transaction.atomic
 def inbox(request, space_id):
@@ -216,42 +264,10 @@ def inbox(request, space_id):
             info = assemble(mission, member, content=False)
             if info["state"] != "open":
                 continue
-            mine = next(p["state"] for p in info["participants"] if p["mine"])
-            reason = None
-            if mine in ("pending", "unavailable"):
-                if mission.plan_digest:
-                    phase, background = AgentStep.objects.filter(seat__mission=mission, seat__member=member
-                                                                ).values_list("phase", "background").get()
-                    reason = {"pending": "authorize", "done": "review-draft", "paused": "retry",
-                              "changes": "revise"}.get(phase)
-                    if phase == "approved" and not background:
-                        reason = "contribute"
-                else:
-                    reason = "authorize-diagnosis" if mission.diagnostic_component_id else "contribute"
-            elif mission.diagnostic_component_id and info["outcome"] == "blocked":
-                if mine == "blocked":
-                    reason = "recheck-diagnosis"
-            elif info["isOrganizer"] and info["outcome"] == "blocked":
-                reason = "resolve"
-            elif info.get("decision", {}).get("receipt"):
-                task = info["decision"]["task"]
-                if "parallel" in info["decision"]:
-                    reason = info["decision"]["parallel"]["myAction"]
-                elif task is None and info["isOrganizer"]:
-                    reason = "convert"
-                elif task:
-                    reason = task["myAction"]
-            elif info["outcome"] == "complete":
-                decision = info.get("decision")
-                if decision and decision["state"] == "voting" and not decision["myChoice"]:
-                    reason = "vote"
-                elif info["isOrganizer"] and decision and decision["state"] in ("draft", "changes"):
-                    reason = "propose"
-                elif info["isOrganizer"] and not decision and not info["receipt"]:
-                    reason = "review"
+            reason = next_action(mission, member, info)
             if reason:
                 items.append({"mission": mission.pk, "group": member.workspace_id, "title": mission.title,
-                              "expiresAt": mission.expires_at, "action": reason})
+                              "expiresAt": mission.expires_at, "action": reason, "actionLabel": ACTION_LABELS[reason]})
     return reply(request, "mission.inbox", 200, {"items": sorted(items, key=lambda x: (x["expiresAt"], x["mission"]))})
 
 
