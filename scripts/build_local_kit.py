@@ -1,0 +1,87 @@
+"""Assemble the offline macOS arm64 kit from project files and four verified dependency wheels."""
+import argparse
+import hashlib
+import os
+import stat
+import shutil
+import tempfile
+from pathlib import Path
+from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile, ZipInfo
+
+from install_model import ASSETS, check
+
+
+ROOT = Path(__file__).resolve().parents[1]
+WHEELS = {
+    "asgiref-3.13.0-py3-none-any.whl": "f9596a2434512686473d50f96ff6207fbba49ae1a785dfac614df4aeb085674d",
+    "django-5.2.20-py3-none-any.whl": "3b06f7a4843dea6bc14e33daf2044a40dc6df8c2105765ea03a29c64b61be0e0",
+    "sqlparse-0.6.1-py3-none-any.whl": "3be5a72d04c873d690d7c6dedd33d6fae2ef82759881ceec02fc2efd0cba564f",
+    "wasmtime-51.0.0-py3-none-macosx_11_0_arm64.whl": "ace48412f269c8f29eb9f160b5259c7895720f986f99a8e84a625bba2d457913",
+}
+ROOT_FILES = ("manage.py", "requirements.txt", ".gitignore", "AGENTS.md", "README.md", "ROADMAP.md",
+              "PROGRESS.md", "IMPOSSIBLE.md", "体验 Digital Key.command", "启动企业域.command",
+              "启动家庭网页版.command", "体验协作工作台.command", "体验模型协作.command", "体验验收补正.command", "体验三人会签.command",
+              "体验议案任务.command", "体验并行子任务.command", "体验议案漏项补正.command", "体验企业诊断协作.command", "体验自然语言诊断.command", "开始使用.md")
+PATTERNS = ("cios/**/*.py", "cios/templates/cios/*.html", "cios/web_assets/*.js", "cios/web_assets/*.css",
+            "examples/*.py", "tests/*.py", "tests/browser_*.cjs", "components/**/manifest.json",
+            "components/line-count/**/module.wat", "components/digital-key/example.jsonl", "components/digital-key/retest.jsonl",
+            "docs/*.md", "docs/adr/*.md", "docs/GENESIS_ACCEPTANCE.html", "docs/LOCAL_ACCEPTANCE.html",
+            "docs/WEB_LOGIN_403.html", "docs/adr/0012-dkra-050.html", "docs/adr/0013-personal-agent-delegation.html",
+            "docs/WORKBENCH_ACCEPTANCE.html", "docs/adr/0027-three-diagnostic-agents.html", "scripts/build_local_kit.py", "scripts/verify_local.py",
+            "scripts/install_model.py", "tests/ios_member.m", "docs/MODEL_ACCEPTANCE.html")
+
+
+def add(archive, name, data, executable=False):
+    member = ZipInfo("CIOS/" + name, date_time=(1980, 1, 1, 0, 0, 0))
+    member.create_system = 3
+    member.external_attr = (stat.S_IFREG | (0o755 if executable else 0o644)) << 16
+    archive.writestr(member, data, compress_type=ZIP_DEFLATED)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--wheelhouse", required=True, type=Path)
+    parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--model-assets", type=Path, help="Also bundle the verified GGUF and six inference wheels")
+    args = parser.parse_args()
+    files = {ROOT / name for name in ROOT_FILES}
+    for pattern in PATTERNS:
+        files.update(ROOT.glob(pattern))
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=args.output.parent) as temp:
+        with ZipFile(temp, "w") as archive:
+            sums = []
+            for path in sorted(files):
+                if path.is_symlink() or path.resolve() != path:
+                    raise SystemExit(f"Unexpected source link: {path.name}")
+                name = path.relative_to(ROOT).as_posix()
+                data = path.read_bytes()
+                add(archive, name, data, path.suffix == ".command")
+                sums.append(f"{hashlib.sha256(data).hexdigest()}  {name}")
+            for wheel, digest in WHEELS.items():
+                data = (args.wheelhouse / wheel).read_bytes()
+                if hashlib.sha256(data).hexdigest() != digest:
+                    raise SystemExit(f"Wheel digest mismatch: {wheel}")
+                add(archive, "wheels/" + wheel, data)
+                sums.append(f"{digest}  wheels/{wheel}")
+            if args.model_assets:
+                for filename, digest in sorted(ASSETS.items()):
+                    source = args.model_assets / filename
+                    check(source, digest)
+                    name = "model-assets/" + filename
+                    entry = ZipInfo("CIOS/" + name, date_time=(1980, 1, 1, 0, 0, 0))
+                    entry.create_system = 3
+                    entry.external_attr = (stat.S_IFREG | 0o644) << 16
+                    entry.compress_type = ZIP_STORED
+                    with source.open("rb") as reader, archive.open(entry, "w") as dest:
+                        shutil.copyfileobj(reader, dest, 1024 * 1024)
+                    sums.append(f"{digest}  {name}")
+            add(archive, "SHA256SUMS", ("\n".join(sums) + "\n").encode())
+        temp.flush()
+        # Install a complete archive. An existing delivery is never overwritten.
+        os.link(temp.name, args.output)
+    print(args.output)
+
+
+if __name__ == "__main__":
+    main()

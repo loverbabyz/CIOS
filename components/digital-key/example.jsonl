@@ -1,0 +1,2 @@
+{"format":"dkra-event/1","platform":"ios","session_id":"synthetic-session","attempt_id":"synthetic-attempt","clock_domain":"phone","timestamp":"2026-01-01T12:00:00.000","event_type":"connect_start"}
+{"format":"dkra-event/1","platform":"ios","session_id":"synthetic-session","attempt_id":"synthetic-attempt","clock_domain":"phone","timestamp":"2026-01-01T12:00:01.000","event_type":"connect_timeout"}

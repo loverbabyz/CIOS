@@ -1,0 +1,37 @@
+const assert = require("node:assert/strict");
+
+module.exports = async function cases([reviewer, analyst], click, groupName, original, second) {
+  await click(reviewer, "协作目标");
+  const group = reviewer.locator("section").filter({has: reviewer.getByRole("heading", {name: groupName, exact: true})}).last();
+  await click(group, "查询诊断经验");
+  const home = reviewer.url();
+  await click(reviewer, "DKRA-IOS-001 在复测中还匹配吗？");
+  const answer = reviewer.locator("article").filter({hasText: "DKRA-IOS-001 行动前匹配（L1），复测未匹配。"}).first();
+  await answer.waitFor({timeout: 150000});
+  await click(answer, "查看案例依据");
+  await reviewer.getByText("已验收的执行结果", {exact: true}).waitFor();
+  const citation = reviewer.url();
+  await analyst.goto(citation);
+  await analyst.getByText("已验收的执行结果", {exact: true}).waitFor();
+  assert.equal(await analyst.locator("#content").innerText(), await reviewer.locator("#content").innerText());
+  assert(!/connect_timeout|synthetic-session|evidenceLines/.test(await reviewer.locator("#content").innerText()));
+  assert(await reviewer.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await click(reviewer, "查看复测报告");
+  await reviewer.getByRole("table").waitFor();
+  assert.equal(reviewer.url(), second);
+  await click(analyst, "返回经验查询");
+  await click(analyst, "两轮各有多少事件和会话？");
+  await analyst.getByText("行动前 2 个事件、1 个会话；复测 1 个事件、1 个会话。", {exact: true}).first().waitFor();
+  await click(analyst, "当时采取了什么行动，提交了什么结果？");
+  await analyst.getByRole("heading", {name: "行动与结果", exact: true}).waitFor({timeout: 150000});
+  await analyst.getByText(/^验收结果：/).first().waitFor();
+  const question = analyst.getByLabel("想从已签收的复测案例中查什么？");
+  await question.fill("DKRA-IOS-999 两轮各有多少事件？");
+  await click(analyst, "查询案例");
+  await analyst.getByText("当前没有符合条件且仍可查看的已签收复测案例。").waitFor();
+  await question.fill("这辆车已经修好了吗？");
+  await click(analyst, "查询案例");
+  await analyst.getByText(/^这个问题超出可查询的案例事实/).waitFor();
+  for (const p of [reviewer, analyst]) await p.goto(original);
+  return {home, citation};
+};

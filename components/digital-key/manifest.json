@@ -1,0 +1,18 @@
+{
+  "apiVersion": "cios/v1alpha1",
+  "kind": "Component",
+  "metadata": {"id": "digital-key-reliability", "version": "0.2.0"},
+  "spec": {
+    "adapter": "dkra-events-macos/v1",
+    "trustDomain": "enterprise",
+    "packageSha256": "879ed69cbc59e9f8cc07c65c92d6c6d8c88aeae4d409a827a4299b75b982100a",
+    "capabilities": [{
+      "id": "analyze-events",
+      "inputSchema": "dkra-event/1-jsonl",
+      "outputSchema": "cios.dkra-summary/v1",
+      "permissions": ["resource.read.input", "artifact.write.output"]
+    }],
+    "execution": {"network": "deny", "inheritSecrets": false, "timeoutSeconds": 5,
+                  "filesystem": "read-only-job", "childProcesses": "deny"}
+  }
+}

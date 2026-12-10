@@ -1,0 +1,10 @@
+import os
+import sys
+
+from django.core.management import execute_from_command_line
+
+
+if __name__ == "__main__":
+    os.umask(0o077)
+    os.environ.setdefault("DJANGO_SETTINGS_MODULE", "cios.settings")
+    execute_from_command_line(sys.argv)

@@ -1,0 +1,54 @@
+const assert = require("node:assert/strict");
+
+module.exports = async function diagnosticCase([reviewer, analyst], click) {
+  const mission = analyst.url();
+  const report = analyst.getByRole("dialog");
+  const privateOnly = /connect_timeout|synthetic-session|DKRA-IOS-001/;
+  await click(analyst, "认领任务");
+  await click(analyst, "开始执行");
+  await click(analyst, "运行我的组件");
+  await click(analyst, "Digital Key BLE 诊断 · 0.5.0");
+  assert.equal(await report.getByLabel("私人输入").inputValue(), "example");
+  await click(report, "确认运行");
+  await report.getByRole("heading", {name: "我的 BLE 诊断报告"}).waitFor();
+  assert.match(await report.innerText(), /事件数 2 · 会话数 1/);
+  await report.getByText("DKRA-IOS-001", {exact: true}).waitFor();
+  await report.getByText("证据等级 · L1", {exact: true}).waitFor();
+  assert.match(await report.innerText(), /connect_timeout/);
+  assert(await report.evaluate(e => e.scrollWidth <= e.clientWidth + 1));
+  await click(reviewer, "刷新报告");
+  await reviewer.getByText("执行中", {exact: true}).waitFor();
+  assert.doesNotMatch(await reviewer.locator("main").innerText(), privateOnly);
+  await click(report, "用这份证据提交任务");
+  assert.match(await report.getByLabel("完成了什么？").inputValue(), /2 个事件、1 个会话/);
+  assert.match(await report.getByLabel("附上本次执行期间的组件摘要").locator("option:checked").innerText(), /0\.5\.0 · 事件数 2 · 会话数 1/);
+  await click(report, "确认提交结果");
+  await analyst.getByText("待验收", {exact: true}).waitFor();
+  await click(reviewer, "刷新报告");
+  await click(reviewer, "验收执行结果");
+  await click(reviewer, "确认验收");
+  for (const page of [reviewer, analyst]) {
+    await click(page, "刷新报告");
+    await page.getByText("已验收", {exact: true}).waitFor();
+    assert.doesNotMatch(await page.locator("main").innerText(), privateOnly);
+    assert.match(await page.locator("main").innerText(), /digital-key-reliability 0\.5\.0 · 事件数 2 · 会话数 1/);
+  }
+  await click(reviewer, "我的能力");
+  await reviewer.getByText("此账号尚无组件调用许可。仍可在目标中提交自己的进展。").waitFor();
+  assert.equal(await reviewer.getByRole("button", {name: "查看私人诊断"}).count(), 0);
+  await click(analyst, "我的能力");
+  await click(analyst, "查看私人诊断");
+  await report.getByText("DKRA-IOS-001", {exact: true}).waitFor();
+  await click(report, "关闭");
+  await click(analyst, "运行 BLE 诊断");
+  await click(report, "选择已保存的私人输入");
+  await report.getByLabel("私人输入").selectOption({label: "执行要求：用 Digital Key 0.5.0 核对合成连接事件。"});
+  await click(report, "确认运行");
+  await report.getByText("输入须为 dkra-event/1 格式的合成 JSONL 日志。").waitFor();
+  await report.getByLabel("私人输入").selectOption("example");
+  await click(report, "确认运行");
+  await report.getByRole("heading", {name: "我的 BLE 诊断报告"}).waitFor();
+  await analyst.goto(mission);
+  await analyst.getByText("已验收", {exact: true}).waitFor();
+  console.log("PASS: two enterprise workbench sessions, private BLE evidence lines and candidate, explicit limited submission, shared acceptance, private history, invalid input and retry.");
+};
