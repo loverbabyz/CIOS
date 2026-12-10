@@ -18,6 +18,14 @@ try {
   if (!existsSync(upstreamAsar) || createHash('sha256').update(readFileSync(upstreamAsar)).digest('hex') !== expected)
     throw Error('请提供 DSH Desktop NEXT v2.0.24-next 的官方 Apple Silicon 发行版，可设置 CIOS_DSH_APP。');
   execFileSync('codesign',['--verify','--deep','--strict',upstream],{stdio:'inherit'});
+  const plugins = path.join(stage,'default-plugins');
+  mkdirSync(plugins);
+  for (const name of ['package.json','package-lock.json'])
+    cpSync(path.join(desktop,'default-plugins',name),path.join(plugins,name));
+  const install = ['ci','--omit=dev','--legacy-peer-deps','--ignore-scripts','--no-bin-links',
+    '--prefer-offline','--no-fund','--no-audit'];
+  if (process.env.npm_execpath) install.unshift(process.env.npm_execpath);
+  execFileSync(process.env.npm_execpath ? process.execPath : 'npm',install,{cwd:plugins,stdio:'inherit'});
   execFileSync('python3.12',[path.join(desktop,'scripts/stage.py'), stage, ...process.argv.slice(2)], {stdio:'inherit'});
   const shell = path.join(stage,'shell');
   mkdirSync(shell);
@@ -35,7 +43,7 @@ try {
     const sums=JSON.parse(readFileSync(path.join(desktop,'node_modules/electron/checksums.json'),'utf8'));
     if (createHash('sha256').update(readFileSync(zip)).digest('hex') !== sums[zipName]) throw Error('Electron 归档摘要不符');
   }
-  const [built] = await packager({dir:shell, out:path.join(root,'dist'), name:'CIOS', platform:'darwin',
+  const [built] = await packager({dir:shell, out:process.env.CIOS_DESKTOP_OUT || path.join(root,'dist'), name:'CIOS', platform:'darwin',
     arch:'arm64', electronVersion:version, ...(existsSync(zip)?{electronZipDir:zipDir}:{}),
     appBundleId:'org.cios.workbench', appVersion:meta.version, icon, asar:true, overwrite:true,
     extendInfo:{LSMinimumSystemVersion:'26.0', CFBundleDisplayName:'CIOS'},
@@ -48,6 +56,7 @@ try {
     execFileSync('cp',['-cR',path.join(upstreamResources,name),path.join(dsh,name)]);
   execFileSync('cp',['-cR',path.join(upstreamResources,'runtime'),path.join(resources,'runtime')]);
   cpSync(path.join(desktop,'dsh-plugin'),path.join(resources,'dsh-plugin'),{recursive:true});
+  execFileSync('cp',['-cR',plugins,path.join(resources,'default-plugins')]);
   // Keep the standalone interpreter's links relative to the bundle after moving or copying it.
   cpSync(path.join(stage,'python'),path.join(app,'Contents/Resources/python'),{recursive:true,verbatimSymlinks:true});
   execFileSync('codesign',['--force','--deep','--sign','-',app],{stdio:'inherit'});

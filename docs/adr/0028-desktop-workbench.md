@@ -12,6 +12,16 @@ lang: zh
 
 已配置的企业域沿用 synthetic-reviewer 和 synthetic-analyst。首次安装会建立持续保存的家庭域，账号为 synthetic-alice 和 synthetic-bob。macOS 菜单「CIOS」可定位对应体验密码文件。选择「连接已有 CIOS 目录…」可沿用已有数据库。选择「初始化企业域…」并提供原版 Digital Key 0.5.0 wheel，可在新空间开通企业诊断。组件登记与授权仅绑定本域分析员，分析每一份日志还需单独授权。
 
+## 三个默认插件
+
+| 插件 | 在桌面上如何使用 |
+|---|---|
+| CIOS 工作台 0.1.0 | 点击侧栏「CIOS 工作台」，选择家庭或企业成员席位。 |
+| Codex 风格 0.1.0 | 左侧图标栏切换面板，旁边的工作区栏可展开和收起。[锁定源码](https://github.com/loverbabyz/dsh-ui-codex-style/tree/2da2e541d7e21298fe5692593e8bc129f33570b6) |
+| 远程控制 0.2.11 | 点击「远程控制」，选择「同一 Wi‑Fi」，再点「开启远程连接」。在手机上扫码并在 Mac 确认配对。配对设备获得 DSH 桌面管理权限，可在此面板撤销。[锁定源码](https://github.com/loverbabyz/dsh-remote-control/tree/08eece18ef3832632c1445581500a24408ac423f) |
+
+首次打开时三个插件一起加载，远程连接由用户开启。构建时根据 npm 锁文件校验两个外部插件及依赖，整个插件目录随应用签名。桌面启动时从包内加载。已有 CIOS Profile 首次升级时补入默认清单，保留个人 Cordis 补丁。后续启动沿用用户的启停和连接偏好。远程配对状态存于 CIOS 专用 DSH 目录。
+
 ## 框架与业务如何对接
 
 ```flow
@@ -45,7 +55,7 @@ DSH 的本机插件和本机系统账号属于受信边界。启用外部插件�
 
 ## 从源码构建
 
-在 Apple Silicon、macOS 26 或更新系统准备 Python 3.12（含 pip）、uv、Node.js 22.12 或更新版本及 Xcode 命令行工具。下载 DSH NEXT v2.0.24-next 的官方 Apple Silicon 发行版，放在 /Applications/DSH NEXT.app 或用 CIOS_DSH_APP 指定位置。[官方发行版](https://github.com/anywhere-labs/dsh-desktop/releases/tag/v2.0.24-next)
+在 Apple Silicon、macOS 26 或更新系统准备 Python 3.12（含 pip）、uv、Node.js（22.x 从 22.19 起，或 24 及更新版本）及 Xcode 命令行工具。下载 DSH NEXT v2.0.24-next 的官方 Apple Silicon 发行版，放在 /Applications/DSH NEXT.app 或用 CIOS_DSH_APP 指定位置。[官方发行版](https://github.com/anywhere-labs/dsh-desktop/releases/tag/v2.0.24-next)
 
 ```sh
 npm --prefix desktop ci
@@ -64,6 +74,9 @@ npm --prefix desktop run build:mac -- --model-assets /path/to/model-assets
 
 ```sh
 node desktop/acceptance.cjs dist/CIOS-darwin-arm64/CIOS.app /path/to/digital_key_reliability-0.5.0-py3-none-any.whl
+python3 -B desktop/test_launch.py
 ```
+
+在有局域网的 Mac 上，给桌面验收命令加上 `--check-lan` 可在一次性配置中开启连接、检查二维码并关闭连接。
 
 本次交付针对本地 Mac。Apple 公证、Windows、Linux 和实车诊断效果需独立验收。

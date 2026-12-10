@@ -1,5 +1,11 @@
 # CIOS 本地版验收记录
 
+## DSH 桌面默认插件 · 2026-12-10
+
+日常 CIOS.app 已加载 CIOS 工作台 0.1.0、Codex 风格导航 0.1.0 和远程控制 0.2.11。使用锁定提交及 npm 完整性摘要，从已备齐的缓存离线构建并通过严格签名检查。原 CIOS Profile 升级后，Host 就绪时 182 个启用项全部激活。日常企业复核席位已回读原有已签和待签报告。
+
+从空 Profile 打开 Codex 导航与远程控制面板，在一次性配置中开启局域网连接、显示配对二维码并关闭连接。连接偏好经重启回读。四个合成成员分别登录，企业席位通过真实 Qwen 与 Digital Key 0.5.0 完成诊断、签收和重启回读。另验证了原有个人补丁、停用选择及应用移动后的插件定位。Django 框架检查通过，无待生成迁移，141 项测试通过。远程真机配对和公网通道未实测。[体验与复验](docs/adr/0028-desktop-workbench.md)
+
 ## 完整 DSH Desktop 桌面工作区 · 2026-12-10
 
 CIOS.app 进入 DSH NEXT 2.0.24-next 原有主进程。在独立的 cios Profile 内，Cordis 装入域服务插件，DSH 客户端装入侧栏项与主面板。成员席位经原有 preload 申请独立沙箱视图。启动记录确认 Host ready、renderer.ready，干净 Profile 的 181 个启用项全部激活。实际使用的框架归档与官方 macOS 发行版逐字节摘要一致。[架构、来源与复验](docs/adr/0028-desktop-workbench.md)

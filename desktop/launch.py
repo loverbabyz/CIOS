@@ -10,6 +10,7 @@ import tempfile
 PROFILE = "cios"
 PLUGIN = "cios-workbench"
 BUNDLES = ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app"]
+DEFAULT_PLUGINS = ["dsh-ui-codex-style", "@copylee/dsh-remote-control"]
 
 
 def write(path, data):
@@ -21,6 +22,42 @@ def write(path, data):
 
 def save(path, value):
     write(path, (json.dumps(value, ensure_ascii=False, indent=2) + "\n").encode())
+
+
+def configure_plugins(profile, resources):
+    manifest = profile / "package.json"
+    config = json.loads(manifest.read_text()) if manifest.exists() else {
+        "name": "dsh-profile-cios", "private": True, "dependencies": {},
+        "dsh": {"profile": {"bundles": BUNDLES.copy()}, "desktopNextPlugins": 1,
+                "desktopNextOnboarding": {"version": 1, "outcome": "skipped"}},
+    }
+    dsh = config["dsh"]
+    bundles = dsh["profile"]["bundles"]
+    deps = config.setdefault("dependencies", {})
+    source = resources / "default-plugins/node_modules"
+    alias = profile / ".cios-defaults"
+    if not alias.is_symlink() or alias.readlink() != source:
+        with tempfile.TemporaryDirectory(dir=profile) as temp:
+            link = Path(temp) / "modules"
+            link.symlink_to(source, target_is_directory=True)
+            os.replace(link, alias)
+    install = not dsh.get("ciosDefaultPlugins")
+    for name in DEFAULT_PLUGINS:
+        spec = f"link:.cios-defaults/{name}"
+        if install and name not in deps:
+            deps[name] = spec
+            if name not in bundles:
+                bundles.append(name)
+        if deps.get(name) == spec:
+            if not (source / name / "package.json").is_file():
+                raise ValueError(f"应用内缺少默认插件 {name}")
+            entry = profile / "node_modules" / name
+            if not os.path.lexists(entry):
+                entry.parent.mkdir(parents=True, exist_ok=True)
+                entry.symlink_to(os.path.relpath(alias / name, entry.parent), target_is_directory=True)
+    if install:
+        dsh["ciosDefaultPlugins"] = 1
+        save(manifest, config)
 
 
 def setup(home, resources, state, plugin, wheel):
@@ -37,11 +74,7 @@ def setup(home, resources, state, plugin, wheel):
             subprocess.run([python, "-I", "-B", host, "init", "enterprise", state, "--wheel", wheel], check=True)
         for file in ["package.json", "host.cjs", "client.js"]:
             write(package / file, (plugin / file).read_bytes())
-        manifest = profile / "package.json"
-        if not manifest.exists():
-            save(manifest, {"name":"dsh-profile-cios","private":True,"dependencies":{},
-                "dsh":{"profile":{"bundles":BUNDLES},"desktopNextPlugins":1,
-                       "desktopNextOnboarding":{"version":1,"outcome":"skipped"}}})
+        configure_plugins(profile, resources)
         # Keep CIOS configuration in its own bundle layer. A person's profile patch remains theirs.
         patch = profile / "cordis.patch.yml"
         if not patch.exists():

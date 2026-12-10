@@ -1,0 +1,12 @@
+{
+  "name": "cios-desktop-default-plugins",
+  "private": true,
+  "version": "1.0.0",
+  "dependencies": {
+    "@copylee/dsh-remote-control": "0.2.11",
+    "@deepseek-ai/cordis": "4.1.0",
+    "@deepseek-ai/dsh-host-webserver": "0.2.2-rc.5",
+    "@deepseek-ai/schemastery": "3.19.0",
+    "dsh-ui-codex-style": "https://codeload.github.com/loverbabyz/dsh-ui-codex-style/legacy.tar.gz/2da2e541d7e21298fe5692593e8bc129f33570b6"
+  }
+}

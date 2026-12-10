@@ -13,6 +13,7 @@ const privateAppData = path.join(home,'native');
 mkdirSync(privateAppData,{recursive:true,mode:0o700});
 app.setPath('appData',privateAppData);
 process.env.DSH_DESKTOP_NEXT_HOME=home;
+process.env.DSH_HOME=home;
 process.env.DSH_TELEMETRY_DISABLED='1';
 const python=path.join(resources,'python/bin/python3.12');
 const setup=path.join(resources,'engine/desktop/launch.py');

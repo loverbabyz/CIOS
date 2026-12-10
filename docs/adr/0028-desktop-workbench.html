@@ -1049,7 +1049,7 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 <main class="am-doc">
 <header class="am-head"><h1>在 DSH Desktop 框架中运行 CIOS</h1><p class="am-sub">一个 Cordis Profile，四个成员席位，一套协作与验收规则</p></header>
 <div class="am-doc-layout am-doc-layout--rail-end">
-<nav class="am-toc" aria-label="目录" data-side="end" data-flow="in"><details class="am-outline"><summary aria-label="目录"><span class="am-ticks" aria-hidden="true"><i class="am-tick" data-id="A" data-title="A · 在哪里体验"></i><i class="am-tick" data-id="B" data-title="B · 框架与业务如何对接"></i><i class="am-tick" data-id="C" data-title="C · 验收一份合成诊断"></i><i class="am-tick" data-id="D" data-title="D · 从源码构建"></i></span></summary><ol class="am-outline-list"><li><a href="#panel-A">A · 在哪里体验</a></li><li><a href="#panel-B">B · 框架与业务如何对接</a></li><li><a href="#panel-C">C · 验收一份合成诊断</a></li><li><a href="#panel-D">D · 从源码构建</a></li></ol></details></nav>
+<nav class="am-toc" aria-label="目录" data-side="end" data-flow="in"><details class="am-outline"><summary aria-label="目录"><span class="am-ticks" aria-hidden="true"><i class="am-tick" data-id="A" data-title="A · 在哪里体验"></i><i class="am-tick" data-id="B" data-title="B · 三个默认插件"></i><i class="am-tick" data-id="C" data-title="C · 框架与业务如何对接"></i><i class="am-tick" data-id="D" data-title="D · 验收一份合成诊断"></i><i class="am-tick" data-id="E" data-title="E · 从源码构建"></i></span></summary><ol class="am-outline-list"><li><a href="#panel-A">A · 在哪里体验</a></li><li><a href="#panel-B">B · 三个默认插件</a></li><li><a href="#panel-C">C · 框架与业务如何对接</a></li><li><a href="#panel-D">D · 验收一份合成诊断</a></li><li><a href="#panel-E">E · 从源码构建</a></li></ol></details></nav>
 <div class="am-doc-body">
 <section class="am-panel" id="panel-A">
 <header class="am-panel-head"><span class="am-panel-id">A</span><h2>在哪里体验</h2></header>
@@ -1058,7 +1058,32 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 </div></div>
 </section>
 <section class="am-panel" id="panel-B">
-<header class="am-panel-head"><span class="am-panel-id">B</span><h2>框架与业务如何对接</h2></header>
+<header class="am-panel-head"><span class="am-panel-id">B</span><h2>三个默认插件</h2></header>
+<div class="am-panel-body"><div class="am-md"><div class="am-table-wrap"><table>
+<thead>
+<tr>
+<th>插件</th>
+<th>在桌面上如何使用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>CIOS 工作台 0.1.0</td>
+<td>点击侧栏「CIOS 工作台」，选择家庭或企业成员席位。</td>
+</tr>
+<tr>
+<td>Codex 风格 0.1.0</td>
+<td>左侧图标栏切换面板，旁边的工作区栏可展开和收起。<a href="https://github.com/loverbabyz/dsh-ui-codex-style/tree/2da2e541d7e21298fe5692593e8bc129f33570b6">锁定源码</a></td>
+</tr>
+<tr>
+<td>远程控制 0.2.11</td>
+<td>点击「远程控制」，选择「同一 Wi‑Fi」，再点「开启远程连接」。在手机上扫码并在 Mac 确认配对。配对设备获得 DSH 桌面管理权限，可在此面板撤销。<a href="https://github.com/loverbabyz/dsh-remote-control/tree/08eece18ef3832632c1445581500a24408ac423f">锁定源码</a></td>
+</tr>
+</tbody></table></div>
+<p>首次打开时三个插件一起加载，远程连接由用户开启。构建时根据 npm 锁文件校验两个外部插件及依赖，整个插件目录随应用签名。桌面启动时从包内加载。已有 CIOS Profile 首次升级时补入默认清单，保留个人 Cordis 补丁。后续启动沿用用户的启停和连接偏好。远程配对状态存于 CIOS 专用 DSH 目录。</p>
+</div></div>
+</section>
+<section class="am-panel" id="panel-C">
+<header class="am-panel-head"><span class="am-panel-id">C</span><h2>框架与业务如何对接</h2></header>
 <div class="am-panel-body"><figure class="am-diagram am-flow"><svg viewBox="0 0 279 558" width="279" height="558" role="img" aria-label="流程图：CIOS.app、DSH 主进程、Cordis Host、CIOS 域服务、DSH 客户端、CIOS 主面板、成员席位" xmlns="http://www.w3.org/2000/svg"><defs><marker id="am1-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="am-arrow" d="M0,0 L10,5 L0,10 z"/></marker></defs><g></g><g><g data-step="0"><path class="am-edge" d="M151.6,49 L151.6,65 Q151.6,81 151.6,97 L151.6,113" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="104.2" y="72" width="94.9" height="18" rx="3"/><text x="151.6" y="81" text-anchor="middle" dominant-baseline="central">加载独立 Profile</text></g></g><g data-step="1"><path class="am-edge" d="M174.3,148 L195,164 Q215.8,180 215.8,204.8 Q215.8,229.5 215.8,254.3 Q215.8,279 215.8,303.8 Q215.8,328.5 215.8,353.3 Q215.8,378 215.8,394 L215.8,410" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="182" y="270" width="67.5" height="18" rx="3"/><text x="215.8" y="279" text-anchor="middle" dominant-baseline="central">启动并监控</text></g></g><g data-step="2"><path class="am-edge" d="M215.8,445 L215.8,461 Q215.8,477 195,493 L174.3,509" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="182" y="468" width="67.5" height="18" rx="3"/><text x="215.8" y="477" text-anchor="middle" dominant-baseline="central">启动所选域</text></g></g><g data-step="3"><path class="am-edge" d="M129,148 L108.2,164 Q87.5,180 87.5,196 L87.5,212" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="19" y="171" width="137" height="18" rx="3"/><text x="87.5" y="180" text-anchor="middle" dominant-baseline="central">原生 preload 与认证传输</text></g></g><g data-step="4"><path class="am-edge" d="M87.5,247 L87.5,263 Q87.5,279 87.5,295 L87.5,311" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="15" y="270" width="145" height="18" rx="3"/><text x="87.5" y="279" text-anchor="middle" dominant-baseline="central">sidebar.panellist 与 main</text></g></g><g data-step="5"><path class="am-edge" d="M87.5,346 L87.5,362 Q87.5,378 87.5,394 L87.5,410" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="30.1" y="369" width="114.9" height="18" rx="3"/><text x="87.5" y="378" text-anchor="middle" dominant-baseline="central">DSH browser lease</text></g></g><g data-step="6"><path class="am-edge" d="M87.5,445 L87.5,461 Q87.5,477 108.2,493 L129,509" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="42.3" y="468" width="90.5" height="18" rx="3"/><text x="87.5" y="477" text-anchor="middle" dominant-baseline="central">登录与逐次授权</text></g></g></g><g><g class="am-node am-node--rect" data-key="CIOS.app" data-step="0"><rect class="am-node-shape" x="108.1" y="14" width="87" height="35" rx="3"/><text x="151.6" y="31.5" text-anchor="middle" dominant-baseline="central" class="am-node-text">CIOS.app</text></g><g class="am-node am-node--rect" data-key="DSH 主进程" data-step="0"><rect class="am-node-shape" x="101.8" y="113" width="99.8" height="35" rx="3"/><text x="151.6" y="130.5" text-anchor="middle" dominant-baseline="central" class="am-node-text">DSH 主进程</text></g><g class="am-node am-node--rect" data-key="Cordis Host" data-step="1"><rect class="am-node-shape" x="166.5" y="410" width="98.5" height="35" rx="3"/><text x="215.8" y="427.5" text-anchor="middle" dominant-baseline="central" class="am-node-text">Cordis Host</text></g><g class="am-node am-node--rect" data-key="CIOS 域服务" data-step="2"><rect class="am-node-shape" x="99.7" y="509" width="103.9" height="35" rx="3"/><text x="151.6" y="526.5" text-anchor="middle" dominant-baseline="central" class="am-node-text">CIOS 域服务</text></g><g class="am-node am-node--rect" data-key="DSH 客户端" data-step="3"><rect class="am-node-shape" x="37.6" y="212" width="99.8" height="35" rx="3"/><text x="87.5" y="229.5" text-anchor="middle" dominant-baseline="central" class="am-node-text">DSH 客户端</text></g><g class="am-node am-node--rect" data-key="CIOS 主面板" data-step="4"><rect class="am-node-shape" x="35.5" y="311" width="103.9" height="35" rx="3"/><text x="87.5" y="328.5" text-anchor="middle" dominant-baseline="central" class="am-node-text">CIOS 主面板</text></g><g class="am-node am-node--rect" data-key="成员席位" data-step="5"><rect class="am-node-shape" x="47.5" y="410" width="80" height="35" rx="3"/><text x="87.5" y="427.5" text-anchor="middle" dominant-baseline="central" class="am-node-text">成员席位</text></g></g></svg></figure>
 <div class="am-md"><div class="am-table-wrap"><table>
 <thead>
@@ -1095,8 +1120,8 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 <p>DSH 的本机插件和本机系统账号属于受信边界。启用外部插件须考虑其本机代码权限。CIOS 域服务仍在工作台内执行成员许可、来源和版本检查。该设计保留 DSH 自带的会话、工作区和插件管理能力；本轮验收的自然语言入口位于 CIOS 主面板。</p>
 </div></div>
 </section>
-<section class="am-panel" id="panel-C">
-<header class="am-panel-head"><span class="am-panel-id">C</span><h2>验收一份合成诊断</h2></header>
+<section class="am-panel" id="panel-D">
+<header class="am-panel-head"><span class="am-panel-id">D</span><h2>验收一份合成诊断</h2></header>
 <div class="am-panel-body"><div class="am-md"><ol>
 <li>选「企业 · 复核人」，以 synthetic-reviewer 登录。在「协作目标」点「三个 Agent 协作诊断」。</li>
 <li>提交「请从手机钥匙连接记录中找出超时线索，交给我复核」。等待工作台显示分发记录。</li>
@@ -1106,9 +1131,9 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 </ol>
 </div></div>
 </section>
-<section class="am-panel" id="panel-D">
-<header class="am-panel-head"><span class="am-panel-id">D</span><h2>从源码构建</h2></header>
-<div class="am-panel-body"><div class="am-md"><p>在 Apple Silicon、macOS 26 或更新系统准备 Python 3.12（含 pip）、uv、Node.js 22.12 或更新版本及 Xcode 命令行工具。下载 DSH NEXT v2.0.24-next 的官方 Apple Silicon 发行版，放在 /Applications/DSH NEXT.app 或用 CIOS_DSH_APP 指定位置。<a href="https://github.com/anywhere-labs/dsh-desktop/releases/tag/v2.0.24-next">官方发行版</a></p>
+<section class="am-panel" id="panel-E">
+<header class="am-panel-head"><span class="am-panel-id">E</span><h2>从源码构建</h2></header>
+<div class="am-panel-body"><div class="am-md"><p>在 Apple Silicon、macOS 26 或更新系统准备 Python 3.12（含 pip）、uv、Node.js（22.x 从 22.19 起，或 24 及更新版本）及 Xcode 命令行工具。下载 DSH NEXT v2.0.24-next 的官方 Apple Silicon 发行版，放在 /Applications/DSH NEXT.app 或用 CIOS_DSH_APP 指定位置。<a href="https://github.com/anywhere-labs/dsh-desktop/releases/tag/v2.0.24-next">官方发行版</a></p>
 </div>
 <figure class="am-codeblock"><figcaption class="am-code-head"><span class="am-code-title"></span><span class="am-code-lang">sh</span><button class="am-code-copy" type="button" data-am="copy-code" data-done="已复制 ✓" data-failed="复制失败">复制</button></figcaption><pre class="am-code"><code data-lang="sh"><span class="am-ln">npm --prefix desktop ci</span><span class="am-ln">npm --prefix desktop run build:mac -- --without-model</span></code></pre></figure>
 <div class="am-md"><p>构建产物为 dist/CIOS-darwin-arm64/CIOS.app，内含完整 DSH 框架和 CIOS 的可迁移 Python。基础构建可使用家庭账户、个人资源和协作工作台。自然语言推理需要完整构建。</p>
@@ -1117,8 +1142,9 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 <div class="am-md"><p>模型目录包含 GGUF、许可证和六个固定摘要的推理 wheels。已有 CIOS 安装的 .local/inference 可直接使用。四个 CIOS 运行依赖可通过 --wheelhouse 指定离线目录。企业提供独立的 Digital Key wheel。构建工具检查 DSH 发行版签名及归档摘要，结束前对 CIOS.app 执行本机 ad-hoc 签名和严格校验。</p>
 <p>在已安装 playwright-core 的环境，从仓库根目录复验。若模块位于共享运行时，将 NODE_PATH 指向其 node_modules。</p>
 </div>
-<figure class="am-codeblock"><figcaption class="am-code-head"><span class="am-code-title"></span><span class="am-code-lang">sh</span><button class="am-code-copy" type="button" data-am="copy-code" data-done="已复制 ✓" data-failed="复制失败">复制</button></figcaption><pre class="am-code"><code data-lang="sh"><span class="am-ln">node desktop/acceptance.cjs dist/CIOS-darwin-arm64/CIOS.app /path/to/digital_key_reliability-0.5.0-py3-none-any.whl</span></code></pre></figure>
-<div class="am-md"><p>本次交付针对本地 Mac。Apple 公证、Windows、Linux 和实车诊断效果需独立验收。</p>
+<figure class="am-codeblock"><figcaption class="am-code-head"><span class="am-code-title"></span><span class="am-code-lang">sh</span><button class="am-code-copy" type="button" data-am="copy-code" data-done="已复制 ✓" data-failed="复制失败">复制</button></figcaption><pre class="am-code"><code data-lang="sh"><span class="am-ln">node desktop/acceptance.cjs dist/CIOS-darwin-arm64/CIOS.app /path/to/digital_key_reliability-0.5.0-py3-none-any.whl</span><span class="am-ln">python3 -B desktop/test_launch.py</span></code></pre></figure>
+<div class="am-md"><p>在有局域网的 Mac 上，给桌面验收命令加上 <code>--check-lan</code> 可在一次性配置中开启连接、检查二维码并关闭连接。</p>
+<p>本次交付针对本地 Mac。Apple 公证、Windows、Linux 和实车诊断效果需独立验收。</p>
 </div></div>
 </section>
 </div>
@@ -1153,6 +1179,16 @@ lang: zh
 
 已配置的企业域沿用 synthetic-reviewer 和 synthetic-analyst。首次安装会建立持续保存的家庭域，账号为 synthetic-alice 和 synthetic-bob。macOS 菜单「CIOS」可定位对应体验密码文件。选择「连接已有 CIOS 目录…」可沿用已有数据库。选择「初始化企业域…」并提供原版 Digital Key 0.5.0 wheel，可在新空间开通企业诊断。组件登记与授权仅绑定本域分析员，分析每一份日志还需单独授权。
 
+## 三个默认插件
+
+| 插件 | 在桌面上如何使用 |
+|---|---|
+| CIOS 工作台 0.1.0 | 点击侧栏「CIOS 工作台」，选择家庭或企业成员席位。 |
+| Codex 风格 0.1.0 | 左侧图标栏切换面板，旁边的工作区栏可展开和收起。[锁定源码](https://github.com/loverbabyz/dsh-ui-codex-style/tree/2da2e541d7e21298fe5692593e8bc129f33570b6) |
+| 远程控制 0.2.11 | 点击「远程控制」，选择「同一 Wi‑Fi」，再点「开启远程连接」。在手机上扫码并在 Mac 确认配对。配对设备获得 DSH 桌面管理权限，可在此面板撤销。[锁定源码](https://github.com/loverbabyz/dsh-remote-control/tree/08eece18ef3832632c1445581500a24408ac423f) |
+
+首次打开时三个插件一起加载，远程连接由用户开启。构建时根据 npm 锁文件校验两个外部插件及依赖，整个插件目录随应用签名。桌面启动时从包内加载。已有 CIOS Profile 首次升级时补入默认清单，保留个人 Cordis 补丁。后续启动沿用用户的启停和连接偏好。远程配对状态存于 CIOS 专用 DSH 目录。
+
 ## 框架与业务如何对接
 
 ```flow
@@ -1186,7 +1222,7 @@ DSH 的本机插件和本机系统账号属于受信边界。启用外部插件�
 
 ## 从源码构建
 
-在 Apple Silicon、macOS 26 或更新系统准备 Python 3.12（含 pip）、uv、Node.js 22.12 或更新版本及 Xcode 命令行工具。下载 DSH NEXT v2.0.24-next 的官方 Apple Silicon 发行版，放在 /Applications/DSH NEXT.app 或用 CIOS_DSH_APP 指定位置。[官方发行版](https://github.com/anywhere-labs/dsh-desktop/releases/tag/v2.0.24-next)
+在 Apple Silicon、macOS 26 或更新系统准备 Python 3.12（含 pip）、uv、Node.js（22.x 从 22.19 起，或 24 及更新版本）及 Xcode 命令行工具。下载 DSH NEXT v2.0.24-next 的官方 Apple Silicon 发行版，放在 /Applications/DSH NEXT.app 或用 CIOS_DSH_APP 指定位置。[官方发行版](https://github.com/anywhere-labs/dsh-desktop/releases/tag/v2.0.24-next)
 
 ```sh
 npm --prefix desktop ci
@@ -1205,7 +1241,10 @@ npm --prefix desktop run build:mac -- --model-assets /path/to/model-assets
 
 ```sh
 node desktop/acceptance.cjs dist/CIOS-darwin-arm64/CIOS.app /path/to/digital_key_reliability-0.5.0-py3-none-any.whl
+python3 -B desktop/test_launch.py
 ```
+
+在有局域网的 Mac 上，给桌面验收命令加上 `--check-lan` 可在一次性配置中开启连接、检查二维码并关闭连接。
 
 本次交付针对本地 Mac。Apple 公证、Windows、Linux 和实车诊断效果需独立验收。
 </textarea>

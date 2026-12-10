@@ -51,6 +51,29 @@ async function seat(app,page,label) {
   }),'DSH 未装入 '+label);
   return guest(app,id);
 }
+async function plugins(page,home,restarted=false) {
+  await page.locator('.ducs-rail').waitFor();
+  await page.getByRole('button',{name:'远程控制',exact:true}).click();
+  const dialog=page.locator('dialog[open]').filter({has:page.getByRole('heading',{name:'远程控制'})});
+  await dialog.getByRole('button',{name:'开启远程连接'}).waitFor();
+  const lan=dialog.getByRole('radio',{name:/同一 Wi.?Fi/i});
+  if(!restarted) await lan.click();
+  await until(async()=>await lan.getAttribute('aria-checked')==='true','远程控制 Host 未保存局域网选项');
+  assert.equal(await dialog.getByRole('checkbox',{name:/随 DSH 启动/}).isChecked(),false);
+  assert.ok(fs.existsSync(path.join(home,'dsh-remote-control','cios','preferences.json')));
+  if(!restarted && process.argv.includes('--check-lan')) {
+    await dialog.getByRole('button',{name:'开启远程连接'}).click();
+    const qr=dialog.getByRole('img',{name:'远程控制配对二维码'});
+    await qr.waitFor({timeout:25000});
+    assert.ok(await qr.evaluate(image=>image.complete && image.naturalWidth>0));
+    await dialog.getByRole('button',{name:'关闭远程连接'}).click();
+    await dialog.getByRole('button',{name:'开启远程连接'}).waitFor();
+    await qr.waitFor({state:'hidden'});
+    console.log('隔离配置的局域网连接已开启，配对二维码已显示，连接已关闭。');
+  }
+  await dialog.getByRole('button',{name:'关闭远程控制面板'}).click();
+  await page.getByRole('navigation',{name:'成员工作台'}).waitFor();
+}
 async function login(g,state,role) {
   await g.wait('登录你的空间');
   const sub=['reviewer','analyst'].includes(role)?'enterprise/config':'config';
@@ -84,6 +107,7 @@ async function main() {
   try {
     app=await launch(['--cios-wheel='+path.resolve(wheel)]);
     let page=await panel(app);
+    await plugins(page,home);
     const reviewer=await seat(app,page,'企业 · 复核人');
     await login(reviewer,state,'reviewer');
     await reviewer.click('三个 Agent 协作诊断');
@@ -127,11 +151,12 @@ async function main() {
       try{await fetch(origin+'/api/session',{signal:AbortSignal.timeout(500)});return false;}catch{return true;}
     },'Host 退出后未释放端口');
     app=await launch();page=await panel(app);
+    await plugins(page,home,true);
     const restored=await seat(app,page,'企业 · 复核人');
     await login(restored,state,'reviewer');
     await restored.run(h=>{location.hash=h;},hash);
     assert.equal(await receipt(restored),version);
-    console.log('通过：完整 DSH 主进程、Cordis Host、客户端主面板、四个独立席位、Qwen 分发、Digital Key 分析与独立验证、双方签收和重启回读。');
+    console.log('通过：Codex 导航、远程控制面板与偏好持久化、四个独立席位、Qwen 分发、Digital Key 分析与独立验证、双方签收和重启回读。');
   } finally {
     if(app)await stop(app);
     fs.rmSync(home,{recursive:true,force:true});
