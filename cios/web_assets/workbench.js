@@ -64,7 +64,7 @@ async function spacesView() {
   return content;
 }
 
-async function newGoal(g, withModel = false) {
+async function newGoal(g, withModel = false, initialGoal = "") {
   const {members} = await api(groupPath(g) + "/members");
   const peers = members.filter(m => m.accepted && m.id !== g.membership);
   if (!peers.length) {
@@ -74,6 +74,7 @@ async function newGoal(g, withModel = false) {
     return;
   }
   const title = input(160);
+  title.value = initialGoal;
   const days = Object.assign(element("input"), {type: "number", required: true, value: "7", min: "1", max: "30"});
   const roster = element("fieldset", undefined, "slot-editor");
   roster.append(element("legend", "参与者（你也会加入）"));
@@ -115,21 +116,28 @@ async function newGoal(g, withModel = false) {
   }, field(withModel ? "你希望大家一起完成什么？" : "目标名称", title), roster, field("报告有效天数（1–30）", days),
   element("p", "只有本次点名的成员可查看目标和主动提交的内容。", "hint")));
 }
-function dispatchDiagnosis(g) {
-  const goal = input(160), requestId = crypto.randomUUID();
+function diagnosisForm(getGroup) {
+  const goal = input(160);
   goal.placeholder = "请从手机钥匙的连接日志中找出超时线索。";
-  modal("三个 Agent 协作诊断", form("提交诊断目标", async () => {
-    const view = renderId;
+  let operation;
+  return form("提交诊断目标", async () => {
+    const group = getGroup(), text = goal.value.trim(), view = renderId;
+    if (!group || !text) throw Error("请选择协作空间并填写诊断目标。");
+    if (!operation || operation.group !== group.id || operation.text !== text)
+      operation = {group: group.id, text, requestId: crypto.randomUUID()};
     announce("分发 Agent 正在匹配工具和有调用许可的成员…");
-    const result = await api(groupPath(g) + "/diagnoses/dispatch", {goal: goal.value.trim(), requestId});
-    if (!dialog.open || !dialog.contains(goal) || view !== renderId) return;
+    const result = await api(groupPath(group) + "/diagnoses/dispatch", {goal: text, requestId: operation.requestId});
+    if (!goal.isConnected || view !== renderId || (goal.closest("dialog") && !dialog.open)) return;
     if (!result.id) {
       const reasons = {unsupported: "当前工具支持从数字钥匙连接日志核对 BLE 事件。",
         unavailable: "企业域尚未登记 Digital Key 0.5.0。", "no-analyst": "组内尚无其他成员持有 Digital Key 0.5.0 调用许可。"};
       return announce(reasons[result.reason]);
     }
-    await finish("mission/" + g.id + "/" + result.id, "目标已分发。");
-  }, field("诊断目标", goal), element("p", "分发 Agent 选择分析员和工具。分析员授权日志后，验证 Agent 独立复算，再由你签收。")));
+    await finish("mission/" + group.id + "/" + result.id, "目标已分发。");
+  }, field("诊断目标", goal), element("p", "分发 Agent 选择分析员和工具。分析员授权日志后，验证 Agent 独立复算，再由你签收。", "hint"));
+}
+function dispatchDiagnosis(g) {
+  modal("三个 Agent 协作诊断", diagnosisForm(() => g));
 }
 
 async function newDiagnosis(g) {
@@ -189,21 +197,57 @@ async function authorizeDiagnosis(report, path, key, mine) {
     "随包样例会保存到你的私人空间。"), row("交给 " + report.organizer, "事件数、会话数、候选规则编号和等级，以及组件版本、摘要和完成时间。原始日志和证据行保存在你的私人空间。")));
 }
 
+async function memberInbox(showEmpty = false) {
+  const {items} = await api(own("mission-inbox"));
+  const inbox = section("需要我处理");
+  if (!items.length) {
+    if (!showEmpty) return document.createDocumentFragment();
+    inbox.append(empty("目前没有需要你处理的协作事项。"));
+  }
+  const labels = {contribute: "提交我的进展", resolve: "查看成员报告的阻碍", review: "验收这版报告",
+    authorize: "授权我的分工", "review-draft": "复核我的私人草稿", retry: "检查并重试我的分工", revise: "补正我的结论",
+    propose: "拟定本轮行动议案", vote: "会签当前议案", convert: "将议案转为任务",
+    "claim-task": "认领议案任务", "start-task": "开始执行任务", "submit-task": "提交执行结果", "accept-task": "验收执行结果",
+    "review-parallel": "汇总验收子任务", "authorize-diagnosis": "选择日志并授权诊断",
+    "recheck-diagnosis": "补充日志并重新授权"};
+  for (const i of items) inbox.append(row(i.title, labels[i.action],
+    button("去处理", () => navigate("mission/" + i.group + "/" + i.mission))));
+  return inbox;
+}
+
+async function deskView() {
+  const part = document.createDocumentFragment();
+  const [all, inbox] = await Promise.all([groups(), memberInbox(true)]);
+  const enterprise = document.body.dataset.domain === "enterprise";
+  const composer = section(enterprise ? "发起 Agent 诊断" : "规划家庭协作");
+  composer.classList.add("desk-composer");
+  if (!all.length) {
+    composer.append(empty("先创建或加入一个协作空间。"), button("管理空间", () => navigate("spaces")));
+  } else {
+    const chooser = select("请选择", all);
+    if (all.length === 1) {
+      chooser.value = all[0].id;
+      composer.append(element("p", all[0].name, "desk-space"));
+    } else composer.append(field("协作空间", chooser));
+    const current = () => all.find(g => g.id === chooser.value);
+    if (enterprise) composer.append(diagnosisForm(current));
+    else {
+      const goal = input(160);
+      goal.placeholder = "例如：一起安排下周家庭采购，分工并核对清单。";
+      composer.append(form("选择参与成员", async () => {
+        const group = current();
+        if (!group || !goal.value.trim()) throw Error("请选择协作空间并填写目标。");
+        await newGoal(group, true, goal.value.trim());
+      }, field("协作目标", goal)));
+    }
+  }
+  part.append(composer, inbox);
+  return part;
+}
+
 async function goalsView() {
   const part = document.createDocumentFragment();
-  const {items} = await api(own("mission-inbox"));
-  if (items.length) {
-    const inbox = section("需要我处理");
-    const labels = {contribute: "提交我的进展", resolve: "查看成员报告的阻碍", review: "验收这版报告",
-      authorize: "授权我的分工", "review-draft": "复核我的私人草稿", retry: "检查并重试我的分工", revise: "补正我的结论",
-      propose: "拟定本轮行动议案", vote: "会签当前议案", convert: "将议案转为任务",
-      "claim-task": "认领议案任务", "start-task": "开始执行任务", "submit-task": "提交执行结果", "accept-task": "验收执行结果",
-      "review-parallel": "汇总验收子任务", "authorize-diagnosis": "选择日志并授权诊断",
-      "recheck-diagnosis": "补充日志并重新授权"};
-    for (const i of items) inbox.append(row(i.title, labels[i.action],
-      button("去处理", () => navigate("mission/" + i.group + "/" + i.mission))));
-    part.append(inbox);
-  }
+  part.append(await memberInbox());
   const all = await groups();
   if (!all.length) part.append(empty("先创建或加入协作空间。"), button("管理空间", () => navigate("spaces")));
   for (const g of all) {
@@ -836,7 +880,7 @@ async function toolsView() {
   return part;
 }
 
-const pages = {goals: ["协作目标", goalsView], tools: ["我的能力", toolsView], spaces: ["空间与成员", spacesView]};
+const pages = {desk: ["工作台首页", deskView], goals: ["协作目标", goalsView], tools: ["我的能力", toolsView], spaces: ["空间与成员", spacesView]};
 async function draw(message = "") {
   const ticket = ++renderId, key = route(), parts = key.split("/");
   const report = parts.length === 3 && parts[0] === "mission" &&
@@ -855,7 +899,7 @@ async function draw(message = "") {
     return b;
   }));
   $("#action").replaceChildren(tab === "spaces" ? button("创建协作空间", newSpace) :
-    tab === "tools" ? button("保存私人输入", createInput) : button(casePage ? "刷新页面" : report ? "刷新报告" : "刷新目标", () => draw()));
+    tab === "tools" ? button("保存私人输入", createInput) : button(casePage || tab === "desk" ? "刷新页面" : report ? "刷新报告" : "刷新目标", () => draw()));
   try {
     const body = casePage ? await casePageView(parts, ticket) :
       report ? await reportView(parts[1], parts[2], ticket) : await pages[tab][1]();

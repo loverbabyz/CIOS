@@ -650,3 +650,7 @@ dialog::backdrop {
 .mission-statement p { white-space: pre-wrap; }
 .mission-statement summary { cursor: pointer; }
 .account a { color: var(--ink); }
+.desk-composer { border-top: 3px solid var(--green); }
+.desk-composer form { display: grid; gap: .8rem; margin-top: .8rem; }
+.desk-composer form button { justify-self: start; }
+.desk-space { color: var(--muted); }

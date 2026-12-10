@@ -45,7 +45,7 @@ def main():
     inference.mkdir()
     if not args.without_model:
         for name in (FILENAME, "Qwen-LICENSE.txt"):
-            shutil.copy2(args.model_assets / name, inference / name)
+            subprocess.run(["cp", "-c", args.model_assets / name, inference / name], check=True)
     engine = args.output / "engine"
     for folder in ("cios", "components"):
         shutil.copytree(ROOT / folder, engine / folder, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store"))

@@ -1,0 +1,53 @@
+// Trusted native commands for the bundled workbench. The renderer only sees CIOS HTTP pages.
+import { app, MenuItem, dialog, shell } from 'electron';
+import { existsSync } from 'node:fs';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import path from 'node:path';
+
+export function install({home,resources,arg}) {
+  for (const [option,key] of [['--cios-workspace','CIOS_WORKBENCH_WORKSPACE'],['--cios-wheel','CIOS_WORKBENCH_WHEEL']]) {
+    const value=arg(option);
+    if(value)process.env[key]=path.resolve(value);
+    else delete process.env[key];
+  }
+  const python=path.join(resources,'python/bin/python3.12');
+  const run=promisify(execFile);
+  const state=async()=>{
+    const {stdout}=await run(python,['-I','-B',path.join(import.meta.dirname,'workspace.py'),home,resources]);
+    return JSON.parse(stdout).state;
+  };
+  const act=fn=>()=>Promise.resolve().then(fn).catch(e=>dialog.showErrorBox('CIOS',e.message));
+  async function reveal(domain,role) {
+    const file=path.join(await state(),domain==='enterprise'?'enterprise/config':'config',role+'.password');
+    if(!existsSync(file))throw Error('此账号沿用开户时设置的密码。');
+    shell.showItemInFolder(file);
+  }
+  async function importEnterprise() {
+    const root=await state();
+    if(existsSync(path.join(root,'enterprise/cios.sqlite3')))throw Error('此工作区已有企业域。');
+    const result=await dialog.showOpenDialog({title:'选择 Digital Key 0.5.0 wheel',properties:['openFile'],filters:[{name:'Python wheel',extensions:['whl']}]});
+    if(result.canceled)return;
+    await run(python,['-I','-B',path.join(resources,'engine/desktop/host.py'),'init','enterprise',root,'--wheel',result.filePaths[0]]);
+    await reveal('enterprise','reviewer');
+  }
+  async function switchWorkspace() {
+    const result=await dialog.showOpenDialog({title:'选择已有 CIOS 安装或数据目录',properties:['openDirectory','showHiddenFiles']});
+    if(result.canceled)return;
+    const dir=result.filePaths[0];
+    const valid=[dir,path.join(dir,'.local')].find(p=>['cios.sqlite3','enterprise/cios.sqlite3'].some(n=>existsSync(path.join(p,n))));
+    if(!valid)throw Error('所选目录没有 CIOS 家庭或企业数据库。');
+    app.relaunch({args:['--cios-profile='+home,'--cios-workspace='+valid]});
+    app.quit();
+  }
+  function addMenu(menu) {
+    if(!menu || menu.getMenuItemById('cios-tools'))return;
+    menu.append(new MenuItem({id:'cios-tools',label:'CIOS',submenu:[
+      {label:'连接已有 CIOS 目录…',click:act(switchWorkspace)},
+      {label:'初始化企业域…',click:act(importEnterprise)}, {type:'separator'},
+      ...[['enterprise','reviewer','复核人'],['enterprise','analyst','分析员'],['family','alice','成员一'],['family','bob','成员二']].map(
+        ([domain,role,label])=>({label:'定位'+label+'的密码文件',click:act(()=>reveal(domain,role))}))
+    ]}));
+  }
+  return addMenu;
+}

@@ -1,6 +1,6 @@
 ---
 title: 在 DSH Desktop 框架中运行 CIOS
-subtitle: 一个 Cordis Profile，四个成员席位，一套协作与验收规则
+subtitle: 桌面基座、可启停的工作台插件与四个成员席位
 theme: blueprint
 template: doc
 lang: zh
@@ -16,7 +16,7 @@ lang: zh
 
 | 插件 | 在桌面上如何使用 |
 |---|---|
-| CIOS 工作台 0.1.0 | 点击侧栏「CIOS 工作台」，选择家庭或企业成员席位。 |
+| CIOS 工作台 0.2.0 | 登录席位后在首页提出目标，从「需要我处理」进入授权或验收。 |
 | Codex 风格 0.1.0 | 左侧图标栏切换面板，旁边的工作区栏可展开和收起。[锁定源码](https://github.com/loverbabyz/dsh-ui-codex-style/tree/2da2e541d7e21298fe5692593e8bc129f33570b6) |
 | 远程控制 0.2.11 | 点击「远程控制」，选择「同一 Wi‑Fi」，再点「开启远程连接」。在手机上扫码并在 Mac 确认配对。配对设备获得 DSH 桌面管理权限，可在此面板撤销。[锁定源码](https://github.com/loverbabyz/dsh-remote-control/tree/08eece18ef3832632c1445581500a24408ac423f) |
 
@@ -25,9 +25,10 @@ lang: zh
 ## 框架与业务如何对接
 
 ```flow
-CIOS.app -> DSH 主进程: 加载独立 Profile
+CIOS.app -> DSH 主进程: 按 Profile 的插件清单启动
 DSH 主进程 -> Cordis Host: 启动并监控
-Cordis Host -> CIOS 域服务: 启动所选域
+Cordis Host -> 工作台插件: 装入启用的 bundle
+工作台插件 -> CIOS 域服务: 按需启动所选域
 DSH 主进程 -> DSH 客户端: 原生 preload 与认证传输
 DSH 客户端 -> CIOS 主面板: sidebar.panellist 与 main
 CIOS 主面板 -> 成员席位: DSH browser lease
@@ -37,21 +38,39 @@ CIOS 主面板 -> 成员席位: DSH browser lease
 | 模块 | 运行契约与职责 |
 |---|---|
 | 上游桌面框架 | 加载完整 DSH NEXT 2.0.24-next 的原始 lib/main.js。它管理单实例、窗口、原生菜单、Profile、Host 进程、认证协议、恢复界面和客户端引导。使用 Electron 44.7.0、DSH Harness 0.2.2-rc.5 和 Cordis 4.1.0。 |
-| CIOS 启动器 | 先建立专用 DSH 配置根和 cios Profile，保留 DSH base 与 web-app，注入 cios-workbench 插件。既有 Profile 的用户补丁保留。菜单处理用户选目录、导入固定摘要组件、定位体验账号。 |
-| Cordis Host 插件 | 注入 webServer，注册 /cios/domains/status、/cios/domains/family 和 /cios/domains/enterprise。仅返回域可用性和回环工作台地址。并发请求复用同一域的启动过程。Host 卸载插件时关闭所管进程的标准输入。 |
+| CIOS 启动器 | 建立专用 Profile，连接包内签名插件。启停使用 DSH 自带的恢复助手。工作台启用时才装入它的原生菜单扩展。 |
+| Cordis Host 插件 | 插件首次收到面板请求时确定工作区，按需初始化本地域。注入 webServer，注册 /cios/domains/status、/cios/domains/family 和 /cios/domains/enterprise。仅返回域可用性和回环工作台地址。并发请求复用同一域的启动过程。Host 卸载插件时关闭所管进程的标准输入。 |
 | DSH 客户端插件 | 由 DSH 模块加载器装入，向 sidebar.panellist 注册导航项，向 main 注册业务面板。通过 DSH preload 的 browser.acquire 申请一个席位专用的沙箱视图。离开面板时释放视图，席位分区在本次桌面进程内保留。 |
+| 工作台原生菜单 | 随包的 native.mjs 负责选择已有目录、导入固定摘要组件、定位体验密码文件。只有这一份受信主进程扩展会被基座加载。 |
+| 成员首页 | 企业席位直接提交自然语言诊断目标。家庭席位输入协作目标并选成员，预览模型分工后才能发布。待办由当前身份的 mission-inbox 返回，授权和签收沿用原服务。 |
 | CIOS 域服务 | 域服务就绪后输出实际监听端口。家庭与企业分别校验数据库迁移和本域密钥，每次请求按真实成员鉴权。成员密码、会话与日志由 CIOS 工作台处理。域服务在父进程管道关闭后退出。 |
 | 三个诊断 Agent | 本机 Qwen 识别自然语言目标。分发 Agent 核对人员和工具许可。分析 Agent 调用 0.5.0 组件，验证 Agent 复算并核对原始证据。报告只有经复核人签收才获得回执。 |
 
 DSH 的本机插件和本机系统账号属于受信边界。启用外部插件须考虑其本机代码权限。CIOS 域服务仍在工作台内执行成员许可、来源和版本检查。该设计保留 DSH 自带的会话、工作区和插件管理能力；本轮验收的自然语言入口位于 CIOS 主面板。
 
+## 插件启停与旧版升级
+
+工作台包位于签名应用的 default-plugins/node_modules/cios-workbench。包内清单声明 Cordis 补丁和 DSH 客户端入口。主面板注册成功后才选中工作台。Profile 链接到这份只读源码。成员登录态、数据库、密钥和回执保存在各自的本机空间。
+
+从 macOS 菜单「DSH NEXT」打开「恢复助手…」，在「插件管理」找到 cios-workbench，点「禁用」，再点「退出并重启」并确认。基座可继续使用 Codex 侧栏和远程控制。停用期间，CIOS 侧栏项、企业和家庭域路由、原生业务菜单均退出。通过同一入口点「启用」并重启后，成员登录原空间即可回读回执。
+
+0.1 生成的默认注册项会迁移到 bundle 清单，旧插件目录留作备份。手工改过注册补丁的旧 Profile 继续由个人 Cordis 补丁控制。每次打开应用都会重新定位签名包，数据库无需迁移。
+
+### 对照上游的实现依据
+
+| 上游机制 | CIOS 的接法与验证 |
+|---|---|
+| DSH Desktop v2.0.24-next | 使用原生恢复助手切换 bundle。它先停 Host，再在 Profile 锁内变更清单。Workbench 的 macOS 菜单是本基座随包签名的适配层。[版本绑定](https://github.com/anywhere-labs/dsh-desktop/blob/1224167a8b480cbdd143197051a60bcb9039d7d8/upstream.json#L12-L17) · [恢复助手](https://github.com/anywhere-labs/dsh-desktop/blob/1224167a8b480cbdd143197051a60bcb9039d7d8/dsh-desktop-next/src/recovery.ts#L139-L192) · [插件开发约定](https://github.com/anywhere-labs/dsh-desktop/blob/1224167a8b480cbdd143197051a60bcb9039d7d8/docs/plugin-development.md#L5-L16) |
+| DeepSeek Harness 0.2.2-rc.5 | 先应用 bundle，再应用个人补丁和启动器补丁。因此需要同时核对最终服务路由与客户端导航。工作台在主面板完成注册时选中它，卸载时释放路由及所管进程。[Profile 顺序](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/packages/boot/app-boot/src/profile.ts#L5-L18) · [布局服务](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/packages/client/ui-layout/src/client/service.ts#L60-L77) · [路由注册与解绑](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/packages/host/webserver/src/index.ts#L438-L453) |
+| 授权范围 | 桌面 Profile 选择可加载的程序。CIOS 由各域单独校验登录身份、日志授权和签收版本。[Harness 网关资源](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/packages/api/gateway/src/access.ts#L20-L38) |
+
 ## 验收一份合成诊断
 
-1. 选「企业 · 复核人」，以 synthetic-reviewer 登录。在「协作目标」点「三个 Agent 协作诊断」。
-2. 提交「请从手机钥匙连接记录中找出超时线索，交给我复核」。等待工作台显示分发记录。
-3. 切到「企业 · 分析员」，以 synthetic-analyst 登录。从待办打开这份目标，选择随包合成日志并授权。
+1. 选「企业 · 复核人」，以 synthetic-reviewer 登录。进入「工作台首页」。若加入多个空间，先选择本次协作空间。
+2. 在「诊断目标」填写「请从手机钥匙连接记录中找出超时线索，交给我复核」，点击「提交诊断目标」。等待工作台显示分发记录。
+3. 切到「企业 · 分析员」，以 synthetic-analyst 登录。从首页「需要我处理」点「去处理」，选择随包合成日志并授权。
 4. 切回复核人席位，刷新报告。核对 2 个事件、1 个会话、DKRA-IOS-001（L1）和独立验证结果。签收后双方展开回执，可见相同的报告版本。
-5. 退出整个应用并重开，重新登录后可回读已经签收的报告。
+5. 在恢复助手内禁用工作台并重启，再启用并重启。登录原复核席位，进入「协作目标」并打开报告，核对签收版本。
 
 ## 从源码构建
 

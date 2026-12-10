@@ -26,6 +26,7 @@ try {
     '--prefer-offline','--no-fund','--no-audit'];
   if (process.env.npm_execpath) install.unshift(process.env.npm_execpath);
   execFileSync(process.env.npm_execpath ? process.execPath : 'npm',install,{cwd:plugins,stdio:'inherit'});
+  cpSync(path.join(desktop,'dsh-plugin'),path.join(plugins,'node_modules','cios-workbench'),{recursive:true});
   execFileSync('python3.12',[path.join(desktop,'scripts/stage.py'), stage, ...process.argv.slice(2)], {stdio:'inherit'});
   const shell = path.join(stage,'shell');
   mkdirSync(shell);
@@ -47,7 +48,7 @@ try {
     arch:'arm64', electronVersion:version, ...(existsSync(zip)?{electronZipDir:zipDir}:{}),
     appBundleId:'org.cios.workbench', appVersion:meta.version, icon, asar:true, overwrite:true,
     extendInfo:{LSMinimumSystemVersion:'26.0', CFBundleDisplayName:'CIOS'},
-    extraResource:['engine','inference'].map(n=>path.join(stage,n))});
+    extraResource:[path.join(stage,'engine')]});
   const app = path.join(built,'CIOS.app');
   const resources = path.join(app,'Contents/Resources');
   const dsh = path.join(resources,'dsh');
@@ -55,7 +56,7 @@ try {
   for (const name of ['app.asar','app.asar.unpacked'])
     execFileSync('cp',['-cR',path.join(upstreamResources,name),path.join(dsh,name)]);
   execFileSync('cp',['-cR',path.join(upstreamResources,'runtime'),path.join(resources,'runtime')]);
-  cpSync(path.join(desktop,'dsh-plugin'),path.join(resources,'dsh-plugin'),{recursive:true});
+  execFileSync('cp',['-cR',path.join(stage,'inference'),path.join(resources,'inference')]);
   execFileSync('cp',['-cR',plugins,path.join(resources,'default-plugins')]);
   // Keep the standalone interpreter's links relative to the bundle after moving or copying it.
   cpSync(path.join(stage,'python'),path.join(app,'Contents/Resources/python'),{recursive:true,verbatimSymlinks:true});

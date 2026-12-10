@@ -3,10 +3,44 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from launch import BUNDLES, DEFAULT_PLUGINS, configure_plugins
+from launch import BUNDLES, DEFAULT_PLUGINS, LEGACY_PATCH, PLUGIN, configure_plugins
 
 
 class ProfileUpgradeTest(unittest.TestCase):
+    def test_v1_registration_migrates_once_and_preserves_custom_patch(self):
+        for custom in (False, True):
+            with self.subTest(custom=custom), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp).resolve()
+                profile = root / "profile"
+                old = profile / "node_modules" / PLUGIN
+                old.mkdir(parents=True)
+                (old / "local.json").write_text("{}")
+                resources = root / "Resources"
+                for name in DEFAULT_PLUGINS:
+                    pkg = resources / "default-plugins/node_modules" / name
+                    pkg.mkdir(parents=True)
+                    (pkg / "package.json").write_text("{}")
+                manifest = profile / "package.json"
+                manifest.write_text(json.dumps({"dependencies": {}, "dsh": {
+                    "ciosDefaultPlugins": 1, "profile": {"bundles": BUNDLES}}}))
+                patch = profile / "cordis.patch.yml"
+                previous = "- id: cios-workbench\n  disabled: true\n" if custom else json.dumps(LEGACY_PATCH)
+                patch.write_text(previous)
+                self.assertEqual(configure_plugins(profile, resources)["managed"], not custom)
+                self.assertEqual(configure_plugins(profile, resources)["managed"], not custom)
+                self.assertTrue((profile / ".cios-workbench-0.1/local.json").is_file())
+                self.assertTrue(old.is_symlink())
+                bundles = json.loads(manifest.read_text())["dsh"]["profile"]["bundles"]
+                self.assertEqual(bundles.count(PLUGIN), 0 if custom else 1)
+                if custom:
+                    self.assertEqual(patch.read_text(), previous)
+                else:
+                    self.assertEqual(json.loads(patch.read_text()), [])
+                    config = json.loads(manifest.read_text())
+                    config["dsh"]["profile"]["bundles"].remove(PLUGIN)
+                    manifest.write_text(json.dumps(config))
+                    self.assertFalse(configure_plugins(profile, resources)["workbench"])
+
     def test_upgrade_preserves_overrides_and_follows_moved_app(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp).resolve()

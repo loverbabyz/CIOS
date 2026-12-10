@@ -1047,9 +1047,9 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 <button class="am-export-item" type="button" role="menuitem" data-export="pdf" aria-describedby="am-export-pdf-note"><span>保存为 PDF</span><small class="am-export-note" id="am-export-pdf-note" aria-hidden="true"></small></button>
 </div>
 <main class="am-doc">
-<header class="am-head"><h1>在 DSH Desktop 框架中运行 CIOS</h1><p class="am-sub">一个 Cordis Profile，四个成员席位，一套协作与验收规则</p></header>
+<header class="am-head"><h1>在 DSH Desktop 框架中运行 CIOS</h1><p class="am-sub">桌面基座、可启停的工作台插件与四个成员席位</p></header>
 <div class="am-doc-layout am-doc-layout--rail-end">
-<nav class="am-toc" aria-label="目录" data-side="end" data-flow="in"><details class="am-outline"><summary aria-label="目录"><span class="am-ticks" aria-hidden="true"><i class="am-tick" data-id="A" data-title="A · 在哪里体验"></i><i class="am-tick" data-id="B" data-title="B · 三个默认插件"></i><i class="am-tick" data-id="C" data-title="C · 框架与业务如何对接"></i><i class="am-tick" data-id="D" data-title="D · 验收一份合成诊断"></i><i class="am-tick" data-id="E" data-title="E · 从源码构建"></i></span></summary><ol class="am-outline-list"><li><a href="#panel-A">A · 在哪里体验</a></li><li><a href="#panel-B">B · 三个默认插件</a></li><li><a href="#panel-C">C · 框架与业务如何对接</a></li><li><a href="#panel-D">D · 验收一份合成诊断</a></li><li><a href="#panel-E">E · 从源码构建</a></li></ol></details></nav>
+<nav class="am-toc" aria-label="目录" data-side="end" data-flow="in"><details class="am-outline"><summary aria-label="目录"><span class="am-ticks" aria-hidden="true"><i class="am-tick" data-id="A" data-title="A · 在哪里体验"></i><i class="am-tick" data-id="B" data-title="B · 三个默认插件"></i><i class="am-tick" data-id="C" data-title="C · 框架与业务如何对接"></i><i class="am-tick" data-id="D" data-title="D · 插件启停与旧版升级"></i><i class="am-tick" data-id="E" data-title="E · 验收一份合成诊断"></i><i class="am-tick" data-id="F" data-title="F · 从源码构建"></i></span></summary><ol class="am-outline-list"><li><a href="#panel-A">A · 在哪里体验</a></li><li><a href="#panel-B">B · 三个默认插件</a></li><li><a href="#panel-C">C · 框架与业务如何对接</a></li><li><a href="#panel-D">D · 插件启停与旧版升级</a></li><li><a href="#panel-E">E · 验收一份合成诊断</a></li><li><a href="#panel-F">F · 从源码构建</a></li></ol></details></nav>
 <div class="am-doc-body">
 <section class="am-panel" id="panel-A">
 <header class="am-panel-head"><span class="am-panel-id">A</span><h2>在哪里体验</h2></header>
@@ -1067,8 +1067,8 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 </tr>
 </thead>
 <tbody><tr>
-<td>CIOS 工作台 0.1.0</td>
-<td>点击侧栏「CIOS 工作台」，选择家庭或企业成员席位。</td>
+<td>CIOS 工作台 0.2.0</td>
+<td>登录席位后在首页提出目标，从「需要我处理」进入授权或验收。</td>
 </tr>
 <tr>
 <td>Codex 风格 0.1.0</td>
@@ -1084,7 +1084,7 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 </section>
 <section class="am-panel" id="panel-C">
 <header class="am-panel-head"><span class="am-panel-id">C</span><h2>框架与业务如何对接</h2></header>
-<div class="am-panel-body"><figure class="am-diagram am-flow"><svg viewBox="0 0 279 558" width="279" height="558" role="img" aria-label="流程图：CIOS.app、DSH 主进程、Cordis Host、CIOS 域服务、DSH 客户端、CIOS 主面板、成员席位" xmlns="http://www.w3.org/2000/svg"><defs><marker id="am1-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="am-arrow" d="M0,0 L10,5 L0,10 z"/></marker></defs><g></g><g><g data-step="0"><path class="am-edge" d="M151.6,49 L151.6,65 Q151.6,81 151.6,97 L151.6,113" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="104.2" y="72" width="94.9" height="18" rx="3"/><text x="151.6" y="81" text-anchor="middle" dominant-baseline="central">加载独立 Profile</text></g></g><g data-step="1"><path class="am-edge" d="M174.3,148 L195,164 Q215.8,180 215.8,204.8 Q215.8,229.5 215.8,254.3 Q215.8,279 215.8,303.8 Q215.8,328.5 215.8,353.3 Q215.8,378 215.8,394 L215.8,410" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="182" y="270" width="67.5" height="18" rx="3"/><text x="215.8" y="279" text-anchor="middle" dominant-baseline="central">启动并监控</text></g></g><g data-step="2"><path class="am-edge" d="M215.8,445 L215.8,461 Q215.8,477 195,493 L174.3,509" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="182" y="468" width="67.5" height="18" rx="3"/><text x="215.8" y="477" text-anchor="middle" dominant-baseline="central">启动所选域</text></g></g><g data-step="3"><path class="am-edge" d="M129,148 L108.2,164 Q87.5,180 87.5,196 L87.5,212" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="19" y="171" width="137" height="18" rx="3"/><text x="87.5" y="180" text-anchor="middle" dominant-baseline="central">原生 preload 与认证传输</text></g></g><g data-step="4"><path class="am-edge" d="M87.5,247 L87.5,263 Q87.5,279 87.5,295 L87.5,311" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="15" y="270" width="145" height="18" rx="3"/><text x="87.5" y="279" text-anchor="middle" dominant-baseline="central">sidebar.panellist 与 main</text></g></g><g data-step="5"><path class="am-edge" d="M87.5,346 L87.5,362 Q87.5,378 87.5,394 L87.5,410" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="30.1" y="369" width="114.9" height="18" rx="3"/><text x="87.5" y="378" text-anchor="middle" dominant-baseline="central">DSH browser lease</text></g></g><g data-step="6"><path class="am-edge" d="M87.5,445 L87.5,461 Q87.5,477 108.2,493 L129,509" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="42.3" y="468" width="90.5" height="18" rx="3"/><text x="87.5" y="477" text-anchor="middle" dominant-baseline="central">登录与逐次授权</text></g></g></g><g><g class="am-node am-node--rect" data-key="CIOS.app" data-step="0"><rect class="am-node-shape" x="108.1" y="14" width="87" height="35" rx="3"/><text x="151.6" y="31.5" text-anchor="middle" dominant-baseline="central" class="am-node-text">CIOS.app</text></g><g class="am-node am-node--rect" data-key="DSH 主进程" data-step="0"><rect class="am-node-shape" x="101.8" y="113" width="99.8" height="35" rx="3"/><text x="151.6" y="130.5" text-anchor="middle" dominant-baseline="central" class="am-node-text">DSH 主进程</text></g><g class="am-node am-node--rect" data-key="Cordis Host" data-step="1"><rect class="am-node-shape" x="166.5" y="410" width="98.5" height="35" rx="3"/><text x="215.8" y="427.5" text-anchor="middle" dominant-baseline="central" class="am-node-text">Cordis Host</text></g><g class="am-node am-node--rect" data-key="CIOS 域服务" data-step="2"><rect class="am-node-shape" x="99.7" y="509" width="103.9" height="35" rx="3"/><text x="151.6" y="526.5" text-anchor="middle" dominant-baseline="central" class="am-node-text">CIOS 域服务</text></g><g class="am-node am-node--rect" data-key="DSH 客户端" data-step="3"><rect class="am-node-shape" x="37.6" y="212" width="99.8" height="35" rx="3"/><text x="87.5" y="229.5" text-anchor="middle" dominant-baseline="central" class="am-node-text">DSH 客户端</text></g><g class="am-node am-node--rect" data-key="CIOS 主面板" data-step="4"><rect class="am-node-shape" x="35.5" y="311" width="103.9" height="35" rx="3"/><text x="87.5" y="328.5" text-anchor="middle" dominant-baseline="central" class="am-node-text">CIOS 主面板</text></g><g class="am-node am-node--rect" data-key="成员席位" data-step="5"><rect class="am-node-shape" x="47.5" y="410" width="80" height="35" rx="3"/><text x="87.5" y="427.5" text-anchor="middle" dominant-baseline="central" class="am-node-text">成员席位</text></g></g></svg></figure>
+<div class="am-panel-body"><figure class="am-diagram am-flow"><svg viewBox="0 0 294 558" width="294" height="558" role="img" aria-label="流程图：CIOS.app、DSH 主进程、Cordis Host、工作台插件、CIOS 域服务、DSH 客户端、CIOS 主面板、成员席位" xmlns="http://www.w3.org/2000/svg"><defs><marker id="am1-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="am-arrow" d="M0,0 L10,5 L0,10 z"/></marker></defs><g></g><g><g data-step="0"><path class="am-edge" d="M156.1,49 L156.1,65 Q156.1,81 156.1,97 L156.1,113" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="83.9" y="72" width="144.3" height="18" rx="3"/><text x="156.1" y="81" text-anchor="middle" dominant-baseline="central">按 Profile 的插件清单启动</text></g></g><g data-step="1"><path class="am-edge" d="M180.4,148 L202.5,164 Q224.7,180 224.7,204.8 Q224.7,229.5 224.7,254.3 Q224.7,279 224.7,295 L224.7,311" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="190.9" y="220.5" width="67.5" height="18" rx="3"/><text x="224.7" y="229.5" text-anchor="middle" dominant-baseline="central">启动并监控</text></g></g><g data-step="2"><path class="am-edge" d="M224.7,346 L224.7,362 Q224.7,378 224.7,394 L224.7,410" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="171.3" y="369" width="106.8" height="18" rx="3"/><text x="224.7" y="378" text-anchor="middle" dominant-baseline="central">装入启用的 bundle</text></g></g><g data-step="3"><path class="am-edge" d="M224.7,445 L224.7,461 Q224.7,477 202.5,493 L180.4,509" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="179.4" y="468" width="90.5" height="18" rx="3"/><text x="224.7" y="477" text-anchor="middle" dominant-baseline="central">按需启动所选域</text></g></g><g data-step="4"><path class="am-edge" d="M131.8,148 L109.7,164 Q87.5,180 87.5,196 L87.5,212" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="19" y="171" width="137" height="18" rx="3"/><text x="87.5" y="180" text-anchor="middle" dominant-baseline="central">原生 preload 与认证传输</text></g></g><g data-step="5"><path class="am-edge" d="M87.5,247 L87.5,263 Q87.5,279 87.5,295 L87.5,311" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="15" y="270" width="145" height="18" rx="3"/><text x="87.5" y="279" text-anchor="middle" dominant-baseline="central">sidebar.panellist 与 main</text></g></g><g data-step="6"><path class="am-edge" d="M87.5,346 L87.5,362 Q87.5,378 87.5,394 L87.5,410" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="30.1" y="369" width="114.9" height="18" rx="3"/><text x="87.5" y="378" text-anchor="middle" dominant-baseline="central">DSH browser lease</text></g></g><g data-step="7"><path class="am-edge" d="M87.5,445 L87.5,461 Q87.5,477 109.7,493 L131.8,509" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="42.3" y="468" width="90.5" height="18" rx="3"/><text x="87.5" y="477" text-anchor="middle" dominant-baseline="central">登录与逐次授权</text></g></g></g><g><g class="am-node am-node--rect" data-key="CIOS.app" data-step="0"><rect class="am-node-shape" x="112.6" y="14" width="87" height="35" rx="3"/><text x="156.1" y="31.5" text-anchor="middle" dominant-baseline="central" class="am-node-text">CIOS.app</text></g><g class="am-node am-node--rect" data-key="DSH 主进程" data-step="0"><rect class="am-node-shape" x="106.2" y="113" width="99.8" height="35" rx="3"/><text x="156.1" y="130.5" text-anchor="middle" dominant-baseline="central" class="am-node-text">DSH 主进程</text></g><g class="am-node am-node--rect" data-key="Cordis Host" data-step="1"><rect class="am-node-shape" x="175.5" y="311" width="98.5" height="35" rx="3"/><text x="224.7" y="328.5" text-anchor="middle" dominant-baseline="central" class="am-node-text">Cordis Host</text></g><g class="am-node am-node--rect" data-key="工作台插件" data-step="2"><rect class="am-node-shape" x="178.2" y="410" width="93" height="35" rx="3"/><text x="224.7" y="427.5" text-anchor="middle" dominant-baseline="central" class="am-node-text">工作台插件</text></g><g class="am-node am-node--rect" data-key="CIOS 域服务" data-step="3"><rect class="am-node-shape" x="104.1" y="509" width="103.9" height="35" rx="3"/><text x="156.1" y="526.5" text-anchor="middle" dominant-baseline="central" class="am-node-text">CIOS 域服务</text></g><g class="am-node am-node--rect" data-key="DSH 客户端" data-step="4"><rect class="am-node-shape" x="37.6" y="212" width="99.8" height="35" rx="3"/><text x="87.5" y="229.5" text-anchor="middle" dominant-baseline="central" class="am-node-text">DSH 客户端</text></g><g class="am-node am-node--rect" data-key="CIOS 主面板" data-step="5"><rect class="am-node-shape" x="35.5" y="311" width="103.9" height="35" rx="3"/><text x="87.5" y="328.5" text-anchor="middle" dominant-baseline="central" class="am-node-text">CIOS 主面板</text></g><g class="am-node am-node--rect" data-key="成员席位" data-step="6"><rect class="am-node-shape" x="47.5" y="410" width="80" height="35" rx="3"/><text x="87.5" y="427.5" text-anchor="middle" dominant-baseline="central" class="am-node-text">成员席位</text></g></g></svg></figure>
 <div class="am-md"><div class="am-table-wrap"><table>
 <thead>
 <tr>
@@ -1098,15 +1098,23 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 </tr>
 <tr>
 <td>CIOS 启动器</td>
-<td>先建立专用 DSH 配置根和 cios Profile，保留 DSH base 与 web-app，注入 cios-workbench 插件。既有 Profile 的用户补丁保留。菜单处理用户选目录、导入固定摘要组件、定位体验账号。</td>
+<td>建立专用 Profile，连接包内签名插件。启停使用 DSH 自带的恢复助手。工作台启用时才装入它的原生菜单扩展。</td>
 </tr>
 <tr>
 <td>Cordis Host 插件</td>
-<td>注入 webServer，注册 /cios/domains/status、/cios/domains/family 和 /cios/domains/enterprise。仅返回域可用性和回环工作台地址。并发请求复用同一域的启动过程。Host 卸载插件时关闭所管进程的标准输入。</td>
+<td>插件首次收到面板请求时确定工作区，按需初始化本地域。注入 webServer，注册 /cios/domains/status、/cios/domains/family 和 /cios/domains/enterprise。仅返回域可用性和回环工作台地址。并发请求复用同一域的启动过程。Host 卸载插件时关闭所管进程的标准输入。</td>
 </tr>
 <tr>
 <td>DSH 客户端插件</td>
 <td>由 DSH 模块加载器装入，向 sidebar.panellist 注册导航项，向 main 注册业务面板。通过 DSH preload 的 browser.acquire 申请一个席位专用的沙箱视图。离开面板时释放视图，席位分区在本次桌面进程内保留。</td>
+</tr>
+<tr>
+<td>工作台原生菜单</td>
+<td>随包的 native.mjs 负责选择已有目录、导入固定摘要组件、定位体验密码文件。只有这一份受信主进程扩展会被基座加载。</td>
+</tr>
+<tr>
+<td>成员首页</td>
+<td>企业席位直接提交自然语言诊断目标。家庭席位输入协作目标并选成员，预览模型分工后才能发布。待办由当前身份的 mission-inbox 返回，授权和签收沿用原服务。</td>
 </tr>
 <tr>
 <td>CIOS 域服务</td>
@@ -1121,18 +1129,46 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 </div></div>
 </section>
 <section class="am-panel" id="panel-D">
-<header class="am-panel-head"><span class="am-panel-id">D</span><h2>验收一份合成诊断</h2></header>
-<div class="am-panel-body"><div class="am-md"><ol>
-<li>选「企业 · 复核人」，以 synthetic-reviewer 登录。在「协作目标」点「三个 Agent 协作诊断」。</li>
-<li>提交「请从手机钥匙连接记录中找出超时线索，交给我复核」。等待工作台显示分发记录。</li>
-<li>切到「企业 · 分析员」，以 synthetic-analyst 登录。从待办打开这份目标，选择随包合成日志并授权。</li>
-<li>切回复核人席位，刷新报告。核对 2 个事件、1 个会话、DKRA-IOS-001（L1）和独立验证结果。签收后双方展开回执，可见相同的报告版本。</li>
-<li>退出整个应用并重开，重新登录后可回读已经签收的报告。</li>
-</ol>
+<header class="am-panel-head"><span class="am-panel-id">D</span><h2>插件启停与旧版升级</h2></header>
+<div class="am-panel-body"><div class="am-md"><p>工作台包位于签名应用的 default-plugins/node_modules/cios-workbench。包内清单声明 Cordis 补丁和 DSH 客户端入口。主面板注册成功后才选中工作台。Profile 链接到这份只读源码。成员登录态、数据库、密钥和回执保存在各自的本机空间。</p>
+<p>从 macOS 菜单「DSH NEXT」打开「恢复助手…」，在「插件管理」找到 cios-workbench，点「禁用」，再点「退出并重启」并确认。基座可继续使用 Codex 侧栏和远程控制。停用期间，CIOS 侧栏项、企业和家庭域路由、原生业务菜单均退出。通过同一入口点「启用」并重启后，成员登录原空间即可回读回执。</p>
+<p>0.1 生成的默认注册项会迁移到 bundle 清单，旧插件目录留作备份。手工改过注册补丁的旧 Profile 继续由个人 Cordis 补丁控制。每次打开应用都会重新定位签名包，数据库无需迁移。</p>
+<h3>对照上游的实现依据</h3>
+<div class="am-table-wrap"><table>
+<thead>
+<tr>
+<th>上游机制</th>
+<th>CIOS 的接法与验证</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>DSH Desktop v2.0.24-next</td>
+<td>使用原生恢复助手切换 bundle。它先停 Host，再在 Profile 锁内变更清单。Workbench 的 macOS 菜单是本基座随包签名的适配层。<a href="https://github.com/anywhere-labs/dsh-desktop/blob/1224167a8b480cbdd143197051a60bcb9039d7d8/upstream.json#L12-L17">版本绑定</a> · <a href="https://github.com/anywhere-labs/dsh-desktop/blob/1224167a8b480cbdd143197051a60bcb9039d7d8/dsh-desktop-next/src/recovery.ts#L139-L192">恢复助手</a> · <a href="https://github.com/anywhere-labs/dsh-desktop/blob/1224167a8b480cbdd143197051a60bcb9039d7d8/docs/plugin-development.md#L5-L16">插件开发约定</a></td>
+</tr>
+<tr>
+<td>DeepSeek Harness 0.2.2-rc.5</td>
+<td>先应用 bundle，再应用个人补丁和启动器补丁。因此需要同时核对最终服务路由与客户端导航。工作台在主面板完成注册时选中它，卸载时释放路由及所管进程。<a href="https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/packages/boot/app-boot/src/profile.ts#L5-L18">Profile 顺序</a> · <a href="https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/packages/client/ui-layout/src/client/service.ts#L60-L77">布局服务</a> · <a href="https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/packages/host/webserver/src/index.ts#L438-L453">路由注册与解绑</a></td>
+</tr>
+<tr>
+<td>授权范围</td>
+<td>桌面 Profile 选择可加载的程序。CIOS 由各域单独校验登录身份、日志授权和签收版本。<a href="https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/packages/api/gateway/src/access.ts#L20-L38">Harness 网关资源</a></td>
+</tr>
+</tbody></table></div>
 </div></div>
 </section>
 <section class="am-panel" id="panel-E">
-<header class="am-panel-head"><span class="am-panel-id">E</span><h2>从源码构建</h2></header>
+<header class="am-panel-head"><span class="am-panel-id">E</span><h2>验收一份合成诊断</h2></header>
+<div class="am-panel-body"><div class="am-md"><ol>
+<li>选「企业 · 复核人」，以 synthetic-reviewer 登录。进入「工作台首页」。若加入多个空间，先选择本次协作空间。</li>
+<li>在「诊断目标」填写「请从手机钥匙连接记录中找出超时线索，交给我复核」，点击「提交诊断目标」。等待工作台显示分发记录。</li>
+<li>切到「企业 · 分析员」，以 synthetic-analyst 登录。从首页「需要我处理」点「去处理」，选择随包合成日志并授权。</li>
+<li>切回复核人席位，刷新报告。核对 2 个事件、1 个会话、DKRA-IOS-001（L1）和独立验证结果。签收后双方展开回执，可见相同的报告版本。</li>
+<li>在恢复助手内禁用工作台并重启，再启用并重启。登录原复核席位，进入「协作目标」并打开报告，核对签收版本。</li>
+</ol>
+</div></div>
+</section>
+<section class="am-panel" id="panel-F">
+<header class="am-panel-head"><span class="am-panel-id">F</span><h2>从源码构建</h2></header>
 <div class="am-panel-body"><div class="am-md"><p>在 Apple Silicon、macOS 26 或更新系统准备 Python 3.12（含 pip）、uv、Node.js（22.x 从 22.19 起，或 24 及更新版本）及 Xcode 命令行工具。下载 DSH NEXT v2.0.24-next 的官方 Apple Silicon 发行版，放在 /Applications/DSH NEXT.app 或用 CIOS_DSH_APP 指定位置。<a href="https://github.com/anywhere-labs/dsh-desktop/releases/tag/v2.0.24-next">官方发行版</a></p>
 </div>
 <figure class="am-codeblock"><figcaption class="am-code-head"><span class="am-code-title"></span><span class="am-code-lang">sh</span><button class="am-code-copy" type="button" data-am="copy-code" data-done="已复制 ✓" data-failed="复制失败">复制</button></figcaption><pre class="am-code"><code data-lang="sh"><span class="am-ln">npm --prefix desktop ci</span><span class="am-ln">npm --prefix desktop run build:mac -- --without-model</span></code></pre></figure>
@@ -1167,7 +1203,7 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 </div>
 <textarea id="am-source" hidden readonly aria-hidden="true">---
 title: 在 DSH Desktop 框架中运行 CIOS
-subtitle: 一个 Cordis Profile，四个成员席位，一套协作与验收规则
+subtitle: 桌面基座、可启停的工作台插件与四个成员席位
 theme: blueprint
 template: doc
 lang: zh
@@ -1183,7 +1219,7 @@ lang: zh
 
 | 插件 | 在桌面上如何使用 |
 |---|---|
-| CIOS 工作台 0.1.0 | 点击侧栏「CIOS 工作台」，选择家庭或企业成员席位。 |
+| CIOS 工作台 0.2.0 | 登录席位后在首页提出目标，从「需要我处理」进入授权或验收。 |
 | Codex 风格 0.1.0 | 左侧图标栏切换面板，旁边的工作区栏可展开和收起。[锁定源码](https://github.com/loverbabyz/dsh-ui-codex-style/tree/2da2e541d7e21298fe5692593e8bc129f33570b6) |
 | 远程控制 0.2.11 | 点击「远程控制」，选择「同一 Wi‑Fi」，再点「开启远程连接」。在手机上扫码并在 Mac 确认配对。配对设备获得 DSH 桌面管理权限，可在此面板撤销。[锁定源码](https://github.com/loverbabyz/dsh-remote-control/tree/08eece18ef3832632c1445581500a24408ac423f) |
 
@@ -1192,9 +1228,10 @@ lang: zh
 ## 框架与业务如何对接
 
 ```flow
-CIOS.app -&gt; DSH 主进程: 加载独立 Profile
+CIOS.app -&gt; DSH 主进程: 按 Profile 的插件清单启动
 DSH 主进程 -&gt; Cordis Host: 启动并监控
-Cordis Host -&gt; CIOS 域服务: 启动所选域
+Cordis Host -&gt; 工作台插件: 装入启用的 bundle
+工作台插件 -&gt; CIOS 域服务: 按需启动所选域
 DSH 主进程 -&gt; DSH 客户端: 原生 preload 与认证传输
 DSH 客户端 -&gt; CIOS 主面板: sidebar.panellist 与 main
 CIOS 主面板 -&gt; 成员席位: DSH browser lease
@@ -1204,21 +1241,39 @@ CIOS 主面板 -&gt; 成员席位: DSH browser lease
 | 模块 | 运行契约与职责 |
 |---|---|
 | 上游桌面框架 | 加载完整 DSH NEXT 2.0.24-next 的原始 lib/main.js。它管理单实例、窗口、原生菜单、Profile、Host 进程、认证协议、恢复界面和客户端引导。使用 Electron 44.7.0、DSH Harness 0.2.2-rc.5 和 Cordis 4.1.0。 |
-| CIOS 启动器 | 先建立专用 DSH 配置根和 cios Profile，保留 DSH base 与 web-app，注入 cios-workbench 插件。既有 Profile 的用户补丁保留。菜单处理用户选目录、导入固定摘要组件、定位体验账号。 |
-| Cordis Host 插件 | 注入 webServer，注册 /cios/domains/status、/cios/domains/family 和 /cios/domains/enterprise。仅返回域可用性和回环工作台地址。并发请求复用同一域的启动过程。Host 卸载插件时关闭所管进程的标准输入。 |
+| CIOS 启动器 | 建立专用 Profile，连接包内签名插件。启停使用 DSH 自带的恢复助手。工作台启用时才装入它的原生菜单扩展。 |
+| Cordis Host 插件 | 插件首次收到面板请求时确定工作区，按需初始化本地域。注入 webServer，注册 /cios/domains/status、/cios/domains/family 和 /cios/domains/enterprise。仅返回域可用性和回环工作台地址。并发请求复用同一域的启动过程。Host 卸载插件时关闭所管进程的标准输入。 |
 | DSH 客户端插件 | 由 DSH 模块加载器装入，向 sidebar.panellist 注册导航项，向 main 注册业务面板。通过 DSH preload 的 browser.acquire 申请一个席位专用的沙箱视图。离开面板时释放视图，席位分区在本次桌面进程内保留。 |
+| 工作台原生菜单 | 随包的 native.mjs 负责选择已有目录、导入固定摘要组件、定位体验密码文件。只有这一份受信主进程扩展会被基座加载。 |
+| 成员首页 | 企业席位直接提交自然语言诊断目标。家庭席位输入协作目标并选成员，预览模型分工后才能发布。待办由当前身份的 mission-inbox 返回，授权和签收沿用原服务。 |
 | CIOS 域服务 | 域服务就绪后输出实际监听端口。家庭与企业分别校验数据库迁移和本域密钥，每次请求按真实成员鉴权。成员密码、会话与日志由 CIOS 工作台处理。域服务在父进程管道关闭后退出。 |
 | 三个诊断 Agent | 本机 Qwen 识别自然语言目标。分发 Agent 核对人员和工具许可。分析 Agent 调用 0.5.0 组件，验证 Agent 复算并核对原始证据。报告只有经复核人签收才获得回执。 |
 
 DSH 的本机插件和本机系统账号属于受信边界。启用外部插件须考虑其本机代码权限。CIOS 域服务仍在工作台内执行成员许可、来源和版本检查。该设计保留 DSH 自带的会话、工作区和插件管理能力；本轮验收的自然语言入口位于 CIOS 主面板。
 
+## 插件启停与旧版升级
+
+工作台包位于签名应用的 default-plugins/node_modules/cios-workbench。包内清单声明 Cordis 补丁和 DSH 客户端入口。主面板注册成功后才选中工作台。Profile 链接到这份只读源码。成员登录态、数据库、密钥和回执保存在各自的本机空间。
+
+从 macOS 菜单「DSH NEXT」打开「恢复助手…」，在「插件管理」找到 cios-workbench，点「禁用」，再点「退出并重启」并确认。基座可继续使用 Codex 侧栏和远程控制。停用期间，CIOS 侧栏项、企业和家庭域路由、原生业务菜单均退出。通过同一入口点「启用」并重启后，成员登录原空间即可回读回执。
+
+0.1 生成的默认注册项会迁移到 bundle 清单，旧插件目录留作备份。手工改过注册补丁的旧 Profile 继续由个人 Cordis 补丁控制。每次打开应用都会重新定位签名包，数据库无需迁移。
+
+### 对照上游的实现依据
+
+| 上游机制 | CIOS 的接法与验证 |
+|---|---|
+| DSH Desktop v2.0.24-next | 使用原生恢复助手切换 bundle。它先停 Host，再在 Profile 锁内变更清单。Workbench 的 macOS 菜单是本基座随包签名的适配层。[版本绑定](https://github.com/anywhere-labs/dsh-desktop/blob/1224167a8b480cbdd143197051a60bcb9039d7d8/upstream.json#L12-L17) · [恢复助手](https://github.com/anywhere-labs/dsh-desktop/blob/1224167a8b480cbdd143197051a60bcb9039d7d8/dsh-desktop-next/src/recovery.ts#L139-L192) · [插件开发约定](https://github.com/anywhere-labs/dsh-desktop/blob/1224167a8b480cbdd143197051a60bcb9039d7d8/docs/plugin-development.md#L5-L16) |
+| DeepSeek Harness 0.2.2-rc.5 | 先应用 bundle，再应用个人补丁和启动器补丁。因此需要同时核对最终服务路由与客户端导航。工作台在主面板完成注册时选中它，卸载时释放路由及所管进程。[Profile 顺序](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/packages/boot/app-boot/src/profile.ts#L5-L18) · [布局服务](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/packages/client/ui-layout/src/client/service.ts#L60-L77) · [路由注册与解绑](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/packages/host/webserver/src/index.ts#L438-L453) |
+| 授权范围 | 桌面 Profile 选择可加载的程序。CIOS 由各域单独校验登录身份、日志授权和签收版本。[Harness 网关资源](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/packages/api/gateway/src/access.ts#L20-L38) |
+
 ## 验收一份合成诊断
 
-1. 选「企业 · 复核人」，以 synthetic-reviewer 登录。在「协作目标」点「三个 Agent 协作诊断」。
-2. 提交「请从手机钥匙连接记录中找出超时线索，交给我复核」。等待工作台显示分发记录。
-3. 切到「企业 · 分析员」，以 synthetic-analyst 登录。从待办打开这份目标，选择随包合成日志并授权。
+1. 选「企业 · 复核人」，以 synthetic-reviewer 登录。进入「工作台首页」。若加入多个空间，先选择本次协作空间。
+2. 在「诊断目标」填写「请从手机钥匙连接记录中找出超时线索，交给我复核」，点击「提交诊断目标」。等待工作台显示分发记录。
+3. 切到「企业 · 分析员」，以 synthetic-analyst 登录。从首页「需要我处理」点「去处理」，选择随包合成日志并授权。
 4. 切回复核人席位，刷新报告。核对 2 个事件、1 个会话、DKRA-IOS-001（L1）和独立验证结果。签收后双方展开回执，可见相同的报告版本。
-5. 退出整个应用并重开，重新登录后可回读已经签收的报告。
+5. 在恢复助手内禁用工作台并重启，再启用并重启。登录原复核席位，进入「协作目标」并打开报告，核对签收版本。
 
 ## 从源码构建
 

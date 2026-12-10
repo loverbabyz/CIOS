@@ -1,16 +1,27 @@
 // Cordis owns this generation and its children. DSH exposes only the workbench address.
-const { spawn } = require('node:child_process');
-const { existsSync } = require('node:fs');
+const { spawn, execFile } = require('node:child_process');
+const { existsSync, realpathSync } = require('node:fs');
+const { promisify } = require('node:util');
 const path = require('node:path');
 const { createInterface } = require('node:readline');
 exports.name = 'cios-workbench';
 exports.inject = ['webServer'];
 exports.apply = function apply(ctx) {
-  const { resources, state } = require('./local.json');
-  if (![resources,state].every(p => typeof p === 'string' && path.isAbsolute(p))) throw Error('CIOS 目录设置无效');
+  const resources = path.resolve(realpathSync(__dirname),'../../..');
+  const home = process.env.DSH_HOME;
+  if (!home || !path.isAbsolute(home)) throw Error('缺少 CIOS 桌面配置目录');
   const records = new Map();
+  let disposed = false;
   const python = path.join(resources,'python/bin/python3.12');
-  function address(domain) {
+  // Only an active plugin opens the workspace. Keep failures local to this panel.
+  let workspace;
+  function prepare() {
+    if (!workspace) workspace = promisify(execFile)(python,['-I','-B',path.join(__dirname,'workspace.py'),home,resources])
+      .then(({stdout}) => JSON.parse(stdout).state)
+      .catch(() => { workspace = undefined; throw Error('工作区未就绪，请通过 CIOS 菜单核对数据目录与组件。'); });
+    return workspace;
+  }
+  function address(domain,state) {
     if (records.has(domain)) return records.get(domain).ready;
     if (!existsSync(path.join(state, domain === 'enterprise' ? 'enterprise/cios.sqlite3' : 'cios.sqlite3')))
       throw Error('该域尚未初始化。请通过桌面启动器的企业初始化入口选择原版 Digital Key 组件。');
@@ -30,7 +41,7 @@ exports.apply = function apply(ctx) {
         try { ready=JSON.parse(line); } catch { return; }
         if (ready.domain !== domain || !Number.isInteger(ready.port) || ready.port<1 || ready.port>65535) return;
         clearTimeout(timer);
-        resolve('http://127.0.0.1:'+ready.port+'/workbench/#goals');
+        resolve('http://127.0.0.1:'+ready.port+'/workbench/#desk');
       });
       child.once('error',()=>{ clearTimeout(timer);reject(Error('无法启动工作台')); });
       child.once('close',()=>{ clearTimeout(timer);if(records.get(domain)===record)records.delete(domain);
@@ -38,14 +49,18 @@ exports.apply = function apply(ctx) {
     });
     return record.ready;
   }
-  ctx.effect(()=>()=>{ for(const {child} of records.values()) child.stdin.end(); }, 'CIOS domain lifetime');
+  ctx.effect(()=>()=>{ disposed=true; for(const {child} of records.values()) child.stdin.end(); }, 'CIOS domain lifetime');
   ctx.effect(()=>ctx.webServer.register({kind:'prefix',path:'/cios/domains',resource:async req=>{
     const name=new URL(req.url).pathname.split('/').pop();
-    if(req.method==='GET' && name==='status')return Response.json({
-      enterprise:existsSync(path.join(state,'enterprise/cios.sqlite3')),family:existsSync(path.join(state,'cios.sqlite3'))
-    },{headers:{'Cache-Control':'no-store'}});
-    if(req.method!=='GET'||!['enterprise','family'].includes(name))return new Response(null,{status:404});
-    try { return Response.json({domain:name,url:await address(name)},{headers:{'Cache-Control':'no-store'}}); }
+    if(req.method!=='GET'||!['status','enterprise','family'].includes(name))return new Response(null,{status:404});
+    try {
+      const state=await prepare();
+      if(disposed) return new Response(null,{status:503});
+      const result=name==='status' ? {
+        enterprise:existsSync(path.join(state,'enterprise/cios.sqlite3')),family:existsSync(path.join(state,'cios.sqlite3'))
+      } : {domain:name,url:await address(name,state)};
+      return Response.json(result,{headers:{'Cache-Control':'no-store'}});
+    }
     catch(err) { return Response.json({error:err.message},{status:503,headers:{'Cache-Control':'no-store'}}); }
   }}),'CIOS local domains');
 };

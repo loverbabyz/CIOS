@@ -63,10 +63,13 @@ window.__ModuleLoader__.load({id:'cios-workbench',factory:require=>{
   }
   function Icon(){return h('span',{'aria-hidden':true},'◎');}
   return {inject:['slots','layout'],apply(ctx) {
-    ctx.effect(()=>ctx.slots.inject('main',()=>ctx.slots.register({name:'main',key:'cios'},Panel)),'CIOS main panel');
+    let opened=false;
+    ctx.effect(()=>ctx.slots.inject('main',()=>{
+      const release=ctx.slots.register({name:'main',key:'cios'},Panel);
+      if(!opened) { ctx.layout.selectPanel('cios'); opened=true; }
+      return release;
+    }),'CIOS main panel');
     ctx.effect(()=>ctx.slots.inject('sidebar.panellist',()=>ctx.slots.register({
       name:'sidebar.panellist',id:'cios',order:-10,label:()=>'CIOS 工作台'},Icon)),'CIOS navigation');
-    // This dedicated profile lands in the workbench. All regular DSH panels stay available.
-    ctx.effect(()=>{const timer=setTimeout(()=>ctx.layout.selectPanel('cios'),150);return ()=>clearTimeout(timer);},'CIOS initial panel');
   }};
 }});
