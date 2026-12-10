@@ -41,6 +41,28 @@ class ProfileUpgradeTest(unittest.TestCase):
                     manifest.write_text(json.dumps(config))
                     self.assertFalse(configure_plugins(profile, resources)["workbench"])
 
+    def test_revision_three_adds_only_desktop_shell_and_keeps_disabled_plugins_disabled(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            profile = root / "profile"
+            profile.mkdir()
+            resources = root / "Resources"
+            for name in DEFAULT_PLUGINS:
+                pkg = resources / "default-plugins/node_modules" / name
+                pkg.mkdir(parents=True)
+                (pkg / "package.json").write_text("{}")
+            manifest = profile / "package.json"
+            deps = {name: f"link:.cios-defaults/{name}" for name in DEFAULT_PLUGINS if name != "cios-desktop-shell"}
+            previous = {"dsh": {"ciosDefaultPlugins": 3, "profile": {"bundles": BUNDLES.copy()}}, "dependencies": deps}
+            manifest.write_text(json.dumps(previous))
+            configure_plugins(profile, resources)
+            upgraded = json.loads(manifest.read_text())
+            self.assertEqual(upgraded["dsh"]["profile"]["bundles"], [*BUNDLES, "cios-desktop-shell"])
+            upgraded["dsh"]["profile"]["bundles"].remove("cios-desktop-shell")
+            manifest.write_text(json.dumps(upgraded))
+            configure_plugins(profile, resources)
+            self.assertEqual(json.loads(manifest.read_text()), upgraded)
+
     def test_upgrade_preserves_overrides_and_follows_moved_app(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp).resolve()
@@ -60,11 +82,11 @@ class ProfileUpgradeTest(unittest.TestCase):
                                            "dsh": {"profile": {"bundles": bundles}, "custom": True}}))
             configure_plugins(profile, resources)
             config = json.loads(manifest.read_text())
-            self.assertEqual(config["dsh"]["profile"]["bundles"], bundles + DEFAULT_PLUGINS)
+            self.assertEqual(config["dsh"]["profile"]["bundles"], bundles + list(DEFAULT_PLUGINS))
             self.assertTrue(config["dsh"]["custom"])
             self.assertEqual(config["dependencies"]["custom-bundle"], "1.0.0")
             # A user disables a bundle after the first upgrade, then moves the app.
-            config["dsh"]["profile"]["bundles"].remove(DEFAULT_PLUGINS[1])
+            config["dsh"]["profile"]["bundles"].remove("@copylee/dsh-remote-control")
             manifest.write_text(json.dumps(config))
             moved = resources.rename(root / "Moved Resources")
             configure_plugins(profile, moved)

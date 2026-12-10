@@ -35,11 +35,16 @@ function bridge(ctx,environment,builtinModels) {
       record.child.stdin.write(JSON.stringify({modelReply:id,...value})+'\n',()=>{});
   }
   async function perform(input,signal) {
+    // Pinned collaborations check the plugin itself independently of the current default.
+    if(input.op==='offline-check') {
+      if(!ctx.get('ciosOfflineModels'))throw Error('unavailable');
+      return {ok:true,available:true};
+    }
     const status = input.op==='status';
     if (!status && input.op!=='generate') throw Error('invalid');
     const {provider,model} = status ? ctx.agentDefaultModel.currentSelection() : input;
     if(status && provider==='cios-offline') {
-      if(!/^[0-9a-f]{64}$/.test(model))throw Error('unavailable');
+      if(!ctx.get('ciosOfflineModels') || !/^[0-9a-f]{64}$/.test(model))throw Error('unavailable');
       return {ok:true,available:false,offlineDigest:model};
     }
     if(status && input.offlineOnly)return {ok:true,available:false};

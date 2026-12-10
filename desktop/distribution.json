@@ -1,0 +1,25 @@
+[
+  {
+    "name": "dsh-ui-codex-style",
+    "since": 1
+  },
+  {
+    "name": "@copylee/dsh-remote-control",
+    "since": 1
+  },
+  {
+    "name": "cios-workbench",
+    "source": "dsh-plugin",
+    "since": 2
+  },
+  {
+    "name": "cios-platform-models",
+    "source": "base-models",
+    "since": 3
+  },
+  {
+    "name": "cios-desktop-shell",
+    "source": "shell-plugin",
+    "since": 4
+  }
+]

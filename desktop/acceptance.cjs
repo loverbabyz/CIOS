@@ -42,8 +42,7 @@ async function panel(app) {
   const page=await desktopWindow(app);
   await page.getByRole('navigation',{name:'成员工作台'}).waitFor({timeout:120000});
   assert.equal(await page.evaluate(()=>typeof window.dshDesktop?.browser?.acquire),'function');
-  assert.ok(await app.evaluate(({Menu})=>Boolean(Menu.getApplicationMenu()?.getMenuItemById('cios-tools'))),
-    'DSH 完成启动后应保留 CIOS 原生菜单');
+  await until(()=>app.evaluate(({app})=>Boolean(app.dock.getMenu()?.getMenuItemById('cios-tools'))),'CIOS Dock 菜单未注册');
   return page;
 }
 async function seat(app,page,label) {
@@ -78,8 +77,9 @@ async function plugins(page,home,restarted=false) {
   await page.getByRole('navigation',{name:'成员工作台'}).waitFor();
 }
 async function openModelSettings(app) {
-  await app.evaluate(async ({Menu,dialog})=>{
-    const item=Menu.getApplicationMenu().getMenuItemById('cios-model-settings');
+  await until(()=>app.evaluate(({app})=>Boolean(app.dock.getMenu()?.getMenuItemById('cios-model-settings'))),'模型插件未注册 Dock 菜单');
+  await app.evaluate(async ({app,dialog})=>{
+    const item=app.dock.getMenu().getMenuItemById('cios-model-settings');
     if(!item?.enabled)throw Error('CIOS 菜单缺少模型配置');
     const previous=dialog.showErrorBox;
     try {dialog.showErrorBox=(_title,message)=>{throw Error(message);};await item.click(item);}
@@ -109,7 +109,7 @@ async function stop(app) {
   await Promise.race([exited,delay(9000)]);
   if(child.exitCode===null && child.signalCode===null)await app.close();
 }
-async function switchWorkbench(app,home,enable) {
+async function switchBundle(app,home,id,enable) {
   // Use the pinned desktop's real recovery UI so the Host is stopped before it edits the Profile.
   const opened=await app.evaluate(({Menu})=>{
     function find(items) {
@@ -128,9 +128,9 @@ async function switchWorkbench(app,home,enable) {
   const recovery=await until(()=>app.windows().find(p=>p.url().includes('#recovery')),'恢复助手未启动');
   await recovery.getByRole('tab',{name:/插件管理|Plugin management/i}).click();
   const action=enable?'enable':'disable';
-  await recovery.locator('a[href="dsh-recovery://preview-'+action+'?id=cios-workbench"]').click();
+  await recovery.locator('a[href="dsh-recovery://preview-'+action+'?id='+id+'"]').click();
   const manifest=path.join(home,'profiles/cios/package.json');
-  await until(()=>JSON.parse(fs.readFileSync(manifest)).dsh.profile.bundles.includes('cios-workbench')===enable,'插件选择未保存');
+  await until(()=>JSON.parse(fs.readFileSync(manifest)).dsh.profile.bundles.includes(id)===enable,'插件选择未保存');
 }
 async function askProgress(page,question,expected) {
   const input=page.locator('[data-composer-input][contenteditable=true]:visible');
@@ -180,8 +180,8 @@ async function approveInput(g,note) {
 }
 async function importOfflineModel(app,file) {
   // Supply only the OS file choice. The installed menu, importer, model probe and catalog are real.
-  return app.evaluate(async ({Menu,dialog},file)=>{
-    const item=Menu.getApplicationMenu().getMenuItemById('cios-tools').submenu.items
+  return app.evaluate(async ({app,dialog},file)=>{
+    const item=app.dock.getMenu().getMenuItemById('cios-tools').submenu.items
       .find(i=>i.label==='导入离线模型…');
     const {showOpenDialog,showMessageBox,showErrorBox}=dialog;
     try {
@@ -442,7 +442,7 @@ async function main() {
     reviewer=await seat(app,page,'企业 · 复核人');
     const origins=[await family.run(()=>location.origin),await reviewer.run(()=>location.origin)];
     assert.notEqual(...origins);
-    await switchWorkbench(app,home,false);
+    await switchBundle(app,home,'cios-workbench',false);
     await stop(app);app=null;
     for(const origin of origins)await until(async()=>{
       try{await fetch(origin+'/api/session',{signal:AbortSignal.timeout(500)});return false;}catch{return true;}
@@ -462,7 +462,7 @@ async function main() {
       const r=await fetch('/cios/domains/status');
       return r.ok && (r.headers.get('content-type') || '').includes('application/json') && 'family' in await r.json();
     }),false);
-    await switchWorkbench(app,home,true);
+    await switchBundle(app,home,'cios-workbench',true);
     assert.equal(countWorkbench(),1);
     await stop(app);app=null;
     app=await launch();page=await panel(app);
@@ -522,4 +522,4 @@ async function main() {
   }
 }
 if(require.main===module)main().catch(err=>{console.error(err);process.exitCode=1;});
-module.exports={desktopWindow,panel,seat,stop,login,nativeGoal,openReport,reportProgress,releaseCheck,importOfflineModel,openModelSettings,chooseOfflineModel,verifyBaseConversation};
+module.exports={until,switchBundle,desktopWindow,panel,seat,stop,login,nativeGoal,openReport,reportProgress,releaseCheck,importOfflineModel,openModelSettings,chooseOfflineModel,verifyBaseConversation};

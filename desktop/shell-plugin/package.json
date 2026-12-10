@@ -1,0 +1,12 @@
+{
+  "name": "cios-desktop-shell",
+  "version": "1.0.0",
+  "private": true,
+  "description": "CIOS 桌面 · 原生菜单",
+  "main": "./host.cjs",
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

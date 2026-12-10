@@ -1,4 +1,5 @@
 import hashlib
+import os
 from pathlib import Path
 import tempfile
 from unittest.mock import patch
@@ -37,6 +38,19 @@ class OfflineModelTests(TestCase):
     def choose(self, who=0, digest=None):
         return self.clients[who].post(self.prefs[who], {"use": "offline", "routeDigest": digest or self.sha},
                                       content_type="application/json")
+
+    def test_pinned_desktop_task_stops_when_offline_plugin_is_disabled(self):
+        with patch.object(offline_models, "worker", return_value={"intent": "counts"}):
+            item = self.install()
+        route = local_model.Route(item["name"], item["digest"])
+        with (patch.dict(os.environ, CIOS_DSH_MODEL_BRIDGE="1"),
+              patch.object(host_model, "exchange", return_value={"available": False}) as check,
+              patch.object(offline_models, "worker") as worker):
+            for pinned in (local_model.OFFLINE, route):
+                with self.assertRaises(local_model.ModelError):
+                    pinned.infer("case-question", {"question": "合成例子"})
+            check.assert_called_with("offline-check")
+            worker.assert_not_called()
 
     def test_import_validation_atomicity_deduplication_and_integrity(self):
         with patch.object(offline_models, "worker", return_value={}) as probe:

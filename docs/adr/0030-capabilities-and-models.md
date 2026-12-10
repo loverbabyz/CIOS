@@ -1,6 +1,6 @@
 ---
 title: 企业能力分发与 DSH 模型配置
-subtitle: CIOS 桌面基座 0.2.0 · 工作台 0.7.0
+subtitle: CIOS 桌面基座 0.3.0 · 工作台 0.8.0
 template: doc
 theme: blueprint
 lang: zh
@@ -39,9 +39,9 @@ lang: zh
 
 ## 在这台 Mac 上更换离线模型
 
-1. 打开基座的「设置 → 模型」。Mac 菜单「CIOS → 模型配置…」可直接打开此页。
+1. 打开基座的「设置 → 模型」。也可在 Dock 中右键点 CIOS 图标，选择「CIOS → 模型配置…」。
 2. 在「基座默认模型」选择提供方「CIOS 离线」和已安装的模型，点击「保存基座默认模型」。
-3. 如需添加模型，在 Mac 菜单「CIOS → 导入离线模型…」选择 GGUF 文件。导入成功后可在同一设置页选择。
+3. 如需添加模型，在 Dock 中右键点 CIOS 图标，通过「CIOS → 导入离线模型…」选择 GGUF 文件。导入成功后可在同一设置页选择。
 4. 新建普通桌面对话，或从成员席位发起新的协作。协作报告记录实际使用的模型。
 
 设置属于当前桌面 Profile，无需登录家庭或企业席位。工作台停用期间仍可保存默认模型并用本机模型对话。独立启动的网页版沿用本地离线选择。原模型设置书签会引导使用桌面基座。
@@ -79,7 +79,7 @@ CIOS 随桌面使用 Harness 0.2.2-rc.5。模型设置页面来自 `@deepseek-ai
 
 `cios/release_checks.py` 逐行解析已授权清单；`cios/missions.py` 按当前成员和有效授权组装报告、待办、签收版本。`desktop/dsh-plugin/model-bridge.cjs` 复用上游 Host 模型接口；`cios/host_model.py` 限定管道协议与模型返回格式。模型设置、身份与清单分工分别持久化。
 
-`desktop/base-models/` 在 DSH 的 `settings.models.footer` 注册默认模型选择器，并向 Host 注册离线推理提供方。设置读取上游模型目录，通过带版本的设置接口保存到 `agent-default-model`。Mac 的模型菜单由桌面主进程装载。
+`desktop/base-models/` 在 DSH 的 `settings.models.footer` 注册默认模型选择器，并向 Host 注册离线推理提供方。设置读取上游模型目录，通过带版本的设置接口保存到 `agent-default-model`。模型插件通过桌面插件的可选菜单服务注册 Mac 快捷入口。菜单随插件停用退出，恢复后重新注册。相关插件及原生适配层的边界见[桌面插件设计](0028-desktop-workbench.md)。
 
 离线模型文件沿用本机模型库。普通桌面对话经断网的 Python 子进程用指定 GGUF 生成文字。协作域经宿主管道获取离线摘要，发布时固定到任务。独立网页版没有这条桌面管道。
 

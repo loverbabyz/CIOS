@@ -51,7 +51,8 @@ def main():
         shutil.copytree(ROOT / folder, engine / folder, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store"))
     (engine / "desktop").mkdir()
     shutil.copyfile(ROOT / "desktop/host.py", engine / "desktop/host.py")
-    shutil.copyfile(ROOT / "desktop/launch.py", engine / "desktop/launch.py")
+    for name in ("launch.py", "distribution.json"):
+        shutil.copyfile(ROOT / "desktop" / name, engine / "desktop" / name)
 
 
 if __name__ == "__main__":

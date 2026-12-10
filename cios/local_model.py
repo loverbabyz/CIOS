@@ -167,6 +167,10 @@ def infer(mode, payload, *, route=OFFLINE, authorized=None):
             source = payload.pop("source")
             payload["passages"] = {str(i // 128 + 1): source[i:i + 128] for i in range(0, len(source), 128)}
         if route == OFFLINE or route.imported:
+            if os.getenv("CIOS_DSH_MODEL_BRIDGE") == "1":
+                from .host_model import exchange
+                if exchange("offline-check").get("available") is not True:
+                    raise ModelError()
             base = directory()
             if route.imported:
                 if offline_models.entry(library(), route.digest) != {"name": route.name, "digest": route.digest}:

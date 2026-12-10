@@ -1,10 +1,10 @@
-import {BrowserWindow,MenuItem,dialog} from 'electron';
+import {BrowserWindow,dialog} from 'electron';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import path from 'node:path';
 import catalog from './library.cjs';
 
-export function install(home,resources,workbench) {
+export function items({home,resources}) {
   function shell() {
     const win=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().startsWith('dsh-app://app/') && !w.webContents.getURL().includes('#recovery'));
     if(!win)throw Error('请先打开 CIOS 主窗口。');
@@ -32,12 +32,8 @@ export function install(home,resources,workbench) {
     finally {if(!win.isDestroyed())win.setProgressBar(-1);}
   }
   const action=fn=>()=>fn().catch(err=>dialog.showErrorBox('CIOS',err.message));
-  return menu=>{
-    if(!menu || menu.getMenuItemById('cios-tools'))return;
-    menu.append(new MenuItem({id:'cios-tools',label:'CIOS',submenu:[
-      {id:'cios-model-settings',label:'模型配置…',click:action(openSettings)},
-      {label:'导入离线模型…',click:action(importModel)},
-      ...(workbench.length?[{type:'separator'},...workbench]:[])
-    ]}));
-  };
+  return [
+    {id:'cios-model-settings',label:'模型配置…',click:action(openSettings)},
+    {id:'cios-model-import',label:'导入离线模型…',click:action(importModel)}
+  ];
 }

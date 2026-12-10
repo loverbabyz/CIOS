@@ -20,7 +20,7 @@ def prepare(home, resources):
         family = (state / "cios.sqlite3").is_file()
         enterprise = (state / "enterprise/cios.sqlite3").is_file()
         if selected and not (family or enterprise):
-            raise ValueError("所选目录缺少 CIOS 数据库，请从 CIOS 菜单连接已有工作区。")
+            raise ValueError("所选目录缺少 CIOS 数据库，请从 Dock 图标的 CIOS 菜单连接已有工作区。")
         init = [sys.executable, "-I", "-B", resources / "engine/desktop/host.py", "init"]
         if not family and not enterprise:
             subprocess.run([*init, "family", state], check=True)

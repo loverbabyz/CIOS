@@ -9,8 +9,9 @@ import tempfile
 PROFILE = "cios"
 PLUGIN = "cios-workbench"
 BUNDLES = ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app"]
-BASE_MODELS = "cios-platform-models"
-DEFAULT_PLUGINS = ["dsh-ui-codex-style", "@copylee/dsh-remote-control", PLUGIN, BASE_MODELS]
+DISTRIBUTION = json.loads(Path(__file__).with_name("distribution.json").read_text())
+DEFAULT_PLUGINS = {entry["name"]: entry["since"] for entry in DISTRIBUTION}
+REVISION = max(DEFAULT_PLUGINS.values())
 LEGACY_PATCH = [{"insert": [{"id": PLUGIN, "name": PLUGIN}]}]
 
 
@@ -56,7 +57,7 @@ def configure_plugins(profile, resources):
         dsh["ciosLegacyWorkbenchPatch"] = True
     for name in DEFAULT_PLUGINS:
         spec = f"link:.cios-defaults/{name}"
-        first_install = revision < {BASE_MODELS: 3, PLUGIN: 2}.get(name, 1)
+        first_install = revision < DEFAULT_PLUGINS[name]
         if first_install and name not in deps:
             deps[name] = spec
             legacy = name == PLUGIN and dsh.get("ciosLegacyWorkbenchPatch")
@@ -74,8 +75,8 @@ def configure_plugins(profile, resources):
         if not os.path.lexists(package):
             package.parent.mkdir(parents=True, exist_ok=True)
             package.symlink_to(os.path.relpath(alias / name, package.parent), target_is_directory=True)
-    if revision < 3:
-        dsh["ciosDefaultPlugins"] = 3
+    if revision < REVISION:
+        dsh["ciosDefaultPlugins"] = REVISION
         save(manifest, config)
     if generated and PLUGIN in bundles and not dsh.get("ciosLegacyWorkbenchPatch"):
         save(patch, [])

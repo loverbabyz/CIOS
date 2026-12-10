@@ -49,7 +49,7 @@ window.__ModuleLoader__.load({id:'cios-platform-models',factory:require=>{
           group?.models.map(m=>h('option',{key:m.id,value:m.id},m.name)))),
         h('div',null,h('button',{type:'button',disabled:!model||saving,onClick:save},'保存基座默认模型'),' ',
           h('button',{type:'button',disabled:saving,onClick:()=>{setNotice('');refresh();}},'刷新模型列表')),
-        h('small',null,'在 Mac 菜单「CIOS → 导入离线模型…」添加 GGUF。新对话使用基座默认模型，协作向外部提供方发送资料前仍需授权。'),
+        h('small',null,'在 Dock 中右键点 CIOS 图标，通过「CIOS → 导入离线模型…」添加 GGUF。新对话使用基座默认模型，协作向外部提供方发送资料前仍需授权。'),
         h('div',{role:'status'},notice));
     }
     ctx.effect(()=>ctx.slots.inject('settings.models.footer',()=>ctx.slots.register({

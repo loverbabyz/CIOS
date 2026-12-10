@@ -26,12 +26,20 @@ try {
     '--prefer-offline','--no-fund','--no-audit'];
   if (process.env.npm_execpath) install.unshift(process.env.npm_execpath);
   execFileSync(process.env.npm_execpath ? process.execPath : 'npm',install,{cwd:plugins,stdio:'inherit'});
-  cpSync(path.join(desktop,'dsh-plugin'),path.join(plugins,'node_modules','cios-workbench'),{recursive:true});
-  cpSync(path.join(desktop,'base-models'),path.join(plugins,'node_modules','cios-platform-models'),{recursive:true});
+  const nativeMenus = {};
+  const distribution = JSON.parse(readFileSync(path.join(desktop,'distribution.json'),'utf8'));
+  for (const {name,source} of distribution) {
+    const installed = path.join(plugins,'node_modules',name);
+    if (source) cpSync(path.join(desktop,source),installed,{recursive:true});
+    const manifest = JSON.parse(readFileSync(path.join(installed,'package.json'),'utf8'));
+    if (manifest.name !== name) throw Error('分发清单中的插件名称不匹配');
+    if (source && manifest.cios?.macMenu) nativeMenus[name] = manifest.cios.macMenu;
+  }
+  writeFileSync(path.join(plugins,'native-menus.json'),JSON.stringify(nativeMenus));
   execFileSync('python3.12',[path.join(desktop,'scripts/stage.py'), stage, ...process.argv.slice(2)], {stdio:'inherit'});
   const shell = path.join(stage,'shell');
   mkdirSync(shell);
-  cpSync(path.join(desktop,'main.mjs'),path.join(shell,'main.mjs'));
+  for (const name of ['main.mjs','native-menus.mjs']) cpSync(path.join(desktop,name),path.join(shell,name));
   writeFileSync(path.join(shell,'package.json'),JSON.stringify({name:meta.name, productName:meta.productName,
     version:meta.version, main:meta.main, type:'module'}));
   const version = meta.devDependencies.electron;

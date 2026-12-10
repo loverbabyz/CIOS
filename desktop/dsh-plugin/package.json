@@ -1,12 +1,31 @@
 {
   "name": "cios-workbench",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "private": true,
   "description": "CIOS 家庭与企业协作工作台",
   "main": "./host.cjs",
-  "exports": { ".": "./host.cjs", "./client": "./client.js", "./package.json": "./package.json" },
+  "exports": {
+    ".": "./host.cjs",
+    "./client": "./client.js",
+    "./package.json": "./package.json"
+  },
   "dsh": {
-    "bundle": { "patch": "./cordis.patch.yml" },
-    "client": { "platform": "web", "inject": ["@deepseek-ai/dsh-client-ui-layout", "@deepseek-ai/dsh-client-ui-slots", "@deepseek-ai/dsh-client-ui-workspace"], "external": ["react"] }
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-slots",
+        "@deepseek-ai/dsh-client-ui-workspace"
+      ],
+      "external": [
+        "react"
+      ]
+    }
+  },
+  "cios": {
+    "macMenu": "./native.mjs"
   }
 }

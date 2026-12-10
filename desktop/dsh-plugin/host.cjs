@@ -9,6 +9,7 @@ exports.name = 'cios-workbench';
 exports.inject = ['webServer','llm','sessionController','workspaceRegistry','agentDefaultModel','settings','credentials'];
 exports.apply = function apply(ctx) {
   const resources = path.resolve(realpathSync(__dirname),'../../..');
+  ctx.inject(['ciosDesktopMenu'],scope=>scope.effect(()=>scope.ciosDesktopMenu.register(exports.name),'workbench menu'));
   const home = process.env.DSH_HOME;
   if (!home || !path.isAbsolute(home)) throw Error('缺少 CIOS 桌面配置目录');
   const chats = require('./chat.cjs').install(ctx,home,resources);
@@ -28,7 +29,7 @@ exports.apply = function apply(ctx) {
   function prepare() {
     if (!workspace) workspace = promisify(execFile)(python,['-I','-B',path.join(__dirname,'workspace.py'),home,resources],{env:pythonEnv()})
       .then(({stdout}) => JSON.parse(stdout).state)
-      .catch(() => { workspace = undefined; throw Error('工作区未就绪，请通过 CIOS 菜单核对数据目录与组件。'); });
+      .catch(() => { workspace = undefined; throw Error('工作区未就绪，请通过 Dock 图标的 CIOS 菜单核对数据目录与组件。'); });
     return workspace;
   }
   function address(domain,state) {
@@ -37,7 +38,7 @@ exports.apply = function apply(ctx) {
       throw Error('该域尚未初始化。请通过桌面启动器的企业初始化入口选择原版 Digital Key 组件。');
     const child = spawn(python,['-I','-B','-u',path.join(resources,'engine/desktop/host.py'),'serve',domain,state],{
       stdio:['pipe','pipe','pipe'], env:{...pythonEnv(),CIOS_MODEL_DIR:path.join(resources,'inference'),CIOS_MODEL_PYTHON:python,
-        CIOS_DSH_MODEL_BRIDGE:'1', CIOS_MODEL_LIBRARY:require('../cios-platform-models/library.cjs').library(home)}
+        CIOS_DSH_MODEL_BRIDGE:'1', ...(ctx.get('ciosOfflineModels') ? {CIOS_MODEL_LIBRARY:ctx.get('ciosOfflineModels').library()} : {})}
     });
     const record = {child,domain};
     records.set(domain,record);

@@ -1,10 +1,12 @@
 // Enter the complete, pinned DSH Desktop application after composing the CIOS profile.
-import { app, Menu, dialog } from 'electron';
+import { app, dialog } from 'electron';
 import { mkdirSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import {homedir, tmpdir} from 'node:os';
 import { pathToFileURL } from 'node:url';
+
+import { serveNativeMenus } from './native-menus.mjs';
 
 const resources = process.resourcesPath;
 const arg = name => process.argv.find(a=>a.startsWith(name+'='))?.slice(name.length+1);
@@ -27,12 +29,6 @@ if(init.status!==0) {
     if(arg(option)) process.env[key]=path.resolve(arg(option));
     else delete process.env[key];
   }
-  const packages=path.join(resources,'default-plugins/node_modules');
-  const {install}=await import(pathToFileURL(path.join(packages,'cios-platform-models/menu.mjs')).href);
-  const workbench=JSON.parse(init.stdout).workbench
-    ? await import(pathToFileURL(path.join(packages,'cios-workbench/native.mjs')).href) : null;
-  const addMenu=install(home,resources,workbench?.items({home,resources}) || []);
-  const upstreamMenu=Menu.setApplicationMenu.bind(Menu);
-  Menu.setApplicationMenu=menu=>{addMenu(menu);upstreamMenu(menu);};
+  await serveNativeMenus({home,resources});
   await import(pathToFileURL(path.join(resources,'dsh/app.asar/lib/main.js')).href);
 }

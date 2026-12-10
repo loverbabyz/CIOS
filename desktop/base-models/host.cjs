@@ -8,6 +8,8 @@ exports.name='cios-platform-models';
 exports.inject=['llm'];
 exports.apply=function(ctx) {
   const resources=path.resolve(realpathSync(__dirname),'../../..');
+  ctx.provide('ciosOfflineModels',{library:()=>library(process.env.DSH_HOME)});
+  ctx.inject(['ciosDesktopMenu'],scope=>scope.effect(()=>scope.ciosDesktopMenu.register(exports.name),'model menu'));
   const upstream=createRequire(path.join(resources,'dsh/app.asar/package.json'));
   const {LlmAdapter}=upstream('@deepseek-ai/dsh-llm');
   const python=path.join(resources,'python/bin/python3.12');

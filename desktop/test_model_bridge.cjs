@@ -9,6 +9,7 @@ function fixture() {
   const catalog=[{id:'one',baseUrl:'https://first.invalid/model'}];
   const calls=[];
   const ctx={
+    get:()=>undefined,
     agentDefaultModel:{currentSelection:()=>selection},
     settings:{describe:options=>{
       assert.equal(options.redactSecrets,true);
@@ -68,4 +69,17 @@ test('adapter failures return codes without exposing prompt or provider exceptio
   const result=await f.request({op:'generate',provider,model,routeDigest,system:'instruction',prompt:'private',maxTokens:8});
   assert.equal(result.error,'failed');
   assert.deepEqual(Object.keys(result).sort(),['modelReply','ok','error'].sort());
+});
+
+test('an offline selection and a pinned task both require the active offline plugin',async()=>{
+  const f=fixture();
+  f.selection.provider='cios-offline';
+  f.selection.model='a'.repeat(64);
+  assert.equal((await f.request({op:'status'})).error,'unavailable');
+  assert.equal((await f.request({op:'offline-check'})).error,'unavailable');
+  f.ctx.get=name=>name==='ciosOfflineModels' ? {} : undefined;
+  assert.equal((await f.request({op:'status'})).offlineDigest,f.selection.model);
+  f.selection.provider='fixture';
+  assert.equal((await f.request({op:'offline-check'})).available,true);
+  assert.equal(f.calls.length,0);
 });
