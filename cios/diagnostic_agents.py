@@ -42,7 +42,13 @@ def dispatch(request, space_id):
     return reply(request, event, status, result)
 
 
-def dispatch_goal(owner, key, goal, authorized, *, mission_id=None):
+def prepare_dispatch(owner, goal, authorized):
+    route = local_model.selected(owner.user_id)
+    choice = route.infer("diagnostic-route", {"goal": goal}, authorized)
+    return route, choice
+
+
+def dispatch_goal(owner, key, goal, authorized, *, mission_id=None, prepared=None):
     from .diagnostic_goals import available, supported_goal
     roster = active_members().filter(workspace_id=owner.workspace_id)
 
@@ -59,8 +65,7 @@ def dispatch_goal(owner, key, goal, authorized, *, mission_id=None):
     if not builtin_enabled(owner.workspace_id, "digital-key-diagnosis"):
         return 200, {"match": False, "reason": "disabled"}
     try:
-        route = local_model.selected(owner.user_id)
-        capability = route.infer("diagnostic-route", {"goal": goal}, lambda: authorized() and roster.filter(pk=owner.pk).exists())
+        route, capability = prepared or prepare_dispatch(owner, goal, lambda: authorized() and roster.filter(pk=owner.pk).exists())
     except local_model.ModelError as error:
         return error.status, None
     with transaction.atomic():

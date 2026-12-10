@@ -105,3 +105,47 @@ class AgentPluginTests(TestCase):
             self.assertEqual(self.call(0, {"goal":"从数字钥匙日志找超时线索", "requestId":str(uuid4())},
                                        route="/diagnoses/dispatch").json()["reason"], "disabled")
             selected.assert_not_called()
+
+    def test_scheduler_lifecycle_collision_rollback_and_isolation(self):
+        scheduler = dict(id="scenario-scheduler", version="1.0.0")
+        goal = "请做交接核验，同时核对发布变更和测试结果"
+        self.install()
+        self.toggle()
+        self.assertEqual(self.dispatch(goal)["reason"], "holder-changes")
+        self.assertFalse(Mission.objects.exists())
+        self.assertEqual(self.dispatch("请做交接核验，或者核对发布变更和测试结果")["reason"], "coordination")
+        self.assertEqual(self.dispatch("请做交接核验，同时核查天气")["reason"], "incomplete")
+        self.call(0, {"role": "changes"}, route="/release-role")
+        self.call(1, {"role": "tests"}, route="/release-role")
+        self.toggle("no")
+        self.assertEqual(self.dispatch(goal)["reason"], "disabled")
+        self.toggle()
+        self.assertEqual(self.toggle("no", **scheduler).status_code, 200)
+        with patch("cios.local_model.selected") as selected:
+            self.assertEqual(self.dispatch(goal)["reason"], "scheduler-disabled")
+            with patch.object(native_chat, "send_to_host"):
+                chat = UUID(self.call(0, {}, route="/desktop-chats").json()["chat"])
+            self.assertIn("已停用", native_chat.dispatch(chat, uuid4(), "一起做点事", threading.Event()))
+            selected.assert_not_called()
+        self.assertTrue(next(p for p in self.call(2, group=1).json()["plugins"] if p["id"]==scheduler["id"])["enabled"])
+        self.toggle(**scheduler)
+        key = uuid4()
+        item = self.dispatch(goal, key)
+        self.assertEqual(item["id"], self.dispatch(goal, key)["id"])
+        parent = "/missions/" + item["id"]
+        info = self.call(0, route=parent).json()
+        self.assertEqual([b["agent"] for b in info["branches"]], ["handoff-review", "release-check"])
+        self.assertEqual(info["counts"]["pending"], 2)
+        self.assertFalse(AgentStep.objects.exclude(grant=None).exists())
+        for endpoint in (parent, "/missions/" + info["branches"][0]["id"]):
+            for actor, group in ((2, 0), (0, 1)):
+                denied = self.call(actor, group=group, route=endpoint)
+                self.assertEqual((denied.status_code, denied.json()), (404, {"error": "not_found"}))
+                self.assertEqual(AuditEvent.objects.get(pk=denied["X-Audit-ID"]).status, 404)
+        sign = {"reportVersion": info["reportVersion"]}
+        self.assertEqual(self.call(0, sign, route=parent+"/accept-report").status_code, 409)
+        self.assertEqual(self.call(1, sign, route=parent+"/accept-report").status_code, 403)
+        self.assertEqual(self.call(0, {"revision":"1", "summary":"合成", "evidence":"none", "state":"ready"},
+                                   route=parent+"/contribute").status_code, 409)
+        self.assertEqual(self.call(0, {}, route=parent+"/close").status_code, 200)
+        self.assertFalse(Mission.objects.filter(closed=False).exists())

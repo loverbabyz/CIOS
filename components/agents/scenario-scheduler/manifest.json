@@ -1,0 +1,9 @@
+{
+  "apiVersion": "cios.agent/v1",
+  "kind": "Agent",
+  "id": "scenario-scheduler",
+  "version": "1.0.0",
+  "name": "场景调度 Agent",
+  "description": "按自然语言目标选择本空间启用的 Agent，分派工作，汇总各分工的证据供发起人签收。",
+  "runtime": "scenario-scheduler/v1"
+}

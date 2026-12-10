@@ -8,7 +8,7 @@ from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 
-from . import release_checks
+from . import release_checks, scenario_scheduler
 from .api import endpoint, fields, reply
 from .diagnostic_agents import attestation
 from .decisions import decision_view
@@ -52,7 +52,7 @@ def evidence_list(rows):
 
 def for_member(member):
     return Mission.objects.filter(creator__in=active_members().filter(workspace_id=member.workspace_id),
-                                  seats__member=member).select_related("creator__user", "joint_decision")
+                                  seats__member=member).select_related("creator__user", "joint_decision", "scheduled_branch")
 
 
 def brief(mission):
@@ -87,7 +87,7 @@ def collection(request, space_id):
         defaults={"title": title, "created_at": now, "expires_at": now + duration})
     if created:
         MissionSeat.objects.bulk_create([MissionSeat(mission=mission, member_id=m) for m in audience])
-    elif (mission.plan_digest or mission.diagnostic_component_id or ReleaseSheet.objects.filter(seat__mission=mission).exists() or mission.title != title or mission.expires_at - mission.created_at != duration or
+    elif (mission.scheduler_version or mission.plan_digest or mission.diagnostic_component_id or ReleaseSheet.objects.filter(seat__mission=mission).exists() or mission.title != title or mission.expires_at - mission.created_at != duration or
           set(mission.seats.values_list("member_id", flat=True)) != audience):
         return reply(request, "mission.create", 409)
     return reply(request, "mission.create", 201 if created else 200, brief(mission),
@@ -103,6 +103,8 @@ def assemble(mission, member, *, content=True):
     result = {**brief(mission), "isOrganizer": member.pk == mission.creator_id, "participants": []}
     if result["state"] != "open":
         return result
+    if mission.scheduler_version:
+        return scenario_scheduler.project(mission, member, result)
     if mission.plan_digest:
         result["model"] = mission.model_name
     if mission.agent_plugin_id:
@@ -120,7 +122,7 @@ def assemble(mission, member, *, content=True):
     seats = list(rows if content or flow else rows.defer("summary", "proof"))
     decision = getattr(mission, "joint_decision", None)
     shared_seats = set()
-    needs_shared_steps = decision is not None and not mission.diagnostic_component_id
+    needs_shared_steps = (decision is not None or mission.agent_plugin_id is not None) and not mission.diagnostic_component_id
     if needs_shared_steps:
         shared_seats = set(AgentStep.objects.filter(seat__mission=mission, phase="shared", grant__isnull=False,
             source__deleted_at__isnull=True, source__space__owner_id=F("seat__member__user_id")
@@ -215,6 +217,11 @@ def report(request, space_id, item_id):
     if not mission:
         return reply(request, "mission.report", 404)
     result = assemble(mission, member)
+    if hasattr(mission, "scheduled_branch"):
+        result["scheduled"] = True
+        parent = for_member(member).filter(branches__child=mission).first()
+        if parent:
+            result["schedulerParent"] = parent.pk
     add_to_report(mission, member, result)
     return reply(request, "mission.report", 200, result, member_id=member.pk)
 
@@ -230,6 +237,8 @@ ACTION_LABELS = {
 
 
 def next_action(mission, member, info):
+    if mission.scheduler_version:
+        return "review" if info["isOrganizer"] and info["outcome"] == "complete" and not info["receipt"] else None
     mine = next(p["state"] for p in info["participants"] if p["mine"])
     release = info.get("releaseCheck")
     if release:
@@ -237,7 +246,7 @@ def next_action(mission, member, info):
             return "release-authorize"
         if release["stage"] == "gaps" and any(item["kind"] == "tests" for item in release["mine"]):
             return "release-supplement"
-        if info["isOrganizer"] and info["outcome"] == "complete" and not info["receipt"]:
+        if info["isOrganizer"] and info["outcome"] == "complete" and not info["receipt"] and not hasattr(mission, "scheduled_branch"):
             return "review"
         return None
     reason = None
@@ -270,7 +279,7 @@ def next_action(mission, member, info):
             reason = "vote"
         elif info["isOrganizer"] and decision and decision["state"] in ("draft", "changes"):
             reason = "propose"
-        elif info["isOrganizer"] and not decision and not info["receipt"]:
+        elif info["isOrganizer"] and not decision and not info["receipt"] and not hasattr(mission, "scheduled_branch"):
             reason = "review"
     return reason
 
@@ -306,7 +315,7 @@ def change(request, space_id, item_id, action):
             return reply(request, event, 400)
         if member.pk != mission.creator_id:
             return reply(request, event, 403)
-        if not mission.diagnostic_component_id and getattr(mission, "joint_decision", None) is not None:
+        if hasattr(mission, "scheduled_branch") or (not mission.diagnostic_component_id and getattr(mission, "joint_decision", None) is not None):
             return reply(request, event, 409)
         info = assemble(mission, member, content=False)
         if info.get("outcome") != "complete" or info["reportVersion"] != data["reportVersion"]:
@@ -325,8 +334,14 @@ def change(request, space_id, item_id, action):
         if not mission.closed:
             mission.closed = True
             mission.save(update_fields=["closed"])
+            if mission.scheduler_version:
+                branches = Mission.objects.filter(scheduled_branch__parent=mission, closed=False)
+                MissionSeat.withdraw_where(mission__in=branches)
+                branches.update(closed=True)
             MissionSeat.withdraw_where(mission=mission)
         return reply(request, event, 200, {"ok": True}, member_id=member.pk)
+    if mission.scheduler_version:
+        return reply(request, event, 409)
     seat = mission.seats.get(member=member)
     data = fields(request, ("revision",) if action == "withdraw" else ("revision", "state", "summary", "evidence"))
     if not data:

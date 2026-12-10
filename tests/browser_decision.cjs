@@ -20,7 +20,8 @@ async function check() {
   const coverage = process.argv.includes("--coverage");
   const diagnostic = process.argv.includes("--diagnostic");
   const agents = process.argv.includes("--diagnostic-agents");
-  const goal = agents || process.argv.includes("--diagnostic-goal");
+  const scheduler = process.argv.includes("--scheduler");
+  const goal = scheduler || agents || process.argv.includes("--diagnostic-goal");
   const launcher = goal ? "体验自然语言诊断.command" : diagnostic ? "体验企业诊断协作.command" : coverage ? "体验议案漏项补正.command" :
     (parallel ? "体验并行子任务.command" : (action ? "体验议案任务.command" : "体验三人会签.command"));
   const wheelArg = process.argv.indexOf("--wheel");
@@ -54,6 +55,7 @@ async function check() {
       pages.push(page);
     }
     const [alice, bob, chen] = pages;
+    if (scheduler) return await require("./browser_scheduler.cjs")(pages, click);
     if (agents) {
       await require("./browser_diagnostic_agents.cjs")(pages, click);
       return;

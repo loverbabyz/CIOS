@@ -286,12 +286,24 @@ class Mission(models.Model):
     model_digest = models.CharField(max_length=64, blank=True)
     model_name = models.CharField(max_length=430, blank=True)
     diagnostic_component = models.ForeignKey(ComponentVersion, null=True, on_delete=models.PROTECT)
+    scheduler_version = models.CharField(max_length=32, blank=True)
     agent_plugin = models.ForeignKey(WorkspaceAgent, null=True, on_delete=models.PROTECT)
     accepted_version = models.CharField(max_length=64, blank=True)
     accepted_at = models.DateTimeField(null=True)
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["creator", "request_key"], name="unique_mission_request")]
+
+
+class ScheduledBranch(models.Model):
+    parent = models.ForeignKey(Mission, related_name="branches", on_delete=models.CASCADE)
+    child = models.OneToOneField(Mission, related_name="scheduled_branch", on_delete=models.PROTECT)
+    slug = models.CharField(max_length=64)
+    version = models.CharField(max_length=32)
+    name = models.CharField(max_length=64)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["parent", "slug"], name="one_branch_per_agent")]
 
 
 class DiagnosticRetest(models.Model):

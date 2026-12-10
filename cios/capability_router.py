@@ -1,7 +1,7 @@
 """Enterprise goal routing. A capability owns its eligibility rules, dispatch and receipt."""
 from django.conf import settings
 
-from . import agent_plugins, diagnostic_agents, diagnostic_goals, release_checks
+from . import agent_plugins, diagnostic_agents, diagnostic_goals, release_checks, scenario_scheduler
 from .api import endpoint, fields, reply
 from .local_model import valid
 from .models import Mission, ReleaseSheet, WorkspaceAgent
@@ -10,6 +10,7 @@ from .sharing import active_members, identifier
 
 class DigitalKey:
     slug = "digital-key-diagnosis"
+    prepare = staticmethod(diagnostic_agents.prepare_dispatch)
     matches = staticmethod(diagnostic_goals.supported_goal)
     dispatch = staticmethod(diagnostic_agents.dispatch_goal)
 
@@ -33,7 +34,10 @@ class ReleaseCheck:
 
 
 CAPABILITIES = (DigitalKey, ReleaseCheck)
-REASONS = {"unsupported": "当前没有匹配的已登记工具。", "ambiguous": "目标同时匹配多个 Agent，请明确目标。",
+REASONS = {"scheduler-disabled": "本空间的场景调度 Agent 已停用，请由空间创建者在「Agent 插件」启用。",
+           "coordination": "请明确本次要并行执行的分工；有前置条件的任务可在前一项完成后单独发起。",
+           "incomplete": "部分分工没有匹配的 Agent，请补充或改写目标。",
+           "unsupported": "当前没有匹配的已登记工具。", "ambiguous": "目标同时匹配多个 Agent，请明确目标。",
            "disabled": "匹配的 Agent 已停用，请在本空间的「Agent 插件」核对启用状态。",
            "plugin-members": "当前已加入空间的成员不足以承担此 Agent 声明的全部分工。",
            "unavailable": "请先在企业域登记 Digital Key。", "no-analyst": "当前空间缺少有 Digital Key 调用许可的分析员。",
@@ -64,9 +68,14 @@ def schedule(owner, key, goal, authorized, *, mission_id=None, preferred=None):
     """Return None only when the caller may offer open-ended collaboration for an unmatched goal."""
     if not authorized() or not active_members().filter(pk=owner.pk).exists():
         return 404, None
+    scheduler = (agent_plugins.SCHEDULER_ID, agent_plugins.SCHEDULER["version"])
+    if preferred == scheduler:
+        preferred = None
     previous = Mission.objects.filter(creator=owner, request_key=key).first()
     if previous:
-        if previous.agent_plugin_id:
+        if previous.scheduler_version:
+            identity = (agent_plugins.SCHEDULER_ID, previous.scheduler_version)
+        elif previous.agent_plugin_id:
             identity = (previous.agent_plugin.slug, previous.agent_plugin.version)
         elif hasattr(previous, "agent_flow"):
             identity = (DigitalKey.slug, agent_plugins.BUILTINS[DigitalKey.slug][0])
@@ -75,16 +84,17 @@ def schedule(owner, key, goal, authorized, *, mission_id=None, preferred=None):
         else:
             return 409, None
         return (200, previous) if previous.title == goal and preferred in (None, identity) else (409, None)
+    if preferred is None:
+        return scenario_scheduler.run(owner, key, goal, authorized, mission_id, route)
     options = route(goal, owner.workspace_id, preferred)
-    if not options:
-        return None
-    if len(options) > 1:
-        return 200, {"reason": "ambiguous", "matches": [cap.row.manifest["name"] if isinstance(cap, agent_plugins.InstalledAgent)
-                     else agent_plugins.BUILTINS[cap.slug][1] for cap in options]}
-    return options[0].dispatch(owner, key, goal, authorized, mission_id=mission_id)
+    if options:
+        return options[0].dispatch(owner, key, goal, authorized, mission_id=mission_id)
+    return 200, {"reason": "unsupported"}
 
 
 def plan(mission):
+    if mission.scheduler_version:
+        return [f"{branch.name} · {branch.child.title}" for branch in mission.branches.select_related("child").order_by("pk")]
     if mission.agent_plugin_id:
         package = mission.agent_plugin
         return [f'{package.manifest["name"]} · {package.version}', *[s["task"] for s in package.manifest["steps"]]]
@@ -112,5 +122,5 @@ def dispatch(request, space_id):
     if item and item.get("reason") in REASONS:
         item = {**item, "message": REASONS[item["reason"]]}
         if item.get("matches"):
-            item["message"] += " 匹配项：" + "、".join(item["matches"])
+            item["message"] += " " + "、".join(item["matches"])
     return reply(request, "capability.dispatch", status, item)

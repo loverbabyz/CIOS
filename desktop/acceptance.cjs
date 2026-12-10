@@ -292,6 +292,13 @@ async function shareDraft(g) {
   await until(()=>g.run(()=>!document.querySelector('dialog').open),'本人分享未返回');
 }
 
+async function receipt(g,role='reviewer') {
+  await g.click('刷新报告');
+  await g.click('已验收 · synthetic-'+role);
+  await g.wait('报告版本 ');
+  return (await g.text()).match(/报告版本 [0-9a-f]{64}/)[0];
+}
+
 async function exerciseAgentPlugin(app,page,receipt) {
   const goal='请为两份合成物资清单做交接核验。';
   let reviewer=await seat(app,page,'企业 · 复核人');
@@ -394,6 +401,82 @@ async function releaseCheck(app,page,goal,stopAtGap=false) {
 }
 
 // Use the same two synthetic seats and missing change to compare the existing manual path.
+async function exerciseScheduler(app,page,receipt) {
+  const goal='请核对本轮发布变更和测试结果，同时从手机钥匙连接日志中找出超时线索。';
+  const branch=async (g,name)=>{
+    await openReport(g,goal);
+    await g.wait('跨 Agent 分工与证据');
+    await until(()=>g.run(text=>{
+      const row=[...document.querySelectorAll('.row')].find(r=>r.innerText.includes(text) &&
+        [...r.querySelectorAll('button')].some(b=>b.textContent==='查看分工与证据'));
+      const btn=row?.querySelector('button');
+      if(btn)btn.click();
+      return Boolean(btn);
+    },name),'缺少分工入口 '+name);
+    await g.wait('返回跨 Agent 总报告');
+  };
+  let reviewer=await seat(app,page,'企业 · 复核人');
+  await reviewer.click('工作台首页');
+  await nativeGoal(page,reviewer,goal,'跨 Agent 分工已完成 0 / 2 项');
+  reviewer=await seat(app,page,'企业 · 复核人');
+  await branch(reviewer,'发布核对');
+  await reviewer.click('授权发布变更清单');
+  await reviewer.click('授权并核对');
+  await reviewer.wait('更换发布变更清单');
+  let analyst=await seat(app,page,'企业 · 分析员');
+  await branch(analyst,'Digital Key');
+  await analyst.click('选择日志并授权');
+  await prepareInput(analyst,fs.readFileSync(path.join(__dirname,'../components/digital-key/example.jsonl'),'utf8').trimEnd());
+  await analyst.click('同意分析并交付摘要');
+  await analyst.wait('DKRA-IOS-001（L1）');
+  await branch(analyst,'发布核对');
+  await analyst.click('授权测试结果清单');
+  await analyst.click('授权并核对');
+  await analyst.wait('CHG-102 · 缺少测试记录');
+  await analyst.click('返回跨 Agent 总报告');
+  await analyst.wait('缺失或未通过 1 项');
+  reviewer=await seat(app,page,'企业 · 复核人');
+  await openReport(reviewer,goal);
+  await reviewer.wait('验证 Agent 已独立复算日志证据');
+  assert.doesNotMatch(await reviewer.text(),/验收这份报告/);
+  analyst=await seat(app,page,'企业 · 分析员');
+  await branch(analyst,'发布核对');
+  await analyst.click('补充测试结果');
+  await analyst.click('授权并核对');
+  await analyst.wait('CHG-102 · 通过');
+  reviewer=await seat(app,page,'企业 · 复核人');
+  await openReport(reviewer,goal);
+  await reviewer.wait('缺失或未通过 0 项');
+  await reviewer.click('验收这份报告');
+  await reviewer.click('确认验收');
+  const version=await receipt(reviewer);
+  analyst=await seat(app,page,'企业 · 分析员');
+  await openReport(analyst,goal);
+  assert.equal(await receipt(analyst),version);
+  reviewer=await seat(app,page,'企业 · 复核人');
+  await reviewer.click('Agent 插件');
+  const toggle=async label=>until(()=>reviewer.run(label=>{
+    const row=[...document.querySelectorAll('.row')].find(r=>r.innerText.includes('scenario-scheduler'));
+    const btn=row && [...row.querySelectorAll('button')].find(b=>b.textContent===label);
+    if(btn)btn.click();
+    return Boolean(btn);
+  },label),'调度插件未显示'+label);
+  await toggle('停用');
+  await reviewer.wait('已停止接收新目标');
+  await reviewer.click('工作台首页');
+  await reviewer.wait('分发协作目标');
+  await reviewer.run(goal=>{document.querySelector('.desk-composer input').value=goal;},goal);
+  await reviewer.click('分发协作目标');
+  await reviewer.wait('本空间的场景调度 Agent 已停用');
+  await openReport(reviewer,goal);
+  assert.equal(await receipt(reviewer),version);
+  await reviewer.click('Agent 插件');
+  await toggle('启用');
+  await reviewer.wait('已启用，可从工作台或原生对话派发目标');
+  console.log('跨 Agent 原生对话通过：两条分工、逐项授权、真实日志复算、缺项补正、双方同版签收及调度插件独立启停。');
+  return {goal,version};
+}
+
 async function manualReleaseBaseline(app,page) {
   const title='合成发布核对 · 手工对照';
   const started=Date.now();
@@ -453,6 +536,21 @@ async function main() {
     assert.match(await reviewer.text(),/登录你的空间/);
     await page.keyboard.press('Escape');
     await login(reviewer,state,'reviewer');
+    if(process.argv.includes('--scheduler-only')) {
+      await registerReleaseRole(reviewer,'changes');
+      const analyst=await seat(app,page,'企业 · 分析员');
+      await login(analyst,state,'analyst');
+      await registerReleaseRole(analyst,'tests');
+      const scheduled=await exerciseScheduler(app,page,receipt);
+      await stop(app);app=null;
+      app=await launch();page=await panel(app);
+      reviewer=await seat(app,page,'企业 · 复核人');
+      await login(reviewer,state,'reviewer');
+      await openReport(reviewer,scheduled.goal);
+      assert.equal(await receipt(reviewer),scheduled.version);
+      console.log('独立配置重启后已回读相同总回执。');
+      return;
+    }
     await checkWorkbenchAppearance(app,page,reviewer);
     await reviewer.click('我的能力');
     await reviewer.wait('获准使用的组件');
@@ -482,17 +580,12 @@ async function main() {
     assert.doesNotMatch(report,/synthetic-session|connect_timeout/);
     await reviewer.click('验收这份报告');
     await reviewer.click('确认验收');
-    const receipt=async (g,role='reviewer')=>{
-      await g.click('刷新报告');
-      await g.click('已验收 · synthetic-'+role);
-      await g.wait('报告版本 ');
-      return (await g.text()).match(/报告版本 [0-9a-f]{64}/)[0];
-    };
     const version=await receipt(reviewer);
     await seat(app,page,'企业 · 分析员');
     assert.equal(await receipt(analyst),version);
     await releaseCheck(app,page,'核对本次合成发布的变更和测试结果，告诉我哪项缺验证。');
     await exerciseAgentPlugin(app,page,receipt);
+    const scheduled=await exerciseScheduler(app,page,receipt);
     if (process.argv.includes('--compare-manual')) await manualReleaseBaseline(app,page);
     let family=await seat(app,page,'家庭 · 成员一');
     await login(family,state,'alice');
@@ -562,6 +655,8 @@ async function main() {
     await openReport(restored,diagnosis);
     assert.equal(await receipt(restored),version);
     assert.equal(await restored.run(()=>location.hash),hash);
+    await openReport(restored,scheduled.goal);
+    assert.equal(await receipt(restored),scheduled.version);
     const restoredFamily=await seat(app,page,'家庭 · 成员一');
     await login(restoredFamily,state,'alice');
     await openReport(restoredFamily,goal);

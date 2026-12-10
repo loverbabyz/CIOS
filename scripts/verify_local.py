@@ -37,6 +37,7 @@ def main():
                          [str(ROOT / "体验自然语言诊断.command"), "--wheel", current, "--verify"],
                          ["node", "tests/browser_decision.cjs", "--diagnostic-goal", "--wheel", current],
                          ["node", "tests/browser_decision.cjs", "--diagnostic-agents", "--wheel", current],
+                         ["node", "tests/browser_decision.cjs", "--scheduler", "--wheel", current],
                          [python, "tests/smoke_agent_recovery.py"]])
     with tempfile.TemporaryDirectory(prefix="cios-release-check-") as state:
         env = dict(os.environ, CIOS_STATE_DIR=state, CIOS_SECRET_KEY=secrets.token_urlsafe(40),

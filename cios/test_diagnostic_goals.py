@@ -124,6 +124,45 @@ class DiagnosticGoalsTests(TestCase):
         self.assertEqual(info()["diagnosis"]["agents"]["status"], "unavailable")
         self.post(1, auth, retry, 409)
 
+    def test_scheduler_receipt_tracks_grants_and_shared_audience(self):
+        from .release_checks import CONSENT
+        goal = "核对发布变更和测试结果，同时诊断手机钥匙连接超时"
+        self.post(0, self.team + "/release-role", {"role": "changes"}, 200)
+        self.post(2, self.team + "/release-role", {"role": "tests"}, 200)
+        permit = InvocationPermit.objects.create(user=self.spaces[1].owner, component=self.component)
+        with patch("cios.local_model.infer", return_value="analyze-events"):
+            root = self.post(0, self.team + "/capabilities/dispatch", {"goal":goal, "requestId":str(uuid4())}, 201)
+        base = self.team + "/missions/"
+        path = base + root["id"]
+        info = lambda: self.clients[0].get(path).json()
+        initial = info()
+        release, diagnosis = [base + b["id"] for b in initial["branches"]]
+        for actor, private in ((1, release), (2, diagnosis)):
+            for url in (path, private):
+                denied = self.clients[actor].get(url)
+                self.assertEqual((denied.status_code, denied.json()), (404, {"error":"not_found"}))
+        self.assertNotIn("schedulerParent", self.clients[2].get(release).json())
+        for actor, kind, sample in ((0, "changes", "changes"), (2, "tests", "supplement")):
+            self.post(actor, release + "/release/authorize",
+                      {"revision":"1", "source":"sample:"+sample, "kind":kind, "consent":CONSENT}, 200)
+        output = {"logSha256":hashlib.sha256(dkra.sample_text("synthetic-ble").encode()).hexdigest(),
+                  "lineCount":2, "eventCount":2, "sessionCount":1, "evidenceLines":["L1", "L2"],
+                  "candidateRules":[{"id":"DKRA-IOS-001", "level":"L1"}]}
+        with patch("cios.runtime.run_module", return_value=output):
+            self.post(1, diagnosis + "/diagnosis/authorize", dict(self.grant, consent=diagnostic_agents.CONSENT), 201)
+        self.post(0, path + "/accept-report", {"reportVersion":initial["reportVersion"]}, 409)
+        for child in (release, diagnosis):
+            child_version = self.clients[0].get(child).json()["reportVersion"]
+            self.post(0, child + "/accept-report", {"reportVersion":child_version}, 409)
+        signed = self.post(0, path + "/accept-report", {"reportVersion":info()["reportVersion"]}, 200)
+        self.assertEqual(signed, info()["receipt"])
+        self.assertNotIn(output["logSha256"], str(info()))
+        permit.revoked_at = timezone.now()
+        permit.save()
+        self.assertIsNone(info()["receipt"])
+        self.assertEqual(info()["counts"]["unavailable"], 1)
+        self.post(0, path + "/accept-report", {"reportVersion":signed["version"]}, 409)
+
     def test_verifier_checks_original_even_when_identical_outputs_agree(self):
         src = dkra.sample_text("synthetic-ble")
         good = {"logSha256": hashlib.sha256(src.encode()).hexdigest(), "lineCount": 2, "eventCount": 2,

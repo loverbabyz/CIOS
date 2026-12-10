@@ -16,7 +16,10 @@ from .sharing import active_members
 
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "components/agents/handoff-review/manifest.json"
+SCHEDULER = json.loads((EXAMPLE.parents[1] / "scenario-scheduler/manifest.json").read_text())
+SCHEDULER_ID = SCHEDULER["id"]
 BUILTINS = {
+    SCHEDULER_ID: (SCHEDULER["version"], SCHEDULER["name"], SCHEDULER["description"]),
     "digital-key-diagnosis": ("0.5.0", "Digital Key 诊断", "分发、分析与验证角色协作，分析员授权日志后调用 Digital Key。"),
     "release-check": ("1.0", "发布核对", "按成员职责收集两份清单，对照变更编号与测试状态。"),
 }
@@ -52,7 +55,7 @@ def describe(workspace):
     state = {(row.slug, row.version): row.enabled for row in rows}
     result = [{"id": slug, "version": version, "name": name, "description": description, "builtin": True,
                "enabled": state.get((slug, version), True)} for slug, (version, name, description) in BUILTINS.items()
-              if settings.ENTERPRISE]
+              if settings.ENTERPRISE or slug == SCHEDULER_ID]
     result.extend({**row.manifest, "enabled": row.enabled, "builtin": False} for row in rows if row.slug not in BUILTINS)
     return result
 
@@ -87,7 +90,7 @@ def catalog(request, space_id):
         return reply(request, "agent.plugin.toggle", 400, member_id=member.pk)
     slug, version = data["id"], data["version"]
     rows = WorkspaceAgent.objects.filter(workspace_id=space_id, slug=slug)
-    if slug in BUILTINS and settings.ENTERPRISE and version == BUILTINS[slug][0]:
+    if slug in BUILTINS and (settings.ENTERPRISE or slug == SCHEDULER_ID) and version == BUILTINS[slug][0]:
         row, _ = rows.get_or_create(version=version, defaults={"workspace_id": space_id, "slug": slug, "manifest": {}})
     else:
         row = rows.filter(version=version).first()

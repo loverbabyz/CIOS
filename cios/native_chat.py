@@ -14,11 +14,11 @@ from django.core.cache import cache
 from django.db import transaction
 from django.utils import timezone
 
-from . import capability_router, local_model
+from . import capability_router, local_model, scenario_scheduler
 from .api import endpoint, fields, reply
 from .host_model import send as send_to_host
 from .missions import ACTION_LABELS, assemble, for_member, next_action
-from .models import AuditEvent, Mission
+from .models import AuditEvent, Mission, MissionSeat
 from .planning import assign_steps
 from .sharing import active_members, identifier
 
@@ -68,6 +68,9 @@ def progress_summary(mission, member):
     counts = info["counts"]
     result = [f"已完成 {counts['ready']} / {sum(counts.values())} 个席位，待提交 {counts['pending']}，"
               f"有阻碍 {counts['blocked']}，已失效 {counts['unavailable']}。"]
+    if mission.scheduler_version:
+        result = [f"跨 Agent 分工已完成 {counts['ready']} / {sum(counts.values())} 项。"]
+        result.extend(f"{b['name']} · {b.get('evidence', '请在分工报告查看进度')}" for b in info["branches"])
     if mission.plan_digest:
         phases = Counter(row.get("phase") for row in info["participants"])
         labels = {"pending": "待授权", "approved": "已授权", "running": "执行中", "done": "待本人复核",
@@ -83,6 +86,8 @@ def progress_summary(mission, member):
     if receipt:
         label = "会签版本" if "reviewers" in receipt else "签收版本"
         result.append(f"当前{label} {receipt['version']}")
+    elif hasattr(mission, "scheduled_branch"):
+        result.append("本项由发起人在跨 Agent 总报告统一签收。")
     else:
         result.append("当前没有有效签收回执。")
     action = next_action(mission, member, info)
@@ -121,6 +126,8 @@ def dispatch(chat, message, goal, cancelled):
         if mission.title != goal:
             return record(409, "消息已用于另一个目标，请重新发送。")
         count = mission.seats.count()
+        if mission.scheduler_version:
+            count = MissionSeat.objects.filter(mission__scheduled_branch__parent=mission).values("member_id").distinct().count()
         plan = capability_router.plan(mission)
         if plan is None:
             # Only newly assigned tasks may enter chat; even on replay never read grants or results.
@@ -157,19 +164,22 @@ def dispatch(chat, message, goal, cancelled):
             return receipt(item, status)
         reason = item.get("reason") if item else None
         message = capability_router.REASONS.get(reason, expired if status == 404 else "目标暂未发布，请稍后重试。")
-        if reason == "ambiguous":
-            message += " 匹配项：" + "、".join(item["matches"])
+        if item and item.get("matches"):
+            message += " " + "、".join(item["matches"])
         return record(status, message)
+    def may_plan():
+        return authorized() and scenario_scheduler.enabled(owner.workspace_id)
+
     seats = participants()
     if len(seats) < 2:
         return record(409, "协作空间还需要一位已加入的成员。")
     try:
         route = local_model.selected(owner.user_id)
-        steps = route.infer("plan", {"goal": goal, "members": len(seats)}, authorized)
+        steps = route.infer("plan", {"goal": goal, "members": len(seats)}, may_plan)
     except local_model.ModelError as error:
         return record(error.status, "模型选择或授权已变化，请核对基座模型及工作台首页的「协作模型授权」。" if error.status == 409 else "模型暂时无法完成拆解，请在基座的「设置 → 模型」核对后重试。")
     with transaction.atomic():
-        if not authorized() or not route.choice_active() or participants() != seats:
+        if not may_plan() or not route.choice_active() or participants() != seats:
             return record(409, "登录、成员或发送状态已变化，请从工作台重新发起。")
         if item := for_member(owner).filter(pk=target).first():
             return receipt(item, 200) if item.request_key == key else record(409, "本对话已关联一个目标。")

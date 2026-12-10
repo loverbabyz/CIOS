@@ -118,11 +118,11 @@ async function newGoal(g, withModel = false, initialGoal = "") {
 }
 function diagnosisForm(getGroup, allTools = false) {
   const goal = input(160);
-  goal.placeholder = allTools ? "例如：核对发布变更和测试结果，告诉我哪项缺验证。" : "请从手机钥匙的连接日志中找出超时线索。";
+  goal.placeholder = allTools ? "例如：核对发布变更和测试结果，同时从手机钥匙连接日志中找出超时线索。" : "请从手机钥匙的连接日志中找出超时线索。";
   let operation;
   return form(allTools ? "分发协作目标" : "提交诊断目标", async () => {
     const group = getGroup(), text = goal.value.trim(), view = renderId;
-    if (!group || !text) throw Error("请选择协作空间并填写诊断目标。");
+    if (!group || !text) throw Error("请选择协作空间并填写目标。");
     if (!operation || operation.group !== group.id || operation.text !== text)
       operation = {group: group.id, text, requestId: crypto.randomUUID()};
     announce("分发 Agent 正在匹配工具和有调用许可的成员…");
@@ -721,6 +721,7 @@ async function reportView(g, m, ticket) {
   const path = goalPath(g, m), key = "mission/" + g + "/" + m;
   const report = await api(path);
   const block = section(report.title);
+  if (report.schedulerParent) block.append(button("返回跨 Agent 总报告", () => navigate("mission/" + g + "/" + report.schedulerParent)));
   if (report.agentPlugin) block.append(row(report.agentPlugin.name, report.agentPlugin.id + " · " + report.agentPlugin.version));
   if (document.body.dataset.nativeChat) {
     block.append(button("在对话中查看进度", () => openNativeChat(g, {mission: m})),
@@ -734,6 +735,17 @@ async function reportView(g, m, ticket) {
     element("h3", report.diagnosis && report.outcome === "blocked" ? "等待补充日志" : outcomeLabels[report.outcome]),
     element("p", "已完成 " + report.counts.ready + (report.diagnosis ? " · 待补证 " : " · 有阻碍 ") +
       report.counts.blocked + " · 待提交 " + report.counts.pending + " · 已失效 " + report.counts.unavailable));
+  if (report.branches) {
+    const panel = section("跨 Agent 分工与证据");
+    for (const branch of report.branches) {
+      const item = row(branch.name + " · " + branch.version, branch.goal || "分工已失效");
+      item.append(element("p", [...(branch.members || []), outcomeLabels[branch.state] || "已失效"].join(" · ")));
+      if (branch.evidence) item.append(element("p", branch.evidence));
+      if (branch.id) item.append(button("查看分工与证据", () => navigate("mission/" + g + "/" + branch.id)));
+      panel.append(item);
+    }
+    block.append(panel);
+  }
   const mine = report.participants.find(p => p.mine);
   const canReturn = report.model && report.isOrganizer && !report.receipt &&
     report.participants.every(p => p.phase && p.phase !== "pending");
@@ -752,7 +764,7 @@ async function reportView(g, m, ticket) {
       row("复核人 · " + report.organizer, report.receipt ? "已签收" : verified ? "等待签收" : "等待验证通过"));
     block.append(panel);
   }
-  if (mine.background && ["approved", "running"].includes(mine.phase)) {
+  if (mine?.background && ["approved", "running"].includes(mine.phase)) {
     const delay = report.participants.some(p => p.phase === "pending") ? 15000 : 2500;
     const refresh = () => {
       if (ticket !== renderId || document.hidden || route() !== key) return;
@@ -788,7 +800,7 @@ async function reportView(g, m, ticket) {
     block.append(item);
   }
   if (report.releaseCheck) block.append(releasePanel(report, path, key, mine));
-  const controls = report.diagnosis || report.releaseCheck ? actions() : report.model ? modelControls(report, path, key, mine) : actions(button("提交我的进展", () => contribute(report, path, key, mine.revision), "primary"));
+  const controls = report.branches || report.diagnosis || report.releaseCheck ? actions() : report.model ? modelControls(report, path, key, mine) : actions(button("提交我的进展", () => contribute(report, path, key, mine.revision), "primary"));
   if (report.diagnosis && !report.isOrganizer) {
     if (mine.state === "pending" || mine.recheckRequest) {
       const {components} = await api("/api/components");
@@ -804,7 +816,8 @@ async function reportView(g, m, ticket) {
       element("p", localDate(report.receipt.acceptedAt) + " · 报告版本 " + report.receipt.version));
     block.append(receipt);
   } else if (!report.decision && report.outcome === "complete" && report.isOrganizer) {
-    controls.append(button("验收这份报告", () => modal("验收当前版本", form("确认验收", async () => {
+    if (report.scheduled) controls.append(element("p", "本项已完成，由发起人在跨 Agent 总报告统一签收。"));
+    else controls.append(button("验收这份报告", () => modal("验收当前版本", form("确认验收", async () => {
       try {
         await api(path + "/accept-report", {reportVersion: report.reportVersion});
         await finish(key, "已生成本版验收回执。");
@@ -812,12 +825,12 @@ async function reportView(g, m, ticket) {
         if (err.status !== 409) throw err;
         await finish(key, "报告已变化，请重新阅读后验收。");
       }
-    }, element("p", "你已核对参与者的陈述和附带的运行证据。此后贡献或授权变化时，回执会失效。")))));
+    }, element("p", report.branches ? "请核对每项分工的证据。任一分工撤回授权或更新结果，都需要重新签收。" : "你已核对参与者的陈述和附带的运行证据。此后贡献或授权变化时，回执会失效。")))));
     if (report.diagnosis) controls.append(button("退回补充日志", () => requestDiagnosticRecheck(report, path, key)));
   }
   if (report.decision || (report.diagnosis && report.isOrganizer && report.receipt)) block.append(jointPanel(report, path, key));
   if (report.retest || report.retestAction) block.append(retestPanel(report, g, m));
-  const mayWithdraw = report.releaseCheck ? report.releaseCheck.mine.some(sheet => sheet.authorized) : report.diagnosis ? !report.isOrganizer : mine.state !== "pending" || (mine.phase && mine.phase !== "pending");
+  const mayWithdraw = report.branches ? false : report.releaseCheck ? report.releaseCheck.mine.some(sheet => sheet.authorized) : report.diagnosis ? !report.isOrganizer : mine.state !== "pending" || (mine.phase && mine.phase !== "pending");
   if (mayWithdraw) controls.append(button(report.model || report.diagnosis || report.releaseCheck ? "撤回我的授权" : "撤回我的贡献", () => modal("撤回我的贡献",
     form("确认撤回", async () => {
       await api(path + "/withdraw", {revision: mine.revision});
@@ -826,7 +839,7 @@ async function reportView(g, m, ticket) {
   if (report.isOrganizer) controls.append(button("关闭目标", () => modal("关闭协作目标", form("确认关闭目标", async () => {
     await api(path + "/close", {});
     await finish(key, "目标已关闭。");
-  }, element("p", "关闭后，所有参与者的贡献将被清除。")))));
+  }, element("p", report.branches ? "关闭总目标会同时关闭所有分工并撤回其贡献。" : "关闭后，所有参与者的贡献将被清除。")))));
   block.append(controls);
   return block;
 }
@@ -1034,9 +1047,10 @@ async function pluginsView() {
       const controls = [];
       if (p.enabled) controls.push(button("发起目标", () => {
         const goal = input(160);
-        goal.value = p.triggers?.[0] || (p.id === "release-check" ? "核对发布变更和测试结果" : "从数字钥匙连接日志找出超时线索");
+        if (p.id === "scenario-scheduler") goal.placeholder = "请描述要协作完成的目标";
+        else goal.value = p.triggers?.[0] || (p.id === "release-check" ? "核对发布变更和测试结果" : "从数字钥匙连接日志找出超时线索");
         const requestId = crypto.randomUUID();
-        modal("交给 Agent 调度器", form("分发协作目标", async () => {
+        modal(p.name, form("分发协作目标", async () => {
           const reply = await api(groupPath(group) + "/capabilities/dispatch", {goal: goal.value.trim(), requestId,
             agentId: p.id, agentVersion: p.version});
           if (!reply.id) return announce(reply.message || "未能派发目标。");
