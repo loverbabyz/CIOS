@@ -31,7 +31,7 @@ urlpatterns = [
     *[path(f"api/groups/<uuid:space_id>/missions/<uuid:item_id>/decision/{op}", decisions.change,
            {"operation": op}) for op in ("propose", "vote")],
     path("workbench/", web.home, {"workbench": True}),
-    path("workbench/style.css", web.asset, {"name": "style.css", "mime": "text/css"}),
+    path("workbench/style.css", web.asset, {"name": "workbench.css", "mime": "text/css"}),
     path("workbench/session.js", web.asset, {"name": "session.js", "mime": "text/javascript"}),
     path("workbench/app.js", web.asset, {"name": "workbench.js", "mime": "text/javascript"}),
     path("workbench/cases.js", web.asset, {"name": "cases.js", "mime": "text/javascript"}),

@@ -20,7 +20,16 @@ module.exports = async function workbench(alice, bob, peer, origin, restart) {
   }
   await click(alice, "我的能力");
   await click(alice, "保存私人输入");
-  await alice.getByLabel("私人输入（请使用合成资料）").fill("synthetic-private-input\nsecond synthetic line");
+  const draft = alice.getByLabel("私人输入（请使用合成资料）");
+  const text = "synthetic-private-input\nsecond synthetic line";
+  await draft.fill(text);
+  // A standalone workbench follows the OS with the form and unsaved input still in place.
+  for (const [colorScheme, background] of [["dark", "rgb(35, 35, 36)"], ["light", "rgb(255, 255, 255)"]]) {
+    await alice.emulateMedia({colorScheme});
+    assert.equal(await draft.evaluate(field => getComputedStyle(field).backgroundColor), background);
+    assert.equal(await draft.inputValue(), text);
+  }
+  await alice.emulateMedia({colorScheme: null});
   await click(alice, "保存到我的空间");
   await alice.getByText("已保存，可以选择组件运行。").waitFor();
   await click(alice, "运行组件");

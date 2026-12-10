@@ -2,15 +2,33 @@
 window.__ModuleLoader__.load({id:'cios-workbench',factory:require=>{
   const React=require('react');
   const h=React.createElement;
+  const {Button,SegmentedControl,IconWorkspaceTreeOutlineRegular}=require('@deepseek-ai/dsh-client-ui-primitives');
   const names={enterprise:'企业',family:'家庭'};
   const members={enterprise:['复核人','分析员'],family:['成员一','成员二']};
+  const seats=Object.keys(names).flatMap(domain=>members[domain].map((label,seat)=>({
+    domain,seat,value:domain+seat,label:names[domain]+' · '+label
+  })));
+  // Guest documents have their own cascade. Only transfer presentation values to our local pages.
+  const colors=['bg-base','bg-layer-1','bg-module-platform','label-primary','label-secondary',
+    'label-primary-foreground','button-primary-fill','button-primary-hover','border-l3','border-l4',
+    'interactive-bg-hover','interactive-bg-active','state-business-primary'];
+  function guestTheme() {
+    const source=getComputedStyle(document.body),style=document.createElement('span').style;
+    style.colorScheme=document.body.hasAttribute('data-ds-dark-theme')?'dark':'light';
+    style.fontFamily=source.fontFamily;
+    for(const name of colors) {
+      const token='--dsw-alias-'+name,value=source.getPropertyValue(token).trim();
+      if(CSS.supports('color',value))style.setProperty(token,value);
+    }
+    return ':root.cios-workbench {'+style.cssText+'}';
+  }
   let openSession, lastSeat;
-  function Guest({domain,seat,active}) {
+  function Guest({domain,seat}) {
     const holder=React.useRef(null);
     const [error,setError]=React.useState('');
     const [attempt,retry]=React.useState(0);
     React.useEffect(()=>{
-      let disposed=false, reservation, element;
+      let disposed=false, reservation, element, observer;
       const bridge=window.dshDesktop?.browser;
       const target=holder.current;
       async function mount() {
@@ -28,6 +46,22 @@ window.__ModuleLoader__.load({id:'cios-workbench',factory:require=>{
         element.setAttribute('partition',held.partition);
         element.setAttribute('src','about:blank#'+held.lease);
         element.style.cssText='display:flex;width:100%;height:100%;flex:1';
+        let sheet, revision=0;
+        async function applyTheme() {
+          const version=++revision, destination=new URL(element.getURL());
+          if(destination.origin!==url.origin || !['/workbench/','/'].includes(destination.pathname))return;
+          const next=await element.insertCSS(guestTheme());
+          if(disposed)return;
+          if(version!==revision){await element.removeInsertedCSS(next);return;}
+          const previous=sheet;
+          sheet=next;
+          if(previous)await element.removeInsertedCSS(previous);
+        }
+        // A guest can navigate or be released while Electron is applying the stylesheet.
+        const syncTheme=()=>applyTheme().catch(()=>{});
+        observer=new MutationObserver(syncTheme);
+        observer.observe(document.body,{attributes:true,attributeFilter:['style','class','data-ds-dark-theme']});
+        element.addEventListener('dom-ready',()=>{sheet=undefined;syncTheme();});
         element.addEventListener('did-navigate-in-page',async event=>{
           if(disposed || !event.isMainFrame)return;
           const next=new URL(event.url);
@@ -53,11 +87,11 @@ window.__ModuleLoader__.load({id:'cios-workbench',factory:require=>{
       }
       setError('');
       mount().catch(err=>{if(!disposed)setError(err.message);});
-      return ()=>{disposed=true;
+      return ()=>{disposed=true;observer?.disconnect();
         if(element)element.remove();if(reservation)bridge.release(reservation.lease).catch(()=>{});};
     },[domain,seat,attempt]);
-    return h('div',{style:{display:active?'flex':'none',flex:1,minHeight:0},ref:holder},
-      error&&h('div',{role:'alert'},error,' ',h('button',{onClick:()=>retry(x=>x+1)},'重试')));
+    return h('div',{style:{display:'flex',flex:1,minHeight:0},ref:holder},
+      error&&h('div',{role:'alert',style:{padding:16}},error,' ',h(Button,{variant:'outline',size:'sm',onClick:()=>retry(x=>x+1)},'重试')));
   }
   function Panel() {
     const [tabs,setTabs]=React.useState([]);
@@ -74,20 +108,22 @@ window.__ModuleLoader__.load({id:'cios-workbench',factory:require=>{
       setTabs(old=>old.some(t=>t.domain===domain && t.seat===seat)?old:[...old,{domain,seat}]);
       setCurrent(domain+seat);
     }
-    return h('section',{'aria-label':'CIOS 协作工作台',style:{height:'100%',width:'100%',display:'flex',flexDirection:'column',minHeight:0}},
-      h('nav',{'aria-label':'成员工作台',style:{display:'flex',alignItems:'center',flexWrap:'wrap',gap:8,padding:'8px 14px',borderBottom:'1px solid #87918b55'}},
-        ...Object.keys(names).flatMap(domain=>members[domain].map((label,seat)=>
-          h('button',{key:domain+seat,'aria-pressed':current===domain+seat,onClick:()=>select(domain,seat),
-            style:{cursor:'pointer',padding:'5px 9px',borderRadius:5,fontWeight:current===domain+seat?700:400,
-              background:current===domain+seat?'#256a52':'transparent',color:current===domain+seat?'white':'inherit'}},names[domain]+' · '+label)))),
-      ...tabs.map(t=>h(Guest,{key:t.domain+t.seat,...t,active:current===t.domain+t.seat})));
+    return h('section',{'aria-label':'CIOS 协作工作台',style:{height:'100%',width:'100%',display:'flex',flexDirection:'column',minHeight:0,minWidth:0}},
+      h('nav',{'aria-label':'成员工作台',style:{padding:'8px 16px',overflowX:'auto',flexShrink:0,borderBottom:'1px solid var(--dsw-alias-border-l3)'}},
+        current && h(SegmentedControl,{id:'cios-seat',label:'切换成员席位',value:current,options:seats,onChange:value=>{
+          const next=seats.find(s=>s.value===value);
+          select(next.domain,next.seat);
+        }})),
+      ...seats.map(s=>h('div',{key:s.value,id:'cios-seat-'+s.value+'-panel',role:'tabpanel','aria-labelledby':'cios-seat-'+s.value,
+        style:{display:current===s.value?'flex':'none',flex:1,minHeight:0}},
+        tabs.some(t=>t.domain===s.domain && t.seat===s.seat) && h(Guest,{domain:s.domain,seat:s.seat}))));
   }
-  function Icon(){return h('span',{'aria-hidden':true},'◎');}
+  function Icon(){return h(IconWorkspaceTreeOutlineRegular,{size:18,'aria-hidden':true});}
   return {inject:['slots','layout','uiWorkspace'],apply(ctx) {
     openSession=id=>ctx.uiWorkspace.openSession(id);
     ctx.effect(()=>ctx.slots.inject('conversation.input.left',()=>ctx.slots.register({
       name:'conversation.input.left',id:'cios-back',order:10},
-      ()=>h('button',{type:'button',onClick:()=>ctx.layout.selectPanel('cios')},'CIOS 工作台'))),'CIOS conversation navigation');
+      ()=>h(Button,{variant:'ghost',size:'sm',icon:h(Icon),onClick:()=>ctx.layout.selectPanel('cios')},'CIOS 工作台'))),'CIOS conversation navigation');
     let opened=false;
     ctx.effect(()=>ctx.slots.inject('main',()=>{
       const release=ctx.slots.register({name:'main',key:'cios'},Panel);

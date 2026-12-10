@@ -40,13 +40,13 @@ async function desktopWindow(app) {
 }
 async function panel(app) {
   const page=await desktopWindow(app);
-  await page.getByRole('navigation',{name:'成员工作台'}).waitFor({timeout:120000});
+  await page.getByRole('tablist',{name:'切换成员席位'}).waitFor({timeout:120000});
   assert.equal(await page.evaluate(()=>typeof window.dshDesktop?.browser?.acquire),'function');
   await until(()=>app.evaluate(({app})=>Boolean(app.dock.getMenu()?.getMenuItemById('cios-tools'))),'CIOS Dock 菜单未注册');
   return page;
 }
 async function seat(app,page,label) {
-  await page.getByRole('button',{name:label,exact:true}).click();
+  await page.getByRole('tab',{name:label,exact:true}).click();
   const id=await until(()=>page.evaluate(()=>{
     const view=[...document.querySelectorAll('webview')].find(el=>el.offsetWidth>0 && el.getURL().startsWith('http://127.0.0.1:'));
     return view?.getWebContentsId();
@@ -85,6 +85,50 @@ async function openModelSettings(app) {
     try {dialog.showErrorBox=(_title,message)=>{throw Error(message);};await item.click(item);}
     finally {dialog.showErrorBox=previous;}
   });
+}
+
+async function checkWorkbenchAppearance(app,page,reviewer) {
+  const tabs=page.getByRole('tablist',{name:'切换成员席位'});
+  const first=tabs.getByRole('tab',{name:'企业 · 复核人'});
+  await first.focus();
+  await first.press('End');
+  const last=tabs.getByRole('tab',{name:'家庭 · 成员二'});
+  await until(()=>last.evaluate(el=>el.matches(':focus') && el.getAttribute('aria-selected')==='true'),
+    '键盘未能切换到家庭席位');
+  await last.press('Home');
+  await reviewer.wait('发起 Agent 诊断');
+  await page.emulateMedia({colorScheme:'light'});
+  for(const [mode,label] of [['dark','深色'],['light','浅色']]) {
+    await openModelSettings(app);
+    const dialog=page.getByRole('dialog');
+    await dialog.getByRole('button',{name:'通用设置',exact:true}).click();
+    await dialog.getByRole('button',{name:label,exact:true}).click();
+    await until(()=>page.evaluate(dark=>document.body.hasAttribute('data-ds-dark-theme')===dark,mode==='dark'),
+      'DSH 未切换外观');
+    await dialog.getByRole('button',{name:'模型',exact:true}).click();
+    const settings=dialog.getByRole('region',{name:'基座默认模型'});
+    const expected=await settings.evaluate(card=>{
+      const field=getComputedStyle(card.querySelector('select'));
+      const button=getComputedStyle(card.querySelector('button:last-child'));
+      return [getComputedStyle(card).backgroundColor,field.height,field.borderRadius,field.color,
+        field.backgroundColor,button.backgroundColor,button.color];
+    });
+    await page.keyboard.press('Escape');
+    const actual=()=>reviewer.run(()=>{
+      const card=document.querySelector('.desk-composer'), field=getComputedStyle(card.querySelector('input'));
+      const button=getComputedStyle(card.querySelector('.primary'));
+      return [getComputedStyle(card).backgroundColor,field.height,field.borderRadius,field.color,
+        field.backgroundColor,button.backgroundColor,button.color];
+    });
+    await until(async()=>JSON.stringify(await actual())===JSON.stringify(expected),'席位与基座的'+label+'控件不一致');
+    const guestLogin=await seat(app,page,'家庭 · 成员二');
+    await guestLogin.wait('登录你的空间');
+    assert.equal(await guestLogin.run(()=>getComputedStyle(document.documentElement).colorScheme),mode);
+    await seat(app,page,'企业 · 复核人');
+    await reviewer.wait('发起 Agent 诊断');
+  }
+  await page.emulateMedia({colorScheme:null});
+  console.log('席位键盘切换、基座手动深浅色、两域登录及已登录控件对照通过。');
 }
 async function login(g,state,role,landing) {
   await g.wait('登录你的空间');
@@ -363,6 +407,7 @@ async function main() {
     assert.match(await reviewer.text(),/登录你的空间/);
     await page.keyboard.press('Escape');
     await login(reviewer,state,'reviewer');
+    await checkWorkbenchAppearance(app,page,reviewer);
     await reviewer.click('我的能力');
     await reviewer.wait('获准使用的组件');
     assert.doesNotMatch(await reviewer.text(),/使用此离线模型|使用 DSH 默认模型/);
