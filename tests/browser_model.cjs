@@ -8,6 +8,15 @@ module.exports = async function modelWorkflow(alice, bob, peer, origin) {
   });
   for (const [p, text] of [[alice, "合成水杯库存为 36 个。"], [bob, "合成号码布库存为 28 件。"]]) {
     await p.goto(origin + "/workbench/#tools");
+    await p.getByRole("heading", {name: "获准使用的组件"}).waitFor();
+    assert.equal(await p.getByRole("button", {name: "使用此离线模型"}).count(), 0);
+    await click(p, "模型配置");
+    await click(p, "使用此离线模型");
+    await p.getByText("已保存。新目标使用所选离线模型，已发布任务沿用原模型。").waitFor();
+    assert.equal(new URL(p.url()).hash, "#models");
+    await p.reload();
+    await p.getByRole("button", {name: "使用此离线模型"}).waitFor();
+    await click(p, "我的能力");
     await click(p, "保存私人输入");
     await p.getByLabel("私人输入（请使用合成资料）").fill(text);
     await click(p, "保存到我的空间");

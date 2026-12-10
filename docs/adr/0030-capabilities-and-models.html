@@ -1047,7 +1047,7 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 <button class="am-export-item" type="button" role="menuitem" data-export="pdf" aria-describedby="am-export-pdf-note"><span>保存为 PDF</span><small class="am-export-note" id="am-export-pdf-note" aria-hidden="true"></small></button>
 </div>
 <main class="am-doc">
-<header class="am-head"><h1>企业能力分发与 DSH 模型配置</h1><p class="am-sub">CIOS 工作台 0.6.0</p><div class="am-intro am-md"><div class="am-md"><p>工作台复用 DSH 自带的模型设置。成员可把已配置的提供方用于协作。企业目标新增发布核对，能逐条指出哪项变更缺少测试，以及谁可以补证。</p>
+<header class="am-head"><h1>企业能力分发与 DSH 模型配置</h1><p class="am-sub">CIOS 工作台 0.6.1</p><div class="am-intro am-md"><div class="am-md"><p>工作台复用 DSH 自带的模型设置。成员可把已配置的提供方用于协作。企业目标新增发布核对，能逐条指出哪项变更缺少测试，以及谁可以补证。</p>
 </div></div></header>
 <div class="am-doc-layout am-doc-layout--rail-end">
 <nav class="am-toc" aria-label="目录" data-side="end" data-flow="in"><details class="am-outline"><summary aria-label="目录"><span class="am-ticks" aria-hidden="true"><i class="am-tick" data-id="A" data-title="A · 从一句话发起核对"></i><i class="am-tick" data-id="B" data-title="B · 两份清单如何核对"></i><i class="am-tick" data-id="C" data-title="C · 在这台 Mac 上更换离线模型"></i><i class="am-tick" data-id="D" data-title="D · 选择 DSH 提供方的模型"></i><i class="am-tick" data-id="E" data-title="E · 实现与复验"></i></span></summary><ol class="am-outline-list"><li><a href="#panel-A">A · 从一句话发起核对</a></li><li><a href="#panel-B">B · 两份清单如何核对</a></li><li><a href="#panel-C">C · 在这台 Mac 上更换离线模型</a></li><li><a href="#panel-D">D · 选择 DSH 提供方的模型</a></li><li><a href="#panel-E">E · 实现与复验</a></li></ol></details></nav>
@@ -1089,10 +1089,11 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 <header class="am-panel-head"><span class="am-panel-id">C</span><h2>在这台 Mac 上更换离线模型</h2></header>
 <div class="am-panel-body"><div class="am-md"><ol>
 <li>在 Mac 顶部菜单选择「CIOS → 导入离线模型…」，选一个单文件 GGUF 对话模型。</li>
-<li>看到「离线模型已就绪」后，打开或重新进入「我的能力」。</li>
+<li>看到「离线模型已就绪」后，打开「CIOS → 模型配置…」。网页版可直接点工作台导航的「模型配置」。</li>
 <li>在「协作推理模型 → 本机离线模型」选择模型，点「使用此离线模型」。</li>
 <li>从首页发起协作目标。报告显示模型名称，导入模型还显示摘要的前八位。</li>
 </ol>
+<p>从原生协作对话打开模型配置会回到刚才的席位。未登录时，登录后进入配置页。</p>
 <p>每个工作区有一个模型库。已登录的家庭和企业成员可以选用其中的模型。选择只对当前域的本人有效，重启后保留。网页席位也能选择此工作区已导入的模型。要切回随包版本，在同一列表选择带「随包」标记的 Qwen。</p>
 <div class="am-table-wrap"><table>
 <thead>
@@ -1127,7 +1128,7 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 <li>打开桌面左下角账号菜单，选择「设置 → 模型」。</li>
 <li>若已有提供方，直接进入下一步。新增时选择「添加模型提供商 → 自定义模型 API」，填入提供方地址与模型 ID。兼容服务选 OpenAI Chat Completions，按服务要求在 DSH 填写凭据。</li>
 <li>新建一条普通 DSH 会话。点击输入框下方的模型选择器，选择模型条目。DSH 自动将这次选择保存为 Profile 默认模型。</li>
-<li>回到「CIOS 工作台 → 我的能力 → 协作推理模型」。点击「使用 DSH 默认模型」，核对名称并确认用于自己发起的协作。</li>
+<li>打开 Mac 菜单「CIOS → 模型配置…」。点击「使用 DSH 默认模型」，核对名称并确认用于自己发起的协作。</li>
 </ol>
 <p>模型选择只属于当前域的这个成员。以后改选 DSH 默认模型，重复第 4 步即可用新模型发起协作。首次使用的成员默认采用随包 Qwen。</p>
 <div class="am-table-wrap"><table>
@@ -1186,7 +1187,7 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 </div>
 <textarea id="am-source" hidden readonly aria-hidden="true">---
 title: 企业能力分发与 DSH 模型配置
-subtitle: CIOS 工作台 0.6.0
+subtitle: CIOS 工作台 0.6.1
 template: doc
 theme: blueprint
 lang: zh
@@ -1226,9 +1227,11 @@ lang: zh
 ## 在这台 Mac 上更换离线模型
 
 1. 在 Mac 顶部菜单选择「CIOS → 导入离线模型…」，选一个单文件 GGUF 对话模型。
-2. 看到「离线模型已就绪」后，打开或重新进入「我的能力」。
+2. 看到「离线模型已就绪」后，打开「CIOS → 模型配置…」。网页版可直接点工作台导航的「模型配置」。
 3. 在「协作推理模型 → 本机离线模型」选择模型，点「使用此离线模型」。
 4. 从首页发起协作目标。报告显示模型名称，导入模型还显示摘要的前八位。
+
+从原生协作对话打开模型配置会回到刚才的席位。未登录时，登录后进入配置页。
 
 每个工作区有一个模型库。已登录的家庭和企业成员可以选用其中的模型。选择只对当前域的本人有效，重启后保留。网页席位也能选择此工作区已导入的模型。要切回随包版本，在同一列表选择带「随包」标记的 Qwen。
 
@@ -1246,7 +1249,7 @@ lang: zh
 1. 打开桌面左下角账号菜单，选择「设置 → 模型」。
 2. 若已有提供方，直接进入下一步。新增时选择「添加模型提供商 → 自定义模型 API」，填入提供方地址与模型 ID。兼容服务选 OpenAI Chat Completions，按服务要求在 DSH 填写凭据。
 3. 新建一条普通 DSH 会话。点击输入框下方的模型选择器，选择模型条目。DSH 自动将这次选择保存为 Profile 默认模型。
-4. 回到「CIOS 工作台 → 我的能力 → 协作推理模型」。点击「使用 DSH 默认模型」，核对名称并确认用于自己发起的协作。
+4. 打开 Mac 菜单「CIOS → 模型配置…」。点击「使用 DSH 默认模型」，核对名称并确认用于自己发起的协作。
 
 模型选择只属于当前域的这个成员。以后改选 DSH 默认模型，重复第 4 步即可用新模型发起协作。首次使用的成员默认采用随包 Qwen。
 

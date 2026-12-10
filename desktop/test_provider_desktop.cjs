@@ -9,6 +9,7 @@ const {spawn} = require('node:child_process');
 const {randomUUID} = require('node:crypto');
 const {setTimeout:delay} = require('node:timers/promises');
 const {_electron,request} = require('playwright-core');
+const {seat,login,openModelSettings} = require('./acceptance.cjs');
 const [bundleArg,firstModel,secondModel] = process.argv.slice(2);
 if (!bundleArg || Boolean(firstModel)!==Boolean(secondModel)) throw Error('Usage: node desktop/test_provider_desktop.cjs CIOS.app [first.gguf second.gguf]');
 const resources=path.join(path.resolve(bundleArg),'Contents/Resources');
@@ -143,7 +144,19 @@ async function run() {
     assert.ok(route,'DSH exposes the configured provider and model');
     assert.equal(route.name,'DSH · cios-fixture / '+model);
     assert.match(route.digest,/^[0-9a-f]{64}$/);
-    assert.equal((await call('post',pref(),{use:'dsh',routeDigest:route.digest})).code,200);
+    if(model===ids[0]) {
+      const initial=await seat(app,page,'家庭 · 成员一');
+      await login(initial,path.join(home,'workspace'),'alice');
+    }
+    await openModelSettings(app);
+    const member=await seat(app,page,'家庭 · 成员一');
+    await member.wait('协作推理模型');
+    await member.click('使用 DSH 默认模型');
+    await member.wait('确认模型提供方');
+    assert.ok(await member.run(name=>document.querySelector('dialog').innerText.includes(name),route.name));
+    await member.click('确认用于我发起的协作');
+    await member.wait('已保存模型选择');
+    assert.equal(await member.run(()=>location.hash),'#models');
     const result=await preview();
     assert.equal(result.code,200,'planning via '+model);
     assert.equal(result.data.model,route.name);assert.equal(result.data.steps.length,2);
@@ -245,4 +258,4 @@ async function run() {
     try {await stop();} finally {server.close();fs.rmSync(home,{recursive:true,force:true});}
   }
 }
-run().catch(err=>{console.error(err.message);process.exitCode=1;});
+run().catch(err=>{console.error(err);process.exitCode=1;});

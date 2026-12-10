@@ -936,7 +936,7 @@ async function releaseRolePanel() {
   return panel;
 }
 
-async function modelPreference() {
+async function modelsView() {
   const path = own("model-preference");
   const state = await api(own("offline-models"));
   const panel = section("协作推理模型");
@@ -947,16 +947,16 @@ async function modelPreference() {
   offline.value = state.selected?.digest || models[0].id;
   panel.append(form("使用此离线模型", async () => {
     await api(path, {use: "offline", routeDigest: offline.value});
-    await finish("tools", "已保存。新目标使用所选离线模型，已发布任务沿用原模型。");
+    await finish("models", "已保存。新目标使用所选离线模型，已发布任务沿用原模型。");
   }, field("本机离线模型", offline)),
-    element("p", "在 Mac 顶部「CIOS → 导入离线模型…」选择 GGUF 文件。导入完成后重新打开「我的能力」。"));
+    element("p", "在 Mac 顶部「CIOS → 导入离线模型…」选择 GGUF 文件。导入完成后点击「刷新模型」。"));
   if (document.body.dataset.modelBridge) panel.append(button("使用 DSH 默认模型", async () => {
     const {available} = await api(path);
     if (!available) return announce("DSH 暂无可用默认模型。请在桌面模型设置中配置。");
     if (state.selected?.digest === available.digest) return announce("当前已使用 " + available.name);
     modal("确认模型提供方", form("确认用于我发起的协作", async () => {
       await api(path, {use: "dsh", routeDigest: available.digest});
-      await finish("tools", "已保存模型选择。");
+      await finish("models", "已保存模型选择。");
     }, element("p", available.name),
     element("p", "你的新目标、案例查询和该目标后续拆分的会签议案可发送给此提供方，提供方可能位于网络上。各成员仍须单独同意发送所选的私人输入。原始 Digital Key 日志由离线组件处理。")));
   }));
@@ -977,13 +977,12 @@ async function toolsView() {
     receipts.append(row(proofText(r.proof), "组件 SHA-256 · " + r.proof.sha256, ...controls));
   }
   if (!runs.length) receipts.append(empty("尚无可引用的成功运行。"));
-  part.append(await modelPreference());
   part.append(available, receipts);
   if (document.body.dataset.domain === "enterprise") part.append(await releaseRolePanel());
   return part;
 }
 
-const pages = {desk: ["工作台首页", deskView], goals: ["协作目标", goalsView], tools: ["我的能力", toolsView], spaces: ["空间与成员", spacesView]};
+const pages = {desk: ["工作台首页", deskView], goals: ["协作目标", goalsView], tools: ["我的能力", toolsView], spaces: ["空间与成员", spacesView], models: ["模型配置", modelsView]};
 async function draw(message = "") {
   const ticket = ++renderId, key = route(), parts = key.split("/");
   if (parts[0] === "chat" && document.body.dataset.nativeChat) {
@@ -998,7 +997,7 @@ async function draw(message = "") {
   const tab = report || !Object.hasOwn(pages, key) ? "goals" : key;
   $("#notice").textContent = message;
   $("#title").textContent = casePage ? "诊断经验" : report ? "协作报告" : pages[tab][0];
-  $("#description").textContent = report ? "团队 Agent 按成员当前授权汇总进展。" : "";
+  $("#description").textContent = tab === "models" ? "选择当前账号发起新协作时使用的模型。已发布任务沿用原模型。" : report ? "团队 Agent 按成员当前授权汇总进展。" : "";
   $("#content").replaceChildren();
   $("nav").replaceChildren(...Object.entries(pages).map(([id, [label]]) => {
     const b = button(label, () => navigate(id), "");
@@ -1006,7 +1005,7 @@ async function draw(message = "") {
     return b;
   }));
   $("#action").replaceChildren(tab === "spaces" ? button("创建协作空间", newSpace) :
-    tab === "tools" ? button("保存私人输入", createInput) : button(casePage || tab === "desk" ? "刷新页面" : report ? "刷新报告" : "刷新目标", () => draw()));
+    tab === "tools" ? button("保存私人输入", createInput) : button(tab === "models" ? "刷新模型" : casePage || tab === "desk" ? "刷新页面" : report ? "刷新报告" : "刷新目标", () => draw()));
   try {
     const body = casePage ? await casePageView(parts, ticket) :
       report ? await reportView(parts[1], parts[2], ticket) : await pages[tab][1]();

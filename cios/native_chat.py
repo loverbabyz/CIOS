@@ -166,7 +166,7 @@ def dispatch(chat, message, goal, cancelled):
         route = local_model.selected(owner.user_id)
         steps = route.infer("plan", {"goal": goal, "members": len(seats)}, authorized)
     except local_model.ModelError as error:
-        return record(error.status, "模型选择或配置已变化，请在「我的能力」核对后重试。" if error.status == 409 else "模型暂时无法完成拆解，请在「我的能力」核对后重试。")
+        return record(error.status, "模型选择或配置已变化，请在「模型配置」核对后重试。" if error.status == 409 else "模型暂时无法完成拆解，请在「模型配置」核对后重试。")
     with transaction.atomic():
         if not authorized() or not route.choice_active() or participants() != seats:
             return record(409, "登录、成员或发送状态已变化，请从工作台重新发起。")

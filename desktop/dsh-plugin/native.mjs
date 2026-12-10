@@ -59,13 +59,25 @@ export function install({home,resources,arg}) {
     } finally {
       if(win && !win.isDestroyed())win.setProgressBar(-1);
     }
-    await dialog.showMessageBox({type:'info',message:'离线模型已就绪',detail:model.name+'\n在「我的能力 → 协作推理模型」中选择。'});
+    await dialog.showMessageBox({type:'info',message:'离线模型已就绪',detail:model.name+'\n在「CIOS → 模型配置…」中选择。'});
+  }
+  async function openModels() {
+    const win=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().startsWith('dsh-app://app/'));
+    if(!win)throw Error('请先打开 CIOS 工作台窗口。');
+    if(win.isMinimized())win.restore();
+    win.show();
+    win.focus();
+    // A fixed navigation request to the DSH shell. The guest retains its seat and session.
+    const unhandled=await win.webContents.executeJavaScript(
+      "window.dispatchEvent(new Event('cios-open-model-settings',{cancelable:true}))");
+    if(unhandled)throw Error('CIOS 工作台尚未就绪，请在加载完成后打开模型配置。');
   }
   function addMenu(menu) {
     if(!menu || menu.getMenuItemById('cios-tools'))return;
     menu.append(new MenuItem({id:'cios-tools',label:'CIOS',submenu:[
+      {id:'cios-model-settings',label:'模型配置…',click:act(openModels)},
+      {label:'导入离线模型…',click:act(importModel)}, {type:'separator'},
       {label:'连接已有 CIOS 目录…',click:act(switchWorkspace)},
-      {label:'导入离线模型…',click:act(importModel)},
       {label:'初始化企业域…',click:act(importEnterprise)}, {type:'separator'},
       ...[['enterprise','reviewer','复核人'],['enterprise','analyst','分析员'],['family','alice','成员一'],['family','bob','成员二']].map(
         ([domain,role,label])=>({label:'定位'+label+'的密码文件',click:act(()=>reveal(domain,role))}))

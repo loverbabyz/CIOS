@@ -77,7 +77,14 @@ async function plugins(page,home,restarted=false) {
   await dialog.getByRole('button',{name:'关闭远程控制面板'}).click();
   await page.getByRole('navigation',{name:'成员工作台'}).waitFor();
 }
-async function login(g,state,role) {
+async function openModelSettings(app) {
+  await app.evaluate(async ({Menu})=>{
+    const item=Menu.getApplicationMenu().getMenuItemById('cios-model-settings');
+    if(!item?.enabled)throw Error('CIOS 菜单缺少模型配置');
+    await item.click(item);
+  });
+}
+async function login(g,state,role,landing) {
   await g.wait('登录你的空间');
   const sub=['reviewer','analyst'].includes(role)?'enterprise/config':'config';
   const file=path.join(state,sub,role+'.password');
@@ -88,7 +95,7 @@ async function login(g,state,role) {
     form.elements.password.value=password;
     form.requestSubmit();
   },['synthetic-'+role,fs.readFileSync(file,'utf8').trim()]);
-  await g.wait(sub==='config'?'规划家庭协作':'发起 Agent 诊断');
+  await g.wait(landing || (sub==='config'?'规划家庭协作':'发起 Agent 诊断'));
 }
 async function stop(app) {
   const child=app.process();
@@ -135,7 +142,7 @@ async function reportProgress(page,g,question,expected) {
   await askProgress(page,question,expected);
   await page.getByRole('button',{name:'CIOS 工作台',exact:true}).last().click();
 }
-async function nativeGoal(page,g,goal,expectedProgress) {
+async function nativeGoal(page,g,goal,expectedProgress,returnToSettings) {
   await g.click('打开原生协作对话');
   const input=page.locator('[data-composer-input][contenteditable=true]:visible');
   await input.waitFor({timeout:30000}).catch(async err=>{
@@ -148,7 +155,8 @@ async function nativeGoal(page,g,goal,expectedProgress) {
   assert.match(await outcome.innerText(),/已分发至 2 位成员的工作台/);
   assert.ok(await page.getByText(goal,{exact:true}).count());
   if(expectedProgress)await askProgress(page,'进展如何？',expectedProgress);
-  await page.getByRole('button',{name:'CIOS 工作台',exact:true}).last().click();
+  if(returnToSettings)await returnToSettings();
+  else await page.getByRole('button',{name:'CIOS 工作台',exact:true}).last().click();
 }
 async function openReport(g,goal) {
   await g.click('协作目标');
@@ -185,7 +193,7 @@ async function importOfflineModel(app,file) {
   },path.resolve(file));
 }
 async function chooseOfflineModel(g,name) {
-  await g.click('我的能力');
+  await g.click('模型配置');
   await g.wait('使用此离线模型');
   await g.run(name=>{
     const select=[...document.querySelectorAll('label')].find(l=>l.firstChild.textContent==='本机离线模型').querySelector('select');
@@ -329,8 +337,15 @@ async function main() {
     let page=await panel(app);
     await plugins(page,home);
     let reviewer=await seat(app,page,'企业 · 复核人');
-    await login(reviewer,state,'reviewer');
-    assert.equal(await reviewer.run(()=>location.hash),'#desk');
+    await reviewer.wait('登录你的空间');
+    await openModelSettings(app);
+    await until(()=>reviewer.run(()=>location.hash==='#models'),'原生菜单未打开模型配置');
+    await login(reviewer,state,'reviewer','协作推理模型');
+    await reviewer.wait('使用 DSH 默认模型');
+    await reviewer.click('我的能力');
+    await reviewer.wait('获准使用的组件');
+    assert.doesNotMatch(await reviewer.text(),/使用此离线模型|使用 DSH 默认模型/);
+    await reviewer.click('工作台首页');
     const diagnosis='请从这份手机钥匙连接记录里找出超时线索，交给我复核。';
     await nativeGoal(page,reviewer,diagnosis,'正在等待本次日志授权或验证结果');
     reviewer=await seat(app,page,'企业 · 复核人');
@@ -376,8 +391,11 @@ async function main() {
     const notes=['合成水杯库存为 36 个。','合成号码布库存为 28 件。'];
     await approveInput(family,notes[0]);
     await family.click('工作台首页');
-    await nativeGoal(page,family,goal,'待授权 2');
+    await nativeGoal(page,family,goal,'待授权 2',()=>openModelSettings(app));
+    await until(async()=>await page.getByRole('button',{name:'家庭 · 成员一',exact:true}).getAttribute('aria-pressed')==='true','从原生对话返回时未保留家庭席位');
     family=await seat(app,page,'家庭 · 成员一');
+    await family.wait('协作推理模型');
+    assert.equal(await family.run(()=>location.hash),'#models');
     if(imported) {
       await openReport(family,goal);
       await family.wait(imported);
@@ -471,7 +489,7 @@ async function main() {
       app=await launch();page=await panel(app);
       const restored=await seat(app,page,'家庭 · 成员一');
       await login(restored,state,'alice');
-      await restored.click('我的能力');
+      await restored.click('模型配置');
       await restored.wait('使用此离线模型');
       assert.ok(await restored.run(name=>[...document.querySelectorAll('.row')].some(
         row=>row.innerText.includes('我的选择') && row.innerText.includes(name)),imported));
@@ -485,4 +503,4 @@ async function main() {
   }
 }
 if(require.main===module)main().catch(err=>{console.error(err);process.exitCode=1;});
-module.exports={panel,seat,stop,login,nativeGoal,openReport,reportProgress,releaseCheck,importOfflineModel};
+module.exports={panel,seat,stop,login,nativeGoal,openReport,reportProgress,releaseCheck,importOfflineModel,openModelSettings};
