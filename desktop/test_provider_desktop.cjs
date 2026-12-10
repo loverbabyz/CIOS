@@ -221,6 +221,22 @@ async function run() {
     await dialog.getByRole('tab',{name:'自定义模型 API'}).click();
     for(const name of ['Provider ID','API 地址','API 协议'])
       await dialog.getByLabel(name,{exact:true}).filter({visible:true}).last().waitFor();
+    // Compare the plugin field with the official provider editor in the same mounted theme.
+    const defaults=dialog.getByRole('region',{name:'基座默认模型'});
+    const protocol=dialog.getByLabel('API 协议',{exact:true}).filter({visible:true}).last();
+    const controlStyle=element=>{
+      const style=getComputedStyle(element);
+      return [style.height,style.borderRadius,style.backgroundColor,style.color,style.fontSize,style.appearance];
+    };
+    for(const scheme of ['light','dark']) {
+      await page.emulateMedia({colorScheme:scheme});
+      const reference=await protocol.evaluate(controlStyle);
+      for(const name of ['默认提供方','默认模型']) {
+        const field=defaults.getByRole('combobox',{name,exact:true});
+        assert.deepEqual(await field.evaluate(controlStyle),reference,'模型选择与同页提供方选择框应使用相同外观');
+      }
+    }
+    await page.emulateMedia({colorScheme:null});
     console.log('PASS DSH settings → 模型 → 添加模型提供商 → 自定义模型 API');
     await page.keyboard.press('Escape');
     if(await dialog.isVisible())await page.keyboard.press('Escape');
