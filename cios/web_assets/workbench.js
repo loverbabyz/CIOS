@@ -230,6 +230,14 @@ async function deskView() {
       composer.append(element("p", all[0].name, "desk-space"));
     } else composer.append(field("协作空间", chooser));
     const current = () => all.find(g => g.id === chooser.value);
+    if (document.body.dataset.nativeChat) {
+      composer.append(button("打开原生协作对话", async () => {
+        const group = current();
+        if (!group) throw Error("请先选择协作空间。");
+        const {chat} = await api(groupPath(group) + "/desktop-chats", {});
+        location.hash = "chat/" + chat;
+      }), element("p", "此对话可向所选空间分发目标。私人资料由成员逐次授权，目标文字保存在桌面对话历史中。", "hint"));
+    }
     if (enterprise) composer.append(diagnosisForm(current));
     else {
       const goal = input(160);
@@ -883,6 +891,10 @@ async function toolsView() {
 const pages = {desk: ["工作台首页", deskView], goals: ["协作目标", goalsView], tools: ["我的能力", toolsView], spaces: ["空间与成员", spacesView]};
 async function draw(message = "") {
   const ticket = ++renderId, key = route(), parts = key.split("/");
+  if (parts[0] === "chat" && document.body.dataset.nativeChat) {
+    $("#notice").textContent = "正在打开桌面原生对话…";
+    return;
+  }
   const report = parts.length === 3 && parts[0] === "mission" &&
     parts.slice(1).every(s => /^[a-f0-9-]{36}$/.test(s));
   const casePage = document.body.dataset.domain === "enterprise" && parts[0] === "cases" &&

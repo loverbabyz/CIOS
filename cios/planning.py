@@ -86,12 +86,16 @@ def publish(request, space_id):
     if created:
         if "acceptance" in data:
             JointDecision.objects.create(mission=mission)
-        for member, step in zip(ids, plan["steps"], strict=True):
-            seat = MissionSeat.objects.create(mission=mission, member_id=member)
-            AgentStep.objects.create(seat=seat, **step)
+        assign_steps(mission, ids, plan["steps"])
     elif mission.plan_digest != digest:
         return reply(request, "plan.publish", 409)
     return reply(request, "plan.publish", 201 if created else 200, brief(mission), item_id=mission.pk, member_id=owner.pk)
+
+
+def assign_steps(mission, member_ids, steps):
+    for member, step in zip(member_ids, steps, strict=True):
+        seat = MissionSeat.objects.create(mission=mission, member_id=member)
+        AgentStep.objects.create(seat=seat, **step)
 
 
 def consent_vector(mission):

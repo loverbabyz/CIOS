@@ -4,6 +4,7 @@ window.__ModuleLoader__.load({id:'cios-workbench',factory:require=>{
   const h=React.createElement;
   const names={enterprise:'企业',family:'家庭'};
   const members={enterprise:['复核人','分析员'],family:['成员一','成员二']};
+  let openSession, lastSeat;
   function Guest({domain,seat,active}) {
     const holder=React.useRef(null);
     const [error,setError]=React.useState('');
@@ -27,6 +28,24 @@ window.__ModuleLoader__.load({id:'cios-workbench',factory:require=>{
         element.setAttribute('partition',held.partition);
         element.setAttribute('src','about:blank#'+held.lease);
         element.style.cssText='display:flex;width:100%;height:100%;flex:1';
+        element.addEventListener('did-navigate-in-page',async event=>{
+          if(disposed || !event.isMainFrame)return;
+          const next=new URL(event.url);
+          const match=next.hash.match(/^#chat\/([a-f0-9-]{36})$/);
+          if(next.origin!==url.origin || next.pathname!==url.pathname || !match)return;
+          try {
+            const limit=Date.now()+20000;
+            while(!disposed && Date.now()<limit) {
+              const state=await fetch('/cios/domains/chats/'+match[1],{cache:'no-store'});
+              if(state.ok && (await state.json()).ready) {
+                if(!disposed)openSession(match[1]);
+                return;
+              }
+              await new Promise(resolve=>setTimeout(resolve,200));
+            }
+            if(!disposed)setError('原生对话未能打开，请重试。');
+          } catch {if(!disposed)setError('无法打开桌面对话，请重试。');}
+        });
         element.addEventListener('dom-ready',()=>{
           if(!disposed)element.loadURL(url.href).catch(()=>{if(!disposed)setError('无法加载工作台');});
         },{once:true});
@@ -45,11 +64,12 @@ window.__ModuleLoader__.load({id:'cios-workbench',factory:require=>{
     React.useEffect(()=>{
       const stop=new AbortController();
       fetch('/cios/domains/status',{signal:stop.signal}).then(r=>r.json()).then(domains=>{
-        if(!stop.signal.aborted) select(domains.enterprise?'enterprise':'family',0);
+        if(!stop.signal.aborted) select(...(lastSeat || [domains.enterprise?'enterprise':'family',0]));
       }).catch(()=>{if(!stop.signal.aborted)select('family',0);});
       return ()=>stop.abort();
     },[]);
     function select(domain,seat){
+      lastSeat=[domain,seat];
       setTabs(old=>old.some(t=>t.domain===domain && t.seat===seat)?old:[...old,{domain,seat}]);
       setCurrent(domain+seat);
     }
@@ -62,7 +82,11 @@ window.__ModuleLoader__.load({id:'cios-workbench',factory:require=>{
       ...tabs.map(t=>h(Guest,{key:t.domain+t.seat,...t,active:current===t.domain+t.seat})));
   }
   function Icon(){return h('span',{'aria-hidden':true},'◎');}
-  return {inject:['slots','layout'],apply(ctx) {
+  return {inject:['slots','layout','uiWorkspace'],apply(ctx) {
+    openSession=id=>ctx.uiWorkspace.openSession(id);
+    ctx.effect(()=>ctx.slots.inject('conversation.input.left',()=>ctx.slots.register({
+      name:'conversation.input.left',id:'cios-back',order:10},
+      ()=>h('button',{type:'button',onClick:()=>ctx.layout.selectPanel('cios')},'CIOS 工作台'))),'CIOS conversation navigation');
     let opened=false;
     ctx.effect(()=>ctx.slots.inject('main',()=>{
       const release=ctx.slots.register({name:'main',key:'cios'},Panel);

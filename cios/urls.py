@@ -1,9 +1,10 @@
 from django.urls import path
 from django.conf import settings
 
-from . import api, decision_plans, decision_tasks, decisions, diagnostic_agents, diagnostic_cases, diagnostic_goals, diagnostic_retests, execution, group_tasks, missions, personal, planning, releases, reminders, sharing, web
+from . import api, native_chat, decision_plans, decision_tasks, decisions, diagnostic_agents, diagnostic_cases, diagnostic_goals, diagnostic_retests, execution, group_tasks, missions, personal, planning, releases, reminders, sharing, web
 
 urlpatterns = [
+    path("api/groups/<uuid:space_id>/desktop-chats", native_chat.open_chat),
     path("api/groups/<uuid:space_id>/diagnoses/dispatch", diagnostic_agents.dispatch),
     path("api/groups/<uuid:space_id>/diagnoses/cases/search", diagnostic_cases.search),
     path("api/groups/<uuid:space_id>/diagnoses/cases/<uuid:item_id>/<slug:citation>", diagnostic_cases.source),

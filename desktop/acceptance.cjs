@@ -88,7 +88,7 @@ async function login(g,state,role) {
     form.elements.password.value=password;
     form.requestSubmit();
   },['synthetic-'+role,fs.readFileSync(file,'utf8').trim()]);
-  await g.wait(sub==='config'?'家庭协作体验':'数字钥匙诊断体验');
+  await g.wait(sub==='config'?'规划家庭协作':'发起 Agent 诊断');
 }
 async function stop(app) {
   const child=app.process();
@@ -123,6 +123,64 @@ async function switchWorkbench(app,home,enable) {
   const manifest=path.join(home,'profiles/cios/package.json');
   await until(()=>JSON.parse(fs.readFileSync(manifest)).dsh.profile.bundles.includes('cios-workbench')===enable,'插件选择未保存');
 }
+async function nativeGoal(page,g,goal) {
+  await g.click('打开原生协作对话');
+  const input=page.locator('[data-composer-input][contenteditable=true]:visible');
+  await input.waitFor({timeout:30000}).catch(async err=>{
+    throw Error(err.message+' · '+await page.locator('body').innerText().then(t=>t.slice(-1000)));
+  });
+  await input.fill(goal);
+  await input.press('Enter');
+  const outcome=page.getByText(/已分发至 2 位成员的工作台|请直接输入一条文字目标|本机模型暂时无法完成|分发未确认|请从已登录的 CIOS 工作台打开|登录工作台，从目标所属空间|当前空间缺少/).first();
+  await outcome.waitFor({timeout:150000});
+  assert.match(await outcome.innerText(),/已分发至 2 位成员的工作台/);
+  assert.ok(await page.getByText(goal,{exact:true}).count());
+  await page.getByRole('button',{name:'CIOS 工作台',exact:true}).last().click();
+}
+async function openReport(g,goal) {
+  await g.click('协作目标');
+  await until(()=>g.run(text=>{
+    const row=[...document.querySelectorAll('.row')].find(n=>n.innerText.includes(text) &&
+      [...n.querySelectorAll('button')].some(b=>b.textContent==='查看报告'));
+    const button=row && [...row.querySelectorAll('button')].find(b=>b.textContent==='查看报告');
+    if(button)button.click();
+    return Boolean(button);
+  },goal),'目标未抵达此成员的工作台');
+}
+async function approveInput(g,note) {
+  await g.click('我的能力');
+  await g.click('保存私人输入');
+  await g.wait('保存到我的空间');
+  await g.run(text=>{document.querySelector('dialog textarea').value=text;},note);
+  await g.click('保存到我的空间');
+  await g.wait('已保存');
+}
+async function authorize(g,goal,note) {
+  await openReport(g,goal);
+  await g.click('授权我的 Agent');
+  await g.wait('确认授权本次任务');
+  await g.run(text=>{
+    const select=document.querySelector('dialog select');
+    select.value=[...select.options].find(o=>o.text===text).value;
+  },note);
+  await g.click('确认授权本次任务');
+  await until(()=>g.run(()=>!document.querySelector('dialog').open),'授权未返回');
+}
+async function shareDraft(g) {
+  await until(async()=>{
+    if((await g.text()).includes('复核我的结果'))return true;
+    await g.click('刷新报告');
+    await delay(1300);
+  },'授权后的后台分工未完成',240000);
+  await g.click('复核我的结果');
+  await g.wait('仅你可见');
+  await g.run(()=>{
+    const select=[...document.querySelectorAll('dialog select')].find(s=>[...s.options].some(o=>o.value==='ready'));
+    select.value='ready';
+  });
+  await g.click('确认分享本次结果');
+  await until(()=>g.run(()=>!document.querySelector('dialog').open),'本人分享未返回');
+}
 async function main() {
   if(!wheel)throw Error('需要提供 CIOS.app 和 Digital Key 0.5.0 wheel');
   const home=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'cios-dsh-')));
@@ -134,11 +192,13 @@ async function main() {
     app=await launch(['--cios-wheel='+path.resolve(wheel)]);
     let page=await panel(app);
     await plugins(page,home);
-    const reviewer=await seat(app,page,'企业 · 复核人');
+    let reviewer=await seat(app,page,'企业 · 复核人');
     await login(reviewer,state,'reviewer');
     assert.equal(await reviewer.run(()=>location.hash),'#desk');
-    await reviewer.run(()=>{document.querySelector('.desk-composer input').value='请从这份手机钥匙连接记录里找出超时线索，交给我复核。';});
-    await reviewer.click('提交诊断目标');
+    const diagnosis='请从这份手机钥匙连接记录里找出超时线索，交给我复核。';
+    await nativeGoal(page,reviewer,diagnosis);
+    reviewer=await seat(app,page,'企业 · 复核人');
+    await openReport(reviewer,diagnosis);
     await reviewer.wait('三个 Agent 的处理记录');
     assert.match(await reviewer.text(),/synthetic-analyst · Digital Key 0.5.0/);
     const hash=await reviewer.run(()=>location.hash);
@@ -158,26 +218,41 @@ async function main() {
     assert.doesNotMatch(report,/synthetic-session|connect_timeout/);
     await reviewer.click('验收这份报告');
     await reviewer.click('确认验收');
-    const receipt=async g=>{
+    const receipt=async (g,role='reviewer')=>{
       await g.click('刷新报告');
-      await g.click('已验收 · synthetic-reviewer');
+      await g.click('已验收 · synthetic-'+role);
       await g.wait('报告版本 ');
       return (await g.text()).match(/报告版本 [0-9a-f]{64}/)[0];
     };
     const version=await receipt(reviewer);
     await seat(app,page,'企业 · 分析员');
     assert.equal(await receipt(analyst),version);
-    const family=await seat(app,page,'家庭 · 成员一');
+    let family=await seat(app,page,'家庭 · 成员一');
     await login(family,state,'alice');
-    await family.run(()=>{document.querySelector('.desk-composer input').value='请两位家人分别核对下周采购清单并汇总。';});
-    await family.click('选择参与成员');
-    await family.wait('用自然语言规划目标');
-    await family.run(()=>{document.querySelector('dialog input[type=checkbox]').click();});
-    await family.click('生成分工草案');
-    await family.wait('核对分工草案');
-    assert.doesNotMatch(await family.text(),/DKRA-IOS-001|synthetic-analyst/);
+    const goal='请两人各自核对自己的物资名称和库存数量并报告。';
+    const notes=['合成水杯库存为 36 个。','合成号码布库存为 28 件。'];
+    await approveInput(family,notes[0]);
+    await family.click('工作台首页');
+    await nativeGoal(page,family,goal);
+    family=await seat(app,page,'家庭 · 成员一');
+    await authorize(family,goal,notes[0]);
+    assert.doesNotMatch(await family.text(),/复核我的结果|DKRA-IOS-001|synthetic-analyst/);
     const bob=await seat(app,page,'家庭 · 成员二');
     await login(bob,state,'bob');
+    await bob.wait('授权我的分工');
+    await approveInput(bob,notes[1]);
+    await authorize(bob,goal,notes[1]);
+    await shareDraft(bob);
+    await seat(app,page,'家庭 · 成员一');
+    await shareDraft(family);
+    await family.click('刷新报告');
+    await family.click('验收这份报告');
+    await family.click('确认验收');
+    await family.wait('已验收 · synthetic-alice');
+    const familyVersion=await receipt(family,'alice');
+    await seat(app,page,'家庭 · 成员二');
+    assert.equal(await receipt(bob,'alice'),familyVersion);
+    reviewer=await seat(app,page,'企业 · 复核人');
     const origins=[await family.run(()=>location.origin),await reviewer.run(()=>location.origin)];
     assert.notEqual(...origins);
     await switchWorkbench(app,home,false);
@@ -208,11 +283,30 @@ async function main() {
     await restored.click('查看报告');
     assert.equal(await receipt(restored),version);
     assert.equal(await restored.run(()=>location.hash),hash);
-    console.log('通过：桌面基座独立启动、插件重新启用、四席位隔离、家庭模型拆解、企业首页分发、待办授权、Digital Key 独立复算与签收版本回读。');
+    const restoredFamily=await seat(app,page,'家庭 · 成员一');
+    await login(restoredFamily,state,'alice');
+    await openReport(restoredFamily,goal);
+    await restoredFamily.wait('已验收 · synthetic-alice');
+    assert.equal(await receipt(restoredFamily,'alice'),familyVersion);
+    await restoredFamily.click('工作台首页');
+    await restoredFamily.run(()=>{document.querySelector('.desk-composer input').value='请两位家人分别核对下周采购清单并汇总。';});
+    await restoredFamily.click('选择参与成员');
+    await restoredFamily.wait('用自然语言规划目标');
+    await restoredFamily.run(()=>document.querySelector('dialog input[type=checkbox]').click());
+    await restoredFamily.click('生成分工草案');
+    await restoredFamily.wait('核对分工草案');
+    assert.doesNotMatch(await restoredFamily.text(),/DKRA-IOS-001|synthetic-analyst/);
+    await seat(app,page,'企业 · 复核人');
+    await restored.click('工作台首页');
+    await restored.run(()=>{document.querySelector('.desk-composer input').value='请核对手机钥匙连接日志中的超时记录。';});
+    await restored.click('提交诊断目标');
+    await restored.wait('三个 Agent 的处理记录');
+    assert.match(await restored.text(),/synthetic-analyst · Digital Key 0.5.0/);
+    console.log('通过：原生聊天输入、家庭双人模型拆解和执行、企业 Digital Key 分发和独立验证、四席位授权、两个签收版本重启回读、工作台插件停用与恢复。');
   } finally {
     if(app)await stop(app);
     fs.rmSync(home,{recursive:true,force:true});
   }
 }
 if(require.main===module)main().catch(err=>{console.error(err);process.exitCode=1;});
-module.exports={panel,seat,stop};
+module.exports={panel,seat,stop,login,nativeGoal,openReport};

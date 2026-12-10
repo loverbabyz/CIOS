@@ -5,11 +5,12 @@ const { promisify } = require('node:util');
 const path = require('node:path');
 const { createInterface } = require('node:readline');
 exports.name = 'cios-workbench';
-exports.inject = ['webServer'];
+exports.inject = ['webServer','llm','sessionController','workspaceRegistry'];
 exports.apply = function apply(ctx) {
   const resources = path.resolve(realpathSync(__dirname),'../../..');
   const home = process.env.DSH_HOME;
   if (!home || !path.isAbsolute(home)) throw Error('缺少 CIOS 桌面配置目录');
+  const chats = require('./chat.cjs').install(ctx,home,resources);
   const records = new Map();
   let disposed = false;
   const python = path.join(resources,'python/bin/python3.12');
@@ -29,7 +30,7 @@ exports.apply = function apply(ctx) {
       stdio:['pipe','pipe','pipe'], env:{PATH:'/usr/bin:/bin',LANG:'en_US.UTF-8',HOME:require('node:os').homedir(),
         TMPDIR:require('node:os').tmpdir(),CIOS_MODEL_DIR:path.join(resources,'inference'),CIOS_MODEL_PYTHON:python}
     });
-    const record = {child};
+    const record = {child,domain};
     records.set(domain,record);
     child.stderr.resume();
     child.stdin.on('error',()=>{});
@@ -39,19 +40,23 @@ exports.apply = function apply(ctx) {
       lines.on('line',line=>{
         let ready;
         try { ready=JSON.parse(line); } catch { return; }
+        if (chats.event(record,ready)) return;
         if (ready.domain !== domain || !Number.isInteger(ready.port) || ready.port<1 || ready.port>65535) return;
         clearTimeout(timer);
         resolve('http://127.0.0.1:'+ready.port+'/workbench/#desk');
       });
       child.once('error',()=>{ clearTimeout(timer);reject(Error('无法启动工作台')); });
-      child.once('close',()=>{ clearTimeout(timer);if(records.get(domain)===record)records.delete(domain);
+      child.once('close',()=>{ chats.closed(record);clearTimeout(timer);if(records.get(domain)===record)records.delete(domain);
         reject(Error('工作台启动失败，请检查本地域与迁移状态')); });
     });
     return record.ready;
   }
   ctx.effect(()=>()=>{ disposed=true; for(const {child} of records.values()) child.stdin.end(); }, 'CIOS domain lifetime');
   ctx.effect(()=>ctx.webServer.register({kind:'prefix',path:'/cios/domains',resource:async req=>{
-    const name=new URL(req.url).pathname.split('/').pop();
+    const pathname=new URL(req.url).pathname;
+    const chat=pathname.match(/^\/cios\/domains\/chats\/([0-9a-f-]{36})$/);
+    if (chat && req.method==='GET') return Response.json({ready:chats.ready(chat[1])},{headers:{'Cache-Control':'no-store'}});
+    const name=pathname.split('/').pop();
     if(req.method!=='GET'||!['status','enterprise','family'].includes(name))return new Response(null,{status:404});
     try {
       const state=await prepare();

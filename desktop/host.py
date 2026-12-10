@@ -84,6 +84,7 @@ def create_workspace(state, domain, wheel):
 
 
 def serve(state, domain):
+    os.environ["CIOS_DESKTOP_CHAT"] = "1"
     environment(state, domain)
     import django
     django.setup()
@@ -101,10 +102,48 @@ def serve(state, domain):
             super().on_bind(server_port)
             print(json.dumps({"port": server_port, "domain": domain}), flush=True)
 
-    def parent_closed():
-        sys.stdin.buffer.read()
-        os.kill(os.getpid(), signal.SIGINT)
-    threading.Thread(target=parent_closed, daemon=True).start()
+    def parent_commands():
+        from concurrent.futures import ThreadPoolExecutor
+        from uuid import UUID
+        from django.db import connections
+        from cios.native_chat import dispatch, send_to_host
+        running = {}
+        lock = threading.Lock()
+
+        def handle(chat, message, goal, cancelled):
+            try:
+                text = dispatch(chat, message, goal, cancelled)
+            except Exception:
+                text = "分发未确认，请在工作台核对目标后重试。"
+            finally:
+                connections.close_all()
+                with lock:
+                    running.pop(message, None)
+            send_to_host({"message": str(message), "text": text})
+
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            for line in sys.stdin.buffer:
+                try:
+                    data = json.loads(line)
+                    message = UUID(data["message"])
+                    with lock:
+                        if data.get("cancel") is True:
+                            if message in running:
+                                running[message].set()
+                        elif not running:
+                            chat = UUID(data["chat"])
+                            cancelled = threading.Event()
+                            running[message] = cancelled
+                            pool.submit(handle, chat, message, data["goal"], cancelled)
+                        elif message not in running:
+                            send_to_host({"message": str(message), "text": "本机正在处理另一个目标，请稍后重试。"})
+                except (KeyError, ValueError, TypeError):
+                    continue
+            with lock:
+                for event in running.values():
+                    event.set()
+            os.kill(os.getpid(), signal.SIGINT)
+    threading.Thread(target=parent_commands, daemon=True).start()
     from django.core.management import call_command
     call_command(DesktopServer(stdout=sys.stderr), "127.0.0.1:0", use_reloader=False, verbosity=0)
 

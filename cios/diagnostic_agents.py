@@ -24,7 +24,6 @@ REQUIRED_EVENTS = {"DKRA-IOS-001": ("ios", "connect_timeout", 1),
 
 @endpoint("agent.dispatch", ["POST"])
 def dispatch(request, space_id):
-    from .diagnostic_goals import available, supported_goal
     from .missions import brief
 
     event = "agent.dispatch"
@@ -35,14 +34,23 @@ def dispatch(request, space_id):
     data = fields(request, ("goal", "requestId"))
     if not data or not local_model.valid(data["goal"], 160) or not (key := identifier(data["requestId"])):
         return reply(request, event, 400)
-    goal = data["goal"].strip()
+    status, result = dispatch_goal(owner, key, data["goal"].strip(), lambda: True)
+    if isinstance(result, Mission):
+        return reply(request, event, status, brief(result), member_id=owner.pk, item_id=result.pk,
+                     component_id=result.diagnostic_component_id)
+    return reply(request, event, status, result)
+
+
+def dispatch_goal(owner, key, goal, authorized):
+    from .diagnostic_goals import available, supported_goal
+    roster = active_members().filter(workspace_id=owner.workspace_id)
 
     def existing():
         mission = Mission.objects.filter(creator=owner, creator__in=roster, request_key=key).first()
         if mission:
             if mission.title != goal or not hasattr(mission, "agent_flow"):
-                return reply(request, event, 409)
-            return reply(request, event, 200, brief(mission), member_id=owner.pk, item_id=mission.pk)
+                return 409, None
+            return 200, mission
 
     repeat = existing()
     if repeat is not None:
@@ -50,22 +58,22 @@ def dispatch(request, space_id):
     try:
         capability = local_model.infer("diagnostic-route", {"goal": goal})
     except local_model.ModelError as error:
-        return reply(request, event, error.status)
+        return error.status, None
     with transaction.atomic():
-        if not roster.filter(pk=owner.pk).exists():
-            return reply(request, event, 404)
+        if not authorized() or not roster.filter(pk=owner.pk).exists():
+            return 404, None
         repeat = existing()
         if repeat is not None:
             return repeat
         if capability != "analyze-events" or not supported_goal(goal):
-            return reply(request, event, 200, {"match": False, "reason": "unsupported"})
+            return 200, {"match": False, "reason": "unsupported"}
         component = available()
         if not component:
-            return reply(request, event, 200, {"match": False, "reason": "unavailable"})
+            return 200, {"match": False, "reason": "unavailable"}
         permitted = InvocationPermit.objects.filter(component=component, revoked_at=None).values("user_id")
         analyst = roster.exclude(pk=owner.pk).filter(user_id__in=permitted).order_by("accepted_at", "pk").first()
         if not analyst:
-            return reply(request, event, 200, {"match": False, "reason": "no-analyst"})
+            return 200, {"match": False, "reason": "no-analyst"}
         now = timezone.now()
         mission = Mission.objects.create(creator=owner, request_key=key, title=goal, created_at=now,
             expires_at=now + timedelta(days=7), diagnostic_component=component, model_name=local_model.MODEL,
@@ -73,7 +81,7 @@ def dispatch(request, space_id):
         MissionSeat.objects.create(mission=mission, member=owner, state="ready", summary="已提交诊断目标，负责签收。")
         MissionSeat.objects.create(mission=mission, member=analyst)
         DiagnosticAgentFlow.objects.create(mission=mission)
-        return reply(request, event, 201, brief(mission), member_id=owner.pk, item_id=mission.pk, component_id=component.pk)
+        return 201, mission
 
 
 def verify_evidence(component, source, findings, authorized):

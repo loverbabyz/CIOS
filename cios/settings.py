@@ -16,6 +16,7 @@ SECRET_KEY = os.environ["CIOS_ENTERPRISE_SECRET_KEY" if ENTERPRISE else "CIOS_SE
 if ENTERPRISE and SECRET_KEY == os.environ.get("CIOS_SECRET_KEY"):
     raise ImproperlyConfigured("Use a separate enterprise signing key")
 CIOS_DKRA_WHEEL = os.environ.get("CIOS_DKRA_WHEEL") if ENTERPRISE else None
+CIOS_NATIVE_CHAT = os.environ.get("CIOS_DESKTOP_CHAT") == "1"
 DEBUG = False
 ALLOWED_HOSTS = ["127.0.0.1", "localhost", "[::1]"]
 ROOT_URLCONF = "cios.urls"

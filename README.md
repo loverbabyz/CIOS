@@ -4,7 +4,9 @@
 
 双击 `CIOS.app`，从 DSH 侧栏进入「CIOS 工作台」。主面板提供企业复核人、企业分析员和两位家庭成员的独立登录席位。菜单「CIOS → 连接已有 CIOS 目录…」可沿用原来的账号、团队与回执。首次使用会创建一个家庭体验空间。
 
-桌面基座默认启用 CIOS 工作台 0.2.0、Codex 风格侧栏和远程控制。登录后可在「工作台首页」填写目标或从「需要我处理」进入授权。在 macOS 菜单「DSH NEXT → 恢复助手… → 插件管理」可禁用或启用 cios-workbench，重启后生效。要用手机连接，点击「远程控制」，选择「同一 Wi‑Fi」并开启连接，扫码后在 Mac 上确认。
+桌面基座默认启用 CIOS 工作台 0.3.0、Codex 风格侧栏和远程控制。登录后可在「工作台首页」填写目标或从「需要我处理」进入授权。在 macOS 菜单「DSH NEXT → 恢复助手… → 插件管理」可禁用或启用 cios-workbench，重启后生效。要用手机连接，点击「远程控制」，选择「同一 Wi‑Fi」并开启连接，扫码后在 Mac 上确认。
+
+在「工作台首页」选定空间，点击「打开原生协作对话」，直接输入目标。例如「请从手机钥匙连接日志里找出超时线索，交给我复核」。会话使用本机模型，输入框旁的「CIOS 工作台」可返回成员待办。成员逐次授权并提交结果，发起人签收当前版本。[对话与授权设计](docs/adr/0029-native-conversation.md) · [离线图解](docs/adr/0029-native-conversation.html)
 
 CIOS 运行完整 DSH Desktop NEXT 主进程、Cordis Host 和客户端，用独立插件注册域服务、侧栏导航与主面板。成员在 DSH 原生沙箱视图中授权、执行和签收。完整构建内含本机 Python 和离线 Qwen。企业诊断使用部署方持有的 Digital Key 0.5.0 wheel。[桌面构建与体验](docs/adr/0028-desktop-workbench.md) · [离线图解](docs/adr/0028-desktop-workbench.html)
 
