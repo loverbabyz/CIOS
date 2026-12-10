@@ -1,5 +1,11 @@
 # Collaborative Intelligence OS
 
+## macOS 桌面版
+
+双击 `CIOS.app`，从 DSH 侧栏进入「CIOS 工作台」。主面板提供企业复核人、企业分析员和两位家庭成员的独立登录席位。菜单「CIOS → 连接已有 CIOS 目录…」可沿用原来的账号、团队与回执。首次使用会创建一个家庭体验空间。
+
+CIOS 运行完整 DSH Desktop NEXT 主进程、Cordis Host 和客户端，用独立插件注册域服务、侧栏导航与主面板。成员在 DSH 原生沙箱视图中授权、执行和签收。完整构建内含本机 Python 和离线 Qwen。企业诊断使用部署方持有的 Digital Key 0.5.0 wheel。[桌面构建与体验](docs/adr/0028-desktop-workbench.md) · [离线图解](docs/adr/0028-desktop-workbench.html)
+
 ## 企业工作台的 Digital Key BLE 诊断
 
 在企业空间点「查询诊断经验」，可用自然语言查已签收复测的候选规则、事件与会话数、已验收行动。每条回答都可打开对应版本的依据，再查看行动前报告与复测报告。运行 `./体验自然语言诊断.command --cases` 可从一个已签收案例开始。[操作图解](docs/WORKBENCH_ACCEPTANCE.html)

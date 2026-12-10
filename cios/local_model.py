@@ -63,7 +63,8 @@ def infer(mode, payload):
             payload = payload.copy()
             source = payload.pop("source")
             payload["passages"] = {str(i // 128 + 1): source[i:i + 128] for i in range(0, len(source), 128)}
-        child = subprocess.run([str(base / "venv/bin/python"), "-I", "-B",
+        interpreter = os.environ.get("CIOS_MODEL_PYTHON") or str(base / "venv/bin/python")
+        child = subprocess.run([interpreter, "-I", "-B",
                                 str(Path(__file__).with_name("model_worker.py")), str(path), mode],
                                input=json.dumps(payload, ensure_ascii=False).encode(), stdout=subprocess.PIPE,
                                stderr=subprocess.DEVNULL, timeout=LIMIT, check=True,

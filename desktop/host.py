@@ -1,0 +1,128 @@
+"""CIOS desktop sidecar. The main process owns stdin and the bound loopback socket."""
+import argparse
+import fcntl
+import json
+import os
+from pathlib import Path
+import secrets
+import signal
+import sys
+import tempfile
+import threading
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+
+def environment(state, domain):
+    enterprise = domain == "enterprise"
+    folder = state / "enterprise" if enterprise else state
+    key = folder / ("config/django.key" if enterprise else "personal.key")
+    if not (folder / "cios.sqlite3").is_file() or not key.is_file():
+        raise ValueError("尚未配置该域。可从「工作台」菜单选择已有数据目录或初始化体验空间。")
+    os.environ.update(CIOS_STATE_DIR=str(state), CIOS_TRUST_DOMAIN="enterprise" if enterprise else "local",
+                      DJANGO_SETTINGS_MODULE="cios.settings")
+    os.environ["CIOS_ENTERPRISE_SECRET_KEY" if enterprise else "CIOS_SECRET_KEY"] = key.read_text().strip()
+    if enterprise:
+        os.environ["CIOS_DKRA_WHEEL"] = str(folder / "packages")
+
+
+def create_workspace(state, domain, wheel):
+    """Stage new accounts and database together. Never modify an existing domain."""
+    enterprise = domain == "enterprise"
+    target = state / "enterprise" if enterprise else state
+    target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with (target.parent / (".cios-create-" + target.name + ".lock")).open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if target.exists():
+            raise ValueError("目标目录已存在，请选择已有空间。")
+        with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
+            root = Path(tmp) / "space"
+            folder = root / "enterprise" if enterprise else root
+            config = folder / "config"
+            config.mkdir(parents=True)
+            key = secrets.token_urlsafe(48)
+            (config / "django.key" if enterprise else folder / "personal.key").write_text(key)
+            (folder / "cios.sqlite3").touch()
+            environment(root, domain)
+            import django
+            django.setup()
+            from django.core.management import call_command
+            from django.contrib.auth import get_user_model
+            from django.db import connections, transaction
+            from django.utils import timezone
+            from cios.models import AuditEvent, Membership, SharedWorkspace, Space
+            call_command("migrate", interactive=False, verbosity=0)
+            roles = ["reviewer", "analyst"] if enterprise else ["alice", "bob"]
+            with transaction.atomic():
+                for role in roles:
+                    password = secrets.token_urlsafe(28)
+                    user = get_user_model().objects.create_user("synthetic-" + role, password=password)
+                    space = Space.objects.create(owner=user)
+                    AuditEvent.objects.create(action="account.provision", space_ref=space.pk, status=201)
+                    (config / (role + ".password")).write_text(password + "\n")
+                    if role == roles[0]:
+                        team = SharedWorkspace.objects.create(owner=user, name="数字钥匙诊断体验" if enterprise else "家庭协作体验")
+                    Membership.objects.create(workspace=team, user=user, accepted_at=timezone.now())
+                if enterprise:
+                    from cios.dkra import MANIFESTS, package_bytes
+                    import hashlib
+                    manifest = MANIFESTS["0.5.0"]
+                    data = package_bytes(wheel)
+                    if hashlib.sha256(data).hexdigest() != json.loads(manifest.read_text())["spec"]["packageSha256"]:
+                        raise ValueError("所选文件与 Digital Key 0.5.0 的登记摘要不一致。")
+                    packages = folder / "packages"
+                    packages.mkdir()
+                    installed = packages / "digital_key_reliability-0.5.0-py3-none-any.whl"
+                    installed.write_bytes(data)
+                    from io import StringIO
+                    output = StringIO()
+                    call_command("component", "register", str(manifest), str(installed), stdout=output)
+                    call_command("component", "allow", output.getvalue().strip(), "synthetic-analyst", stdout=StringIO())
+            connections.close_all()
+            folder.rename(target)
+
+
+def serve(state, domain):
+    environment(state, domain)
+    import django
+    django.setup()
+    from django.db import connection
+    from django.db.migrations.executor import MigrationExecutor
+    executor = MigrationExecutor(connection)
+    if executor.migration_plan(executor.loader.graph.leaf_nodes()):
+        raise ValueError("已有数据目录需要迁移。请先按 CIOS 安装说明备份并升级。")
+    if domain == "enterprise":
+        from cios.management.commands.runserver import Command
+    else:
+        from cios.management.commands.runfamily import Command
+    class DesktopServer(Command):
+        def on_bind(self, server_port):
+            super().on_bind(server_port)
+            print(json.dumps({"port": server_port, "domain": domain}), flush=True)
+
+    def parent_closed():
+        sys.stdin.buffer.read()
+        os.kill(os.getpid(), signal.SIGINT)
+    threading.Thread(target=parent_closed, daemon=True).start()
+    from django.core.management import call_command
+    call_command(DesktopServer(stdout=sys.stderr), "127.0.0.1:0", use_reloader=False, verbosity=0)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("action", choices=["serve", "init"])
+    parser.add_argument("domain", choices=["family", "enterprise"])
+    parser.add_argument("state", type=Path)
+    parser.add_argument("--wheel", type=Path)
+    args = parser.parse_args()
+    os.umask(0o077)
+    try:
+        if args.action == "init":
+            if args.domain == "enterprise" and not args.wheel:
+                raise ValueError("初始化企业域需要 Digital Key 0.5.0 wheel。")
+            create_workspace(args.state.resolve(), args.domain, args.wheel)
+        else:
+            serve(args.state.resolve(), args.domain)
+    except (ValueError, OSError) as exc:
+        sys.exit(str(exc))

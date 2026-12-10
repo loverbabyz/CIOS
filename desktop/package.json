@@ -1,0 +1,16 @@
+{
+  "name": "cios-desktop",
+  "productName": "CIOS",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "main.mjs",
+  "scripts": {
+    "start": "open ../dist/CIOS-darwin-arm64/CIOS.app",
+    "build:mac": "node scripts/build.mjs"
+  },
+  "devDependencies": {
+    "@electron/packager": "20.3.1",
+    "electron": "44.7.0"
+  }
+}
