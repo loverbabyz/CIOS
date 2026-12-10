@@ -289,6 +289,7 @@ async function main() {
     await restoredFamily.wait('已验收 · synthetic-alice');
     assert.equal(await receipt(restoredFamily,'alice'),familyVersion);
     await restoredFamily.click('工作台首页');
+    await restoredFamily.wait('选择参与成员');
     await restoredFamily.run(()=>{document.querySelector('.desk-composer input').value='请两位家人分别核对下周采购清单并汇总。';});
     await restoredFamily.click('选择参与成员');
     await restoredFamily.wait('用自然语言规划目标');
@@ -298,6 +299,7 @@ async function main() {
     assert.doesNotMatch(await restoredFamily.text(),/DKRA-IOS-001|synthetic-analyst/);
     await seat(app,page,'企业 · 复核人');
     await restored.click('工作台首页');
+    await restored.wait('提交诊断目标');
     await restored.run(()=>{document.querySelector('.desk-composer input').value='请核对手机钥匙连接日志中的超时记录。';});
     await restored.click('提交诊断目标');
     await restored.wait('三个 Agent 的处理记录');
