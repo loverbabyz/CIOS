@@ -48,7 +48,10 @@ def main():
             subprocess.run(["cp", "-c", args.model_assets / name, inference / name], check=True)
     engine = args.output / "engine"
     for folder in ("cios", "components"):
-        shutil.copytree(ROOT / folder, engine / folder, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store"))
+        exclude = ["__pycache__", "*.pyc", ".DS_Store"]
+        if folder == "cios":
+            exclude += ["web.py", "urls.py", "test_*.py", "tests.py"]
+        shutil.copytree(ROOT / folder, engine / folder, ignore=shutil.ignore_patterns(*exclude))
     (engine / "desktop").mkdir()
     shutil.copyfile(ROOT / "desktop/host.py", engine / "desktop/host.py")
     for name in ("launch.py", "distribution.json"):

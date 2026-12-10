@@ -31,14 +31,17 @@ def expire_stale(now):
     stale.update(status="failed", error="TIMEOUT", finished_at=now)
 
 
+def permitted_components(user):
+    return InvocationPermit.objects.filter(
+        user=user, revoked_at=None, component__manifest__spec__trustDomain=settings.CIOS_TRUST_DOMAIN,
+    ).select_related("component").order_by("component__name", "component__version")
+
+
 @endpoint("component.list", ["GET"])
 def catalog(request):
-    permits = InvocationPermit.objects.filter(
-        user=request.user, revoked_at=None, component__manifest__spec__trustDomain=settings.CIOS_TRUST_DOMAIN,
-    ).select_related("component")
     return reply(request, "component.list", 200, {"components": [
         {"id": p.component_id, "manifest": p.component.manifest, "sha256": p.component.digest}
-        for p in permits.order_by("component__name", "component__version")]})
+        for p in permitted_components(request.user)]})
 
 
 @endpoint("run.inspect", ["GET"])

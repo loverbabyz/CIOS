@@ -1,0 +1,12 @@
+{
+  "name": "cios-collaboration",
+  "version": "1.0.0",
+  "private": true,
+  "description": "协作目标、成员授权与报告签收",
+  "main": "./host.cjs",
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

@@ -12,7 +12,6 @@
   <link rel="stylesheet" href="/web/style.css">
   {% endif %}
   {% if workbench %}
-  {% if enterprise %}<script src="/workbench/cases.js" defer></script>{% endif %}
   <script src="/workbench/app.js" defer></script>
   {% else %}
   <script src="/web/availability.js" defer></script>
@@ -37,7 +36,7 @@
       <button type="submit" class="primary wide">登录{% if not workbench and not native_chat %}<span aria-hidden="true">↗</span>{% endif %}</button>
     </form>
     <p class="feedback" role="status" id="notice"></p>
-    <p class="hint login-help">{% if native_chat %}在上方切换席位，每个席位单独登录。{% else %}两人同时试用时，请使用两个浏览器或独立的浏览器个人资料。{% endif %}</p>
+    <p class="hint login-help">{% if native_chat %}切换账户时需要重新登录。{% else %}两人同时试用时，请使用两个浏览器或独立的浏览器个人资料。{% endif %}</p>
   </section>
 </main>
 {% else %}

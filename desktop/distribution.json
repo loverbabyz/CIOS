@@ -21,5 +21,50 @@
     "name": "cios-desktop-shell",
     "source": "shell-plugin",
     "since": 4
+  },
+  {
+    "name": "cios-domain-service",
+    "source": "domain-service",
+    "since": 5
+  },
+  {
+    "name": "cios-accounts",
+    "source": "accounts",
+    "since": 5
+  },
+  {
+    "name": "cios-spaces",
+    "source": "features/cios-spaces",
+    "since": 5
+  },
+  {
+    "name": "cios-components",
+    "source": "features/cios-components",
+    "since": 5
+  },
+  {
+    "name": "cios-agent-manager",
+    "source": "features/cios-agent-manager",
+    "since": 5
+  },
+  {
+    "name": "cios-family-notebook",
+    "source": "features/cios-family-notebook",
+    "since": 5
+  },
+  {
+    "name": "cios-collaboration",
+    "source": "features/cios-collaboration",
+    "since": 5
+  },
+  {
+    "name": "cios-decisions",
+    "source": "features/cios-decisions",
+    "since": 5
+  },
+  {
+    "name": "cios-diagnostic-cases",
+    "source": "features/cios-diagnostic-cases",
+    "since": 5
   }
 ]

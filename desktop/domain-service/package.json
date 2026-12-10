@@ -1,0 +1,18 @@
+{
+  "name": "cios-domain-service",
+  "version": "1.0.0",
+  "private": true,
+  "description": "CIOS 本地域服务、原生对话和模型桥接",
+  "main": "./host.cjs",
+  "exports": {
+    ".": "./host.cjs",
+    "./python-env": "./python-env.cjs",
+    "./workspace.py": "./workspace.py",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

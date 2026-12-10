@@ -1,6 +1,6 @@
 {
   "name": "cios-workbench",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "private": true,
   "description": "CIOS 家庭与企业协作工作台",
   "main": "./host.cjs",
@@ -17,8 +17,7 @@
       "platform": "web",
       "inject": [
         "@deepseek-ai/dsh-client-ui-layout",
-        "@deepseek-ai/dsh-client-ui-slots",
-        "@deepseek-ai/dsh-client-ui-workspace"
+        "@deepseek-ai/dsh-client-ui-slots"
       ],
       "external": [
         "react",

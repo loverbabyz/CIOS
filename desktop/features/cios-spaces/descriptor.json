@@ -1,0 +1,8 @@
+{
+  "id": "cios-spaces",
+  "order": 50,
+  "workbench": [
+    "assets/spaces.js"
+  ],
+  "family": []
+}

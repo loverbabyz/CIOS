@@ -1,0 +1,12 @@
+{
+  "name": "cios-family-notebook",
+  "version": "1.0.0",
+  "private": true,
+  "description": "家庭手记、共享与时段协商",
+  "main": "./host.cjs",
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

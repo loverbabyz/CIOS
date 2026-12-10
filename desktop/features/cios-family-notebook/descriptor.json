@@ -1,0 +1,10 @@
+{
+  "id": "cios-family-notebook",
+  "order": 60,
+  "workbench": [],
+  "family": [
+    "assets/availability.js",
+    "assets/personal.js",
+    "assets/app.js"
+  ]
+}

@@ -20,7 +20,7 @@ def environment(state, domain):
     key = folder / ("config/django.key" if enterprise else "personal.key")
     if not (folder / "cios.sqlite3").is_file() or not key.is_file():
         raise ValueError("尚未配置该域。可从「工作台」菜单选择已有数据目录或初始化体验空间。")
-    os.environ.update(CIOS_STATE_DIR=str(state), CIOS_TRUST_DOMAIN="enterprise" if enterprise else "local",
+    os.environ.update(CIOS_API_ONLY="1", CIOS_STATE_DIR=str(state), CIOS_TRUST_DOMAIN="enterprise" if enterprise else "local",
                       DJANGO_SETTINGS_MODULE="cios.settings")
     os.environ["CIOS_ENTERPRISE_SECRET_KEY" if enterprise else "CIOS_SECRET_KEY"] = key.read_text().strip()
     if enterprise:
@@ -83,17 +83,42 @@ def create_workspace(state, domain, wheel):
             folder.rename(target)
 
 
+def check_schema():
+    """Upgrade the additive desktop role field once, after an online SQLite backup."""
+    import sqlite3
+    from contextlib import closing
+    from django.conf import settings
+    from django.db import connection
+    from django.db.migrations.executor import MigrationExecutor
+
+    folder = settings.STATE_DIR
+    with (folder / ".desktop-migrate.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        executor = MigrationExecutor(connection)
+        targets = executor.loader.graph.leaf_nodes()
+        pending = executor.migration_plan(targets)
+        if not pending:
+            return
+        if [(m.app_label, m.name, back) for m, back in pending] != [("cios", "0025_membership_workspace_role", False)]:
+            raise ValueError("已有数据目录需要迁移。请先按 CIOS 安装说明备份并升级。")
+        backups = folder / "backups"
+        backups.mkdir(mode=0o700, exist_ok=True)
+        with tempfile.NamedTemporaryFile(prefix="pre-workspace-roles-", suffix=".sqlite3", dir=backups, delete=False) as file:
+            with closing(sqlite3.connect(file.name)) as backup:
+                connection.ensure_connection()
+                connection.connection.backup(backup)
+                if backup.execute("PRAGMA integrity_check").fetchone() != ("ok",):
+                    raise ValueError("角色升级前备份校验失败")
+        executor.migrate(targets)
+
+
 def serve(state, domain):
     os.environ["CIOS_DESKTOP_CHAT"] = "1"
     environment(state, domain)
     import django
     django.setup()
     from cios import host_model
-    from django.db import connection
-    from django.db.migrations.executor import MigrationExecutor
-    executor = MigrationExecutor(connection)
-    if executor.migration_plan(executor.loader.graph.leaf_nodes()):
-        raise ValueError("已有数据目录需要迁移。请先按 CIOS 安装说明备份并升级。")
+    check_schema()
     if domain == "enterprise":
         from cios.management.commands.runserver import Command
     else:

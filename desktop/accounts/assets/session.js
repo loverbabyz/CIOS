@@ -111,21 +111,67 @@ const groupPath = (g) => "/api/groups/" + g.id;
 const resources = () => "/api/spaces/" + space + "/resources";
 const noteTitle = (text) => text.trim().split(/\r?\n/)[0].slice(0, 64) || "笔记";
 
-async function startSession() {
+async function showIdentity() {
+  const identity = await api("/api/identity");
+  const rights = {"space.create": "创建协作空间", "private.read": "读取本人资料", "private.write": "保存本人资料",
+    "members.read": "查看空间成员", "members.invite": "邀请空间成员", "roles.assign": "分配空间角色",
+    "missions.create": "发起协作目标", "agents.read": "查看 Agent 插件", "agents.manage": "管理 Agent 插件"};
+  const roleNames = {owner: "空间创建者", "agent-manager": "Agent 管理员", member: "空间成员"};
+  const permissions = list => list.map(key => rights[key] || key).join("、");
+  const body = element("div");
+  const domain = identity.domain === "enterprise" ? "企业域" : "家庭域";
+  body.append(row(identity.username + " · " + domain, identity.roles.map(role => role.label).join("、")),
+    row("账户权限", permissions(identity.permissions)));
+  const spaces = section("协作空间");
+  for (const item of identity.spaces) spaces.append(row(item.name + " · " + (roleNames[item.role] || item.role), permissions(item.permissions)));
+  if (!identity.spaces.length) spaces.append(empty("尚未加入协作空间。"));
+  const tools = section("可调用组件");
+  for (const tool of identity.tools) tools.append(row(tool.name, tool.version));
+  if (!identity.tools.length) tools.append(empty("当前账户还没有组件调用许可。"));
+  body.append(spaces, tools);
+  modal("身份与权限", body);
+}
+
+let changingSession, switchingAccount = false;
+async function changeSession(path, data) {
+  if (switchingAccount || changingSession) return;
+  changingSession = api(path, data);
+  try {
+    await changingSession;
+    if (!switchingAccount) changedAccount();
+  } finally { changingSession = null; }
+}
+// The desktop waits for an in-flight sign-in before revoking the old session.
+if (window.ciosMountAccount) window.ciosPrepareAccountSwitch = async () => {
+  switchingAccount = true;
+  try { await changingSession; } catch { /* a rejected sign-in still leaves a session to check */ }
+  return () => { switchingAccount = false; };
+};
+
+async function bindSession() {
   if (!username) {
     $("#login").addEventListener("submit", guarded(async (event) => {
       const data = new FormData(event.currentTarget);
-      await api("/api/login", {username: data.get("username"), password: data.get("password")});
-      changedAccount();
+      await changeSession("/api/login", {username: data.get("username"), password: data.get("password")});
     }));
+    $("#login button[type=submit]").disabled = false;
     return false;
   }
-  $("#logout").addEventListener("click", guarded(async () => {
-    await api("/api/logout", {});
-    changedAccount();
-  }));
+  $("#logout").addEventListener("click", guarded(() => changeSession("/api/logout", {})));
+  $("#logout").disabled = false;
+  if ($("#identity")) {
+    $("#identity").addEventListener("click", guarded(showIdentity));
+    $("#identity").disabled = false;
+  }
   $("#close").addEventListener("click", () => dialog.close());
   dialog.addEventListener("close", () => $("#dialog-body").replaceChildren());
   space = (await api("/api/me")).space;
   return true;
 }
+
+let accountReady;
+function startSession() {
+  accountReady ??= bindSession();
+  return accountReady;
+}
+if (window.ciosMountAccount) startSession().catch(error => announce(error.message));

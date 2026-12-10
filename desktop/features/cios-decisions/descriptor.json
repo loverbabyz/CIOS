@@ -1,0 +1,8 @@
+{
+  "id": "cios-decisions",
+  "order": 40,
+  "workbench": [
+    "assets/decisions.js"
+  ],
+  "family": []
+}

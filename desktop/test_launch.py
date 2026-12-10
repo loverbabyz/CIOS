@@ -41,27 +41,33 @@ class ProfileUpgradeTest(unittest.TestCase):
                     manifest.write_text(json.dumps(config))
                     self.assertFalse(configure_plugins(profile, resources)["workbench"])
 
-    def test_revision_three_adds_only_desktop_shell_and_keeps_disabled_plugins_disabled(self):
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            profile = root / "profile"
-            profile.mkdir()
-            resources = root / "Resources"
-            for name in DEFAULT_PLUGINS:
-                pkg = resources / "default-plugins/node_modules" / name
-                pkg.mkdir(parents=True)
-                (pkg / "package.json").write_text("{}")
-            manifest = profile / "package.json"
-            deps = {name: f"link:.cios-defaults/{name}" for name in DEFAULT_PLUGINS if name != "cios-desktop-shell"}
-            previous = {"dsh": {"ciosDefaultPlugins": 3, "profile": {"bundles": BUNDLES.copy()}}, "dependencies": deps}
-            manifest.write_text(json.dumps(previous))
-            configure_plugins(profile, resources)
-            upgraded = json.loads(manifest.read_text())
-            self.assertEqual(upgraded["dsh"]["profile"]["bundles"], [*BUNDLES, "cios-desktop-shell"])
-            upgraded["dsh"]["profile"]["bundles"].remove("cios-desktop-shell")
-            manifest.write_text(json.dumps(upgraded))
-            configure_plugins(profile, resources)
-            self.assertEqual(json.loads(manifest.read_text()), upgraded)
+    def test_upgrade_registers_new_bundles_once_and_respects_existing_choices(self):
+        for revision in (3, 4):
+            with self.subTest(revision=revision), tempfile.TemporaryDirectory() as temp:
+                self.check_profile_upgrade(Path(temp), revision)
+
+    def check_profile_upgrade(self, root, revision):
+        profile = root / "profile"
+        profile.mkdir()
+        resources = root / "Resources"
+        for name in DEFAULT_PLUGINS:
+            pkg = resources / "default-plugins/node_modules" / name
+            pkg.mkdir(parents=True)
+            (pkg / "package.json").write_text("{}")
+        manifest = profile / "package.json"
+        deps = {name: f"link:.cios-defaults/{name}" for name, since in DEFAULT_PLUGINS.items() if since <= revision}
+        previous = {"dsh": {"ciosDefaultPlugins": revision, "profile": {"bundles": BUNDLES.copy()}}, "dependencies": deps}
+        manifest.write_text(json.dumps(previous))
+        configure_plugins(profile, resources)
+        upgraded = json.loads(manifest.read_text())
+        new = [name for name, since in DEFAULT_PLUGINS.items() if since > revision]
+        self.assertIn("cios-accounts", new)
+        self.assertIn("cios-agent-manager", new)
+        self.assertEqual(upgraded["dsh"]["profile"]["bundles"], [*BUNDLES, *new])
+        upgraded["dsh"]["profile"]["bundles"].remove("cios-accounts")
+        manifest.write_text(json.dumps(upgraded))
+        configure_plugins(profile, resources)
+        self.assertEqual(json.loads(manifest.read_text()), upgraded)
 
     def test_upgrade_preserves_overrides_and_follows_moved_app(self):
         with tempfile.TemporaryDirectory() as temp:

@@ -1,0 +1,8 @@
+{
+  "id": "cios-agent-manager",
+  "order": 20,
+  "workbench": [
+    "assets/agents.js"
+  ],
+  "family": []
+}

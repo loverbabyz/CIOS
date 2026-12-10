@@ -22,14 +22,17 @@ ROOT_FILES = ("manage.py", "requirements.txt", ".gitignore", "AGENTS.md", "READM
               "PROGRESS.md", "IMPOSSIBLE.md", "体验 Digital Key.command", "启动企业域.command",
               "启动家庭网页版.command", "体验协作工作台.command", "体验模型协作.command", "体验验收补正.command", "体验三人会签.command",
               "体验议案任务.command", "体验并行子任务.command", "体验议案漏项补正.command", "体验企业诊断协作.command", "体验自然语言诊断.command", "开始使用.md")
-PATTERNS = ("cios/**/*.py", "cios/templates/cios/*.html", "cios/web_assets/*.js", "cios/web_assets/*.css",
+PATTERNS = ("cios/**/*.py", "desktop/browser-compat/*.html", "desktop/dsh-plugin/assets/*.js",
+            "desktop/dsh-plugin/assets/*.css", "desktop/accounts/assets/*.js", "desktop/accounts/descriptor.json",
+            "desktop/features/*/descriptor.json", "desktop/features/*/assets/*.js", "desktop/distribution.json",
             "examples/*.py", "tests/*.py", "tests/browser_*.cjs", "components/**/manifest.json",
             "components/line-count/**/module.wat", "components/digital-key/example.jsonl", "components/digital-key/retest.jsonl",
             "docs/*.md", "docs/adr/*.md", "docs/GENESIS_ACCEPTANCE.html", "docs/LOCAL_ACCEPTANCE.html",
             "docs/WEB_LOGIN_403.html", "docs/adr/0012-dkra-050.html", "docs/adr/0013-personal-agent-delegation.html",
             "docs/WORKBENCH_ACCEPTANCE.html", "docs/adr/0027-three-diagnostic-agents.html", "docs/adr/0028-desktop-workbench.html",
             "docs/adr/0029-native-conversation.html", "docs/adr/0030-capabilities-and-models.html", "docs/adr/0031-agent-scheduler.html",
-            "docs/adr/0032-scheduler-plugin.html", "scripts/build_local_kit.py", "scripts/verify_local.py",
+            "docs/adr/0032-scheduler-plugin.html", "docs/adr/0033-app-feature-plugins.html",
+            "scripts/build_local_kit.py", "scripts/verify_local.py",
             "scripts/install_model.py", "tests/ios_member.m", "docs/MODEL_ACCEPTANCE.html")
 
 

@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const {randomUUID} = require('node:crypto');
 const {test} = require('node:test');
-const {bridge} = require('./dsh-plugin/model-bridge.cjs');
+const {bridge} = require('./domain-service/model-bridge.cjs');
 
 function fixture() {
   const profile={baseURL:'http://127.0.0.1:1234/v1',api:'openai-completions'};

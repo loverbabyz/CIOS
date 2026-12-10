@@ -1,0 +1,8 @@
+{
+  "id": "cios-components",
+  "order": 30,
+  "workbench": [
+    "assets/components.js"
+  ],
+  "family": []
+}

@@ -9,7 +9,7 @@ const {spawn} = require('node:child_process');
 const {randomUUID} = require('node:crypto');
 const {setTimeout:delay} = require('node:timers/promises');
 const {_electron,request} = require('playwright-core');
-const {seat,login,openReport} = require('./acceptance.cjs');
+const {account,bindFixtureState,openReport} = require('./acceptance.cjs');
 const [bundleArg,firstModel,secondModel] = process.argv.slice(2);
 if (!bundleArg || Boolean(firstModel)!==Boolean(secondModel)) throw Error('Usage: node desktop/test_provider_desktop.cjs CIOS.app [first.gguf second.gguf]');
 const resources=path.join(path.resolve(bundleArg),'Contents/Resources');
@@ -116,6 +116,7 @@ async function run() {
     app=await _electron.launch({executablePath:path.join(path.resolve(bundleArg),'Contents/MacOS/CIOS'),
       args:['--cios-profile='+home],env:{HOME:home,PATH:'/usr/bin:/bin:/usr/sbin',
         TMPDIR:os.tmpdir(),LANG:'en_US.UTF-8',CIOS_PROVIDER_TEST_KEY:'synthetic-no-access'},timeout:90000});
+    bindFixtureState(app,path.join(home,'workspace'));
     await app.firstWindow();
     page=null;
     for(let n=0;n<240 && !page;n++) {
@@ -123,7 +124,7 @@ async function run() {
       if(!page)await delay(250);
     }
     assert.ok(page,'DSH main window');
-    await page.getByRole('navigation',{name:'成员工作台'}).waitFor({timeout:90000});
+    await page.getByRole('navigation',{name:'账户管理'}).waitFor({timeout:90000});
     const info=await page.evaluate(async()=> (await fetch('/cios/domains/family')).json());
     const origin=new URL(info.url).origin;
     assert.equal(new URL(origin).hostname,'127.0.0.1');
@@ -145,11 +146,10 @@ async function run() {
     assert.equal(route.name,'DSH · cios-fixture / '+model);
     assert.match(route.digest,/^[0-9a-f]{64}$/);
     if(model===ids[0]) {
-      const initial=await seat(app,page,'家庭 · 成员一');
-      await login(initial,path.join(home,'workspace'),'alice');
+      await account(app,page,'family','synthetic-alice');
     }
     if(model===ids[1])await page.getByRole('button',{name:'CIOS 工作台',exact:true}).last().click();
-    const member=await seat(app,page,'家庭 · 成员一');
+    const member=await account(app,page,'family','synthetic-alice');
     await member.click('工作台首页');
     await member.click('协作模型授权');
     await member.wait('确认用于我发起的协作');
@@ -166,8 +166,8 @@ async function run() {
   async function executeApprovedMission(mission,digest) {
     const root='/api/groups/'+group+'/missions/'+mission;
     // Keep the real independent CIOS logins and CSRF sessions continuous throughout authorization.
-    const bob=await request.newContext({baseURL:new URL(await client.get('/api/session').then(r=>r.url())).origin,
-      timeout:100000});
+    const origin=new URL(await client.get('/api/session').then(r=>r.url())).origin;
+    const bob=await request.newContext({baseURL:origin,extraHTTPHeaders:{Origin:origin},timeout:100000});
     let bobToken=(await (await bob.get('/api/session')).json()).csrfToken;
     const bobCall=async(method,url,body)=>{
       const r=await bob[method](url,{...(body?{data:body}:{}),headers:{'X-CSRFToken':bobToken}});
@@ -186,7 +186,7 @@ async function run() {
         assert.equal(source.code,201);
         let sourceId=source.data.id;
         if(i===0) {
-          const member=await seat(app,page,'家庭 · 成员一');
+          const member=await account(app,page,'family','synthetic-alice');
           await openReport(member,fixtureGoal);
           await member.click('授权我的 Agent');
           await member.wait('确认授权本次任务');

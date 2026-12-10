@@ -1,0 +1,12 @@
+{
+  "name": "cios-spaces",
+  "version": "1.0.0",
+  "private": true,
+  "description": "协作空间、成员与邀请",
+  "main": "./host.cjs",
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

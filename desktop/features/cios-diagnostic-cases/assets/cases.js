@@ -11,8 +11,8 @@ async function casePageView(parts, ticket) {
         panel.append(row(label + " · " + data.eventCount + " 个事件、" + data.sessionCount + " 个会话", data.findings));
       }
       panel.append(row("会签行动", source.proposal), row("已验收的执行结果", source.result),
-        actions(button("查看行动前报告", () => navigate("mission/" + group + "/" + source.baseline)),
-          button("查看复测报告", () => navigate("mission/" + group + "/" + source.mission))));
+        actions(...(pages.has("goals") ? [button("查看行动前报告", () => navigate("mission/" + group + "/" + source.baseline)),
+          button("查看复测报告", () => navigate("mission/" + group + "/" + source.mission))] : [])));
     } catch (error) {
       if (error.status !== 404) throw error;
       panel.append(empty("当前账号无法查看这份引用，或签收依据已失效。"));
@@ -55,4 +55,12 @@ async function casePageView(parts, ticket) {
   panel.append(element("p", "按复测签收时间返回最近五个匹配案例。可在问题中加入一个完整规则编号，筛选行动前或复测时匹配的记录。"),
     search, actions(...choices.map(q => button(q, () => { question.value = q; search.requestSubmit(); }))), results);
   return panel;
+}
+
+if (document.body.dataset.domain === "enterprise") {
+  details.set("cases", {
+    tab: "goals", title: "诊断经验", validate: parts => isId(parts[1]) &&
+      (parts.length === 2 || (parts.length === 4 && isId(parts[2]) && /^[a-f0-9]{64}$/.test(parts[3]))),
+    render: casePageView
+  });
 }

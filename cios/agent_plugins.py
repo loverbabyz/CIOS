@@ -66,11 +66,11 @@ def catalog(request, space_id):
     member = active_members().filter(workspace_id=space_id, user=request.user).select_related("workspace").first()
     if not member:
         return reply(request, "agent.plugin", 404)
-    owner = member.workspace.owner_id == request.user.pk
+    can_manage = "agents.manage" in member.permissions
     if request.method == "GET":
-        return reply(request, "agent.plugin", 200, {"plugins": describe(space_id), "canManage": owner,
-                     "example": json.loads(EXAMPLE.read_text()) if owner else None}, member_id=member.pk)
-    if not owner:
+        return reply(request, "agent.plugin", 200, {"plugins": describe(space_id), "canManage": can_manage,
+                     "example": json.loads(EXAMPLE.read_text()) if can_manage else None}, member_id=member.pk)
+    if not can_manage:
         return reply(request, "agent.plugin", 403, member_id=member.pk)
     install = fields(request, ("manifest",))
     if install:

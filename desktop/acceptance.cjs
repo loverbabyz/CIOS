@@ -18,13 +18,25 @@ async function until(operation, message, timeout=35000) {
   throw Error(message+(last?' ('+last.message+')':''));
 }
 // UI driver for a specific sandboxed guest; the production plugin exposes no such interface.
-function guest(app,id) {
-  const run=(fn,input)=>app.evaluate(({webContents},{id,script})=>
-    webContents.fromId(id).executeJavaScript(script),{id,script:'('+fn.toString()+')('+JSON.stringify(input)+')'});
+function guest(app,getId) {
+  async function run(fn,input) {
+    const id=await getId();
+    if(!id)throw Error('当前界面没有打开该账户');
+    return app.evaluate(({webContents},{id,script})=>webContents.fromId(id).executeJavaScript(script),
+      {id,script:'('+fn.toString()+')('+JSON.stringify(input)+')'});
+  }
   return {
-    run,
+    run,getId,
     text:()=>run(()=>document.body.innerText),
-    wait:fragment=>until(()=>run(s=>document.body.innerText.includes(s),fragment),'席位未显示 '+fragment,140000),
+    wait:async fragment=>{
+      try {await until(()=>run(s=>document.body.innerText.includes(s),fragment),'当前账户未显示 '+fragment,140000);}
+      catch(err) {
+        const state=await run(()=>[location.pathname+location.hash,document.querySelector('#title')?.textContent,
+          document.querySelector('#notice')?.textContent,document.querySelector('#dialog-notice')?.textContent].filter(Boolean).join(' · '))
+          .catch(()=>null);
+        throw Error(err.message+(state?' · '+state:''));
+      }
+    },
     click:label=>until(()=>run(s=>{
       const btn=[...document.querySelectorAll('button, summary')].find(b=>b.offsetWidth && !b.disabled && b.textContent.trim()===s);
       if(!btn)return false;
@@ -40,18 +52,52 @@ async function desktopWindow(app) {
 }
 async function panel(app) {
   const page=await desktopWindow(app);
-  await page.getByRole('tablist',{name:'切换成员席位'}).waitFor({timeout:120000});
+  await page.getByRole('navigation',{name:'账户管理'}).waitFor({timeout:120000});
   assert.equal(await page.evaluate(()=>typeof window.dshDesktop?.browser?.acquire),'function');
   await until(()=>app.evaluate(({app})=>Boolean(app.dock.getMenu()?.getMenuItemById('cios-tools'))),'CIOS Dock 菜单未注册');
   return page;
 }
-async function seat(app,page,label) {
-  await page.getByRole('tab',{name:label,exact:true}).click();
-  const id=await until(()=>page.evaluate(()=>{
-    const view=[...document.querySelectorAll('webview')].find(el=>el.offsetWidth>0 && el.getURL().startsWith('http://127.0.0.1:'));
+const fixtureStates=new WeakMap();
+function bindFixtureState(app,state) {fixtureStates.set(app,state);}
+
+async function account(app,page,domain,username,{authenticate=true}={}) {
+  const nav=page.getByRole('navigation',{name:'账户管理'});
+  await nav.waitFor();
+  await until(()=>nav.getByRole('button',{name:'添加账户',exact:true}).isEnabled(),'账户切换尚未完成');
+  const label=(domain==='family'?'家庭':'企业')+' · '+username;
+  const existing=nav.getByRole('tab',{name:label,exact:true});
+  if(await existing.count())await existing.click();
+  else {
+    await nav.getByLabel('登录域').selectOption(domain);
+    await nav.getByRole('button',{name:'添加账户',exact:true}).click();
+  }
+  return readActiveAccount(app,page,domain,username,authenticate);
+}
+
+async function readActiveAccount(app,page,domain,username,authenticate) {
+  const label=(domain==='family'?'家庭':'企业')+' · '+username;
+  const getId=()=>page.evaluate(({domain,username})=>{
+    const view=[...document.querySelectorAll('webview')].find(el=>{
+      if(!el.offsetWidth || !el.getURL())return false;
+      const panel=el.closest('[data-account-domain]');
+      if(!panel || panel.inert || getComputedStyle(panel).visibility==='hidden' || panel.dataset.accountDomain!==domain ||
+        (panel.dataset.accountUsername && panel.dataset.accountUsername!==username))return false;
+      const url=new URL(el.getURL());
+      return url.protocol==='http:' && url.hostname==='127.0.0.1' && url.port && ['/app/','/family/'].includes(url.pathname);
+    });
     return view?.getWebContentsId();
-  }),'DSH 未装入 '+label);
-  return guest(app,id);
+  },{domain,username});
+  await until(getId,'DSH 未装入账户 '+label);
+  const member=guest(app,getId);
+  const state=await until(()=>member.run(()=>document.querySelector('form#login')?'login':document.body.dataset.user),
+    '账户界面未就绪 '+label);
+  if(state==='login' && authenticate) {
+    const role=username.replace(/^synthetic-/,'');
+    assert.ok(fixtureStates.has(app),'缺少隔离验收配置');
+    await login(member,fixtureStates.get(app),role);
+    await page.getByRole('tab',{name:label,exact:true}).waitFor();
+  } else if(state!=='login')assert.equal(state,username);
+  return member;
 }
 async function plugins(page,home,restarted=false) {
   await page.locator('.ducs-rail').waitFor();
@@ -74,28 +120,47 @@ async function plugins(page,home,restarted=false) {
     console.log('隔离配置的局域网连接已开启，配对二维码已显示，连接已关闭。');
   }
   await dialog.getByRole('button',{name:'关闭远程控制面板'}).click();
-  await page.getByRole('navigation',{name:'成员工作台'}).waitFor();
+  await page.getByRole('navigation',{name:'账户管理'}).waitFor();
 }
 async function openModelSettings(app) {
   await until(()=>app.evaluate(({app})=>Boolean(app.dock.getMenu()?.getMenuItemById('cios-model-settings'))),'模型插件未注册 Dock 菜单');
-  await app.evaluate(async ({app,dialog})=>{
-    const item=app.dock.getMenu().getMenuItemById('cios-model-settings');
-    if(!item?.enabled)throw Error('CIOS 菜单缺少模型配置');
-    const previous=dialog.showErrorBox;
-    try {dialog.showErrorBox=(_title,message)=>{throw Error(message);};await item.click(item);}
-    finally {dialog.showErrorBox=previous;}
-  });
+  const page=await desktopWindow(app);
+  const region=page.getByRole('region',{name:'基座默认模型'});
+  await until(async()=>{
+    if(await region.isVisible())return true;
+    await app.evaluate(async ({app,dialog})=>{
+      const item=app.dock.getMenu().getMenuItemById('cios-model-settings');
+      if(!item?.enabled)throw Error('CIOS 菜单缺少模型配置');
+      const previous=dialog.showErrorBox;
+      try {dialog.showErrorBox=(_title,message)=>{throw Error(message);};await item.click(item);}
+      finally {dialog.showErrorBox=previous;}
+    });
+    // The DSH renderer can still be attaching its settings store after recovery restarts the host.
+    await region.waitFor({timeout:1800});
+    return true;
+  },'Dock 模型配置菜单未打开基座默认模型',35000);
 }
 
 async function checkWorkbenchAppearance(app,page,reviewer) {
-  const tabs=page.getByRole('tablist',{name:'切换成员席位'});
-  const first=tabs.getByRole('tab',{name:'企业 · 复核人'});
+  await account(app,page,'family','synthetic-bob');
+  const tabs=page.getByRole('tablist',{name:'切换账户'});
+  assert.ok(await tabs.getByRole('tab').count()>=2);
+  const first=tabs.getByRole('tab').first();
+  await account(app,page,'enterprise','synthetic-reviewer');
+  assert.equal(await first.getAttribute('aria-selected'),'true');
   await first.focus();
   await first.press('End');
-  const last=tabs.getByRole('tab',{name:'家庭 · 成员二'});
+  const last=tabs.getByRole('tab').last();
   await until(()=>last.evaluate(el=>el.matches(':focus') && el.getAttribute('aria-selected')==='true'),
-    '键盘未能切换到家庭席位');
+    '键盘未能切换到最后一个已添加账户');
+  const locked=await account(app,page,'family','synthetic-bob',{authenticate:false});
+  await locked.wait('登录你的空间');
+  assert.equal((await privateProbe(locked,'/api/me')).status,401);
   await last.press('Home');
+  await until(()=>first.evaluate(el=>el.matches(':focus') && el.getAttribute('aria-selected')==='true'),
+    '键盘未能返回第一个已添加账户');
+  await account(app,page,'enterprise','synthetic-reviewer');
+  await reviewer.click('工作台首页');
   await reviewer.wait('发起 Agent 诊断');
   await page.emulateMedia({colorScheme:'light'});
   for(const [mode,label] of [['dark','深色'],['light','浅色']]) {
@@ -120,28 +185,32 @@ async function checkWorkbenchAppearance(app,page,reviewer) {
       return [getComputedStyle(card).backgroundColor,field.height,field.borderRadius,field.color,
         field.backgroundColor,button.backgroundColor,button.color];
     });
-    await until(async()=>JSON.stringify(await actual())===JSON.stringify(expected),'席位与基座的'+label+'控件不一致');
-    const guestLogin=await seat(app,page,'家庭 · 成员二');
+    await until(async()=>JSON.stringify(await actual())===JSON.stringify(expected),'账户界面与基座的'+label+'控件不一致');
+    const guestLogin=await account(app,page,'family','synthetic-bob',{authenticate:false});
     await guestLogin.wait('登录你的空间');
     assert.equal(await guestLogin.run(()=>getComputedStyle(document.documentElement).colorScheme),mode);
-    await seat(app,page,'企业 · 复核人');
+    await account(app,page,'enterprise','synthetic-reviewer');
+    await reviewer.click('工作台首页');
     await reviewer.wait('发起 Agent 诊断');
   }
   await page.emulateMedia({colorScheme:null});
-  console.log('席位键盘切换、基座手动深浅色、两域登录及已登录控件对照通过。');
+  console.log('实名账户键盘切换、基座手动深浅色、两域登录及已登录控件对照通过。');
 }
 async function login(g,state,role,landing) {
   await g.wait('登录你的空间');
   const sub=['reviewer','analyst'].includes(role)?'enterprise/config':'config';
   const file=path.join(state,sub,role+'.password');
   assert.equal(fs.statSync(file).mode & 0o077,0);
+  await until(()=>g.run(()=>Boolean(document.querySelector('#login button[type=submit]:enabled'))),'登录表单尚未就绪');
   await g.run(([name,password])=>{
     const form=document.querySelector('form#login');
     form.elements.username.value=name;
     form.elements.password.value=password;
     form.requestSubmit();
   },['synthetic-'+role,fs.readFileSync(file,'utf8').trim()]);
-  await g.wait(landing || (sub==='config'?'规划家庭协作':'发起 Agent 诊断'));
+  await until(()=>g.run(user=>document.body.dataset.user===user && Boolean(document.getElementById('logout')),'synthetic-'+role),
+    '服务端未确认账户 '+role);
+  if(landing)await g.wait(landing);
 }
 async function stop(app) {
   const child=app.process();
@@ -176,6 +245,178 @@ async function switchBundle(app,home,id,enable) {
   const manifest=path.join(home,'profiles/cios/package.json');
   await until(()=>JSON.parse(fs.readFileSync(manifest)).dsh.profile.bundles.includes(id)===enable,'插件选择未保存');
 }
+
+async function privateProbe(g,path) {
+  return g.run(async url=>{
+    const response=await fetch(url,{credentials:'same-origin',cache:'no-store'});
+    return {status:response.status,body:await response.json()};
+  },path);
+}
+
+async function currentPartitionStatus(app,page,g) {
+  const partition=await page.locator('webview:visible').getAttribute('partition');
+  const url=await g.run(()=>location.origin+'/api/me');
+  return ()=>app.evaluate(async({session},{partition,url})=>(await session.fromPartition(partition)
+    .fetch(url,{credentials:'include',cache:'no-store'})).status,{partition,url});
+}
+
+async function saveProbeNote(g,text) {
+  const account=await privateProbe(g,'/api/me');
+  assert.equal(account.status,200);
+  const list='/api/spaces/'+account.body.space+'/resources';
+  const before=await privateProbe(g,list);
+  assert.equal(before.status,200);
+  await g.click('我的能力');
+  await g.click('保存私人输入');
+  await g.run(value=>{document.querySelector('dialog textarea').value=value;},text);
+  await g.click('保存到我的空间');
+  await g.wait('已保存，可以选择组件运行');
+  const after=await privateProbe(g,list);
+  assert.equal(after.status,200);
+  const created=after.body.ids.filter(id=>!before.body.ids.includes(id));
+  assert.equal(created.length,1);
+  return {url:list+'/'+created[0],item:{id:created[0],text}};
+}
+
+async function mutationStatus(g,path,body) {
+  return g.run(async({path,body})=>{
+    try {await api(path,body);return 200;} catch(error) {return error.status;}
+  },{path,body});
+}
+
+async function checkDelegation(app,page) {
+  let reviewer=await account(app,page,'enterprise','synthetic-reviewer');
+  await reviewer.click('空间与成员');
+  await reviewer.click('授予 Agent 管理员');
+  await reviewer.click('确认授予');
+  await reviewer.wait('synthetic-analyst 已获得本空间的 Agent 管理权限。');
+  let analyst=await account(app,page,'enterprise','synthetic-analyst');
+  await analyst.click('身份与权限');
+  await until(()=>analyst.run(()=>document.querySelector('dialog[open]')?.innerText.includes('Agent 管理员')),
+    '权限面板没有显示该成员的受托角色');
+  await analyst.run(()=>document.querySelector('#close').click());
+  const identity=await privateProbe(analyst,'/api/identity');
+  assert.equal(identity.body.username,'synthetic-analyst');
+  const group=identity.body.spaces.find(space=>space.role==='agent-manager');
+  assert.ok(group.permissions.includes('agents.manage'));
+  assert.equal(group.permissions.includes('roles.assign'),false);
+  const groupPath='/api/groups/'+group.id;
+  const membership=(await privateProbe(analyst,'/api/groups')).body.groups.find(g=>g.id===group.id).membership;
+  assert.equal(await mutationStatus(analyst,groupPath+'/members/'+membership+'/role',{role:'agent-manager'}),403);
+  await analyst.click('Agent 插件');
+  await analyst.wait('从文件安装');
+  const catalogUrl=groupPath+'/agent-plugins';
+  const item=(await privateProbe(analyst,catalogUrl)).body.plugins.find(p=>p.id==='scenario-scheduler');
+  const command={id:item.id,version:item.version,enabled:'yes'};
+  assert.equal(await mutationStatus(analyst,catalogUrl,command),200);
+  reviewer=await account(app,page,'enterprise','synthetic-reviewer');
+  await reviewer.click('空间与成员');
+  await reviewer.click('撤销 Agent 管理员');
+  await reviewer.click('确认撤销');
+  await reviewer.wait('synthetic-analyst 的 Agent 管理权限已撤销。');
+  analyst=await account(app,page,'enterprise','synthetic-analyst');
+  await analyst.click('Agent 插件');
+  await analyst.wait('scenario-scheduler');
+  assert.doesNotMatch(await analyst.text(),/从文件安装/);
+  assert.equal((await privateProbe(analyst,catalogUrl)).body.canManage,false);
+  assert.equal(await mutationStatus(analyst,catalogUrl,command),403);
+}
+
+// Run from the same DSH recovery surface a member would use. Each restart re-reads its profile.
+async function appPluginLifecycle(app,page,reviewer,state,home,restart) {
+  await reviewer.click('Agent 插件');
+  await reviewer.wait('scenario-scheduler');
+  const managerAsset=await reviewer.run(()=>{
+    const script=[...document.scripts].find(s=>s.src.includes('cios-agent-manager'));
+    return script && new URL(script.src).pathname;
+  });
+  assert.ok(managerAsset,'已启用业务插件应从自己的包加载界面');
+  const mine=await saveProbeNote(reviewer,'合成复核人 · 桌面插件隔离验证');
+  const oldId=await reviewer.getId();
+  const previousStatus=await currentPartitionStatus(app,page,reviewer);
+  assert.equal(await previousStatus(),200);
+  let analyst=await account(app,page,'enterprise','synthetic-analyst',{authenticate:false});
+  await analyst.wait('登录你的空间');
+  assert.equal((await privateProbe(analyst,'/api/me')).status,401);
+  assert.equal(await app.evaluate(({webContents},id)=>Boolean(webContents.fromId(id)),oldId),false);
+  assert.equal(await previousStatus(),401);
+  await login(analyst,state,'analyst');
+  const theirs=await saveProbeNote(analyst,'合成分析员 · 桌面插件隔离验证');
+  assert.notEqual(mine.url,theirs.url);
+  for(const [username,own,other] of [['synthetic-analyst',theirs,mine],['synthetic-reviewer',mine,theirs]]) {
+    const member=await account(app,page,'enterprise',username);
+    assert.deepEqual(await privateProbe(member,own.url),{status:200,body:own.item});
+    assert.deepEqual(await privateProbe(member,other.url),{status:404,body:{error:'not_found'}});
+  }
+  await checkDelegation(app,page);
+  analyst=await account(app,page,'enterprise','synthetic-analyst');
+  await analyst.click('退出');
+  await analyst.wait('登录你的空间');
+  assert.equal((await privateProbe(analyst,'/api/me')).status,401);
+  reviewer=await account(app,page,'enterprise','synthetic-reviewer');
+  assert.deepEqual(await privateProbe(reviewer,mine.url),{status:200,body:mine.item});
+
+  const family=await account(app,page,'family','synthetic-alice');
+
+  await family.run(()=>document.querySelector('a[href="/family/"]').click());
+  await family.wait('私人笔记');
+  assert.equal(await family.run(()=>location.pathname),'/family/');
+  await family.click('＋ 写笔记');
+  await family.run(()=>{document.querySelector('dialog textarea').value='家庭插件合成离线笔记';});
+  await family.click('保存私人笔记');
+  await family.wait('家庭插件合成离线笔记');
+  const nav=page.getByRole('navigation',{name:'账户管理'});
+  await nav.getByRole('button',{name:'移除账户',exact:true}).click();
+  await until(async()=>!(await nav.getByRole('tab',{name:'家庭 · synthetic-alice',exact:true}).count()) &&
+    !(await page.locator('webview').count()),'已移除的登录入口或会话仍可见');
+  const reopened=await account(app,page,'family','synthetic-alice');
+  await reopened.run(()=>document.querySelector('a[href="/family/"]').click());
+  await reopened.wait('家庭插件合成离线笔记');
+  const aliceSpace=(await privateProbe(reopened,'/api/me')).body.space;
+  const notesUrl='/api/spaces/'+aliceSpace+'/resources';
+  const note=(await privateProbe(reopened,notesUrl)).body.ids[0];
+  assert.ok(note);
+  const bob=await account(app,page,'family','synthetic-bob');
+  const bobIdentity=await privateProbe(bob,'/api/identity');
+  assert.equal(bobIdentity.body.domain,'family');
+  assert.equal(bobIdentity.body.username,'synthetic-bob');
+  assert.deepEqual(await privateProbe(bob,notesUrl+'/'+note),{status:404,body:{error:'not_found'}});
+
+  await switchBundle(app,home,'cios-agent-manager',false);
+  app=await restart();page=await panel(app);
+  assert.equal(await page.locator('webview').count(),0,'重启应等待选定身份后再打开会话');
+  reviewer=await account(app,page,'enterprise','synthetic-reviewer',{authenticate:false});
+  assert.equal((await privateProbe(reviewer,'/api/me')).status,401);
+  await login(reviewer,state,'reviewer');
+
+  await reviewer.click('空间与成员');
+  await reviewer.wait('我的邀请地址');
+  assert.equal(await reviewer.run(()=>[...document.querySelectorAll('nav button')].some(b=>b.textContent==='Agent 插件')),false);
+  assert.equal(await reviewer.run(async url=>(await fetch(url)).status,managerAsset),404);
+  assert.deepEqual(await privateProbe(reviewer,mine.url),{status:200,body:mine.item});
+  await switchBundle(app,home,'cios-agent-manager',true);
+  app=await restart();page=await panel(app);
+  reviewer=await account(app,page,'enterprise','synthetic-reviewer');
+
+  await reviewer.click('Agent 插件');
+  await reviewer.wait('scenario-scheduler');
+  assert.equal(await reviewer.run(async url=>(await fetch(url)).status,managerAsset),200);
+
+  await switchBundle(app,home,'cios-accounts',false);
+  app=await restart();page=await desktopWindow(app);
+  await page.getByText(/请在插件管理中启用「CIOS 多用户账户」/).waitFor();
+  assert.equal(await page.locator('webview').count(),0);
+  await openModelSettings(app);
+  await page.getByRole('region',{name:'基座默认模型'}).waitFor();
+  await page.keyboard.press('Escape');
+  await switchBundle(app,home,'cios-accounts',true);
+  app=await restart();page=await panel(app);
+  reviewer=await account(app,page,'enterprise','synthetic-reviewer');
+
+  assert.deepEqual(await privateProbe(reviewer,mine.url),{status:200,body:mine.item});
+  console.log('两域四个实名账户、切换前注销、双向私有数据隔离、空间管理员授予撤销、家庭手记和桌面插件停启恢复通过。');
+  return {page,reviewer};
+}
 async function askProgress(page,question,expected) {
   const input=page.locator('[data-composer-input][contenteditable=true]:visible');
   await input.waitFor({timeout:30000});
@@ -187,6 +428,40 @@ async function reportProgress(page,g,question,expected) {
   await g.click('在对话中查看进度');
   await askProgress(page,question,expected);
   await page.getByRole('button',{name:'CIOS 工作台',exact:true}).last().click();
+}
+
+async function switchAfterReceipt(app,page,reviewer,version,delayMount=false) {
+  const oldStatus=await currentPartitionStatus(app,page,reviewer);
+  assert.equal(await oldStatus(),200);
+  await reviewer.click('在对话中查看进度');
+  await askProgress(page,'签收了吗？','当前签收版本 '+version.split(' ')[1]);
+  if(delayMount) {
+    // Playwright routing does not intercept DSH's custom scheme. Delay one real fetch in the renderer.
+    await page.evaluate(()=>{
+      const fetch=window.fetch;
+      window.ciosDelayedDiscovery=false;
+      window.fetch=async function(input,...rest) {
+        const url=new URL(input instanceof Request?input.url:input,location.href);
+        if(url.pathname==='/cios/domains/enterprise') {
+          window.fetch=fetch;
+          window.ciosDelayedDiscovery=true;
+          await new Promise(resolve=>setTimeout(resolve,900));
+        }
+        return fetch.call(window,input,...rest);
+      };
+    });
+  }
+  await page.getByRole('button',{name:'CIOS 工作台',exact:true}).last().click();
+  await page.getByRole('tab',{name:'家庭 · synthetic-alice',exact:true}).click();
+  // Read the newly selected account without clicking the tab a second time.
+  const family=await readActiveAccount(app,page,'family','synthetic-alice',false);
+  if(delayMount)assert.ok(await page.evaluate(()=>window.ciosDelayedDiscovery),'专项未经过源账户重新挂载窗口');
+  await family.wait('登录你的空间');
+  assert.equal(await oldStatus(),401,'刚退出的企业身份仍可访问其空间');
+  assert.equal((await privateProbe(family,'/api/me')).status,401);
+  await login(family,fixtureStates.get(app),'alice');
+  assert.equal((await privateProbe(family,'/api/identity')).body.username,'synthetic-alice');
+  return family;
 }
 async function nativeGoal(page,g,goal,expectedProgress,returnToSettings) {
   await g.click('打开原生协作对话');
@@ -301,7 +576,7 @@ async function receipt(g,role='reviewer') {
 
 async function exerciseAgentPlugin(app,page,receipt) {
   const goal='请为两份合成物资清单做交接核验。';
-  let reviewer=await seat(app,page,'企业 · 复核人');
+  let reviewer=await account(app,page,'enterprise','synthetic-reviewer');
   await reviewer.click('Agent 插件');
   await reviewer.click('从文件安装');
   const manifest=fs.readFileSync(path.join(__dirname,'../components/agents/handoff-review/manifest.json'),'utf8');
@@ -318,12 +593,13 @@ async function exerciseAgentPlugin(app,page,receipt) {
   await reviewer.wait('已启用，可从工作台或原生对话派发目标');
   await reviewer.click('工作台首页');
   await nativeGoal(page,reviewer,goal,'待授权 2');
-  reviewer=await seat(app,page,'企业 · 复核人');
+  reviewer=await account(app,page,'enterprise','synthetic-reviewer');
   await authorize(reviewer,goal,'合成移交清单：水杯 12 个。');
-  let analyst=await seat(app,page,'企业 · 分析员');
+  let analyst=await account(app,page,'enterprise','synthetic-analyst');
   await authorize(analyst,goal,'合成接收清单：水杯 12 个。');
   await shareDraft(analyst);
-  reviewer=await seat(app,page,'企业 · 复核人');
+  reviewer=await account(app,page,'enterprise','synthetic-reviewer');
+  await openReport(reviewer,goal);
   await shareDraft(reviewer);
   await reviewer.click('验收这份报告');
   await reviewer.click('确认验收');
@@ -341,10 +617,10 @@ async function exerciseAgentPlugin(app,page,receipt) {
   await reviewer.run(g=>{document.querySelector('.desk-composer input').value=g;},goal);
   await reviewer.click('分发协作目标');
   await reviewer.wait('匹配的 Agent 已停用');
-  analyst=await seat(app,page,'企业 · 分析员');
+  analyst=await account(app,page,'enterprise','synthetic-analyst');
   await openReport(analyst,goal);
   assert.equal(await receipt(analyst),version);
-  console.log('Agent 插件文件安装、启用、原生对话派单、两席位授权执行、停用拒绝新任务与旧回执回读通过。');
+  console.log('Agent 插件文件安装、启用、原生对话派单、两账户授权执行、停用拒绝新任务与旧回执回读通过。');
 }
 async function registerReleaseRole(g,role) {
   await g.click('我的能力');
@@ -358,37 +634,37 @@ async function registerReleaseRole(g,role) {
 }
 
 async function releaseCheck(app,page,goal,stopAtGap=false) {
-  let reviewer=await seat(app,page,'企业 · 复核人');
+  let reviewer=await account(app,page,'enterprise','synthetic-reviewer');
   await registerReleaseRole(reviewer,'changes');
-  let analyst=await seat(app,page,'企业 · 分析员');
+  let analyst=await account(app,page,'enterprise','synthetic-analyst');
   await registerReleaseRole(analyst,'tests');
-  reviewer=await seat(app,page,'企业 · 复核人');
+  reviewer=await account(app,page,'enterprise','synthetic-reviewer');
   await reviewer.click('工作台首页');
   const started=Date.now();
   await nativeGoal(page,reviewer,goal,'授权发布核对清单');
-  reviewer=await seat(app,page,'企业 · 复核人');
+  reviewer=await account(app,page,'enterprise','synthetic-reviewer');
   await openReport(reviewer,goal);
   await reviewer.click('授权发布变更清单');
   await prepareInput(reviewer,'CHG-101 合成界面修改\nCHG-102 合成协作修改');
   await reviewer.click('授权并核对');
   await reviewer.wait('更换发布变更清单');
-  analyst=await seat(app,page,'企业 · 分析员');
+  analyst=await account(app,page,'enterprise','synthetic-analyst');
   await openReport(analyst,goal);
   await analyst.click('授权测试结果清单');
   await analyst.click('授权并核对');
   await analyst.wait('CHG-102 · 缺少测试记录');
   await analyst.wait('变更清单第 2 行');
-  reviewer=await seat(app,page,'企业 · 复核人');
+  reviewer=await account(app,page,'enterprise','synthetic-reviewer');
   await openReport(reviewer,goal);
   await reviewer.wait('CHG-102 · 缺少测试记录');
   assert.doesNotMatch(await reviewer.text(),/验收这份报告/);
   if(stopAtGap) return;
-  analyst=await seat(app,page,'企业 · 分析员');
+  analyst=await account(app,page,'enterprise','synthetic-analyst');
   await openReport(analyst,goal);
   await analyst.click('补充测试结果');
   await analyst.click('授权并核对');
   await analyst.wait('CHG-102 · 通过');
-  reviewer=await seat(app,page,'企业 · 复核人');
+  reviewer=await account(app,page,'enterprise','synthetic-reviewer');
   await openReport(reviewer,goal);
   await reviewer.wait('变更清单第 2 行 · 测试清单第 2 行');
   await reviewer.click('验收这份报告');
@@ -415,15 +691,15 @@ async function exerciseScheduler(app,page,receipt) {
     },name),'缺少分工入口 '+name);
     await g.wait('返回跨 Agent 总报告');
   };
-  let reviewer=await seat(app,page,'企业 · 复核人');
+  let reviewer=await account(app,page,'enterprise','synthetic-reviewer');
   await reviewer.click('工作台首页');
   await nativeGoal(page,reviewer,goal,'跨 Agent 分工已完成 0 / 2 项');
-  reviewer=await seat(app,page,'企业 · 复核人');
+  reviewer=await account(app,page,'enterprise','synthetic-reviewer');
   await branch(reviewer,'发布核对');
   await reviewer.click('授权发布变更清单');
   await reviewer.click('授权并核对');
   await reviewer.wait('更换发布变更清单');
-  let analyst=await seat(app,page,'企业 · 分析员');
+  let analyst=await account(app,page,'enterprise','synthetic-analyst');
   await branch(analyst,'Digital Key');
   await analyst.click('选择日志并授权');
   await prepareInput(analyst,fs.readFileSync(path.join(__dirname,'../components/digital-key/example.jsonl'),'utf8').trimEnd());
@@ -435,25 +711,25 @@ async function exerciseScheduler(app,page,receipt) {
   await analyst.wait('CHG-102 · 缺少测试记录');
   await analyst.click('返回跨 Agent 总报告');
   await analyst.wait('缺失或未通过 1 项');
-  reviewer=await seat(app,page,'企业 · 复核人');
+  reviewer=await account(app,page,'enterprise','synthetic-reviewer');
   await openReport(reviewer,goal);
   await reviewer.wait('验证 Agent 已独立复算日志证据');
   assert.doesNotMatch(await reviewer.text(),/验收这份报告/);
-  analyst=await seat(app,page,'企业 · 分析员');
+  analyst=await account(app,page,'enterprise','synthetic-analyst');
   await branch(analyst,'发布核对');
   await analyst.click('补充测试结果');
   await analyst.click('授权并核对');
   await analyst.wait('CHG-102 · 通过');
-  reviewer=await seat(app,page,'企业 · 复核人');
+  reviewer=await account(app,page,'enterprise','synthetic-reviewer');
   await openReport(reviewer,goal);
   await reviewer.wait('缺失或未通过 0 项');
   await reviewer.click('验收这份报告');
   await reviewer.click('确认验收');
   const version=await receipt(reviewer);
-  analyst=await seat(app,page,'企业 · 分析员');
+  analyst=await account(app,page,'enterprise','synthetic-analyst');
   await openReport(analyst,goal);
   assert.equal(await receipt(analyst),version);
-  reviewer=await seat(app,page,'企业 · 复核人');
+  reviewer=await account(app,page,'enterprise','synthetic-reviewer');
   await reviewer.click('Agent 插件');
   const toggle=async label=>until(()=>reviewer.run(label=>{
     const row=[...document.querySelectorAll('.row')].find(r=>r.innerText.includes('scenario-scheduler'));
@@ -480,7 +756,7 @@ async function exerciseScheduler(app,page,receipt) {
 async function manualReleaseBaseline(app,page) {
   const title='合成发布核对 · 手工对照';
   const started=Date.now();
-  let reviewer=await seat(app,page,'企业 · 复核人');
+  let reviewer=await account(app,page,'enterprise','synthetic-reviewer');
   await reviewer.click('协作目标');
   await reviewer.click('发起协作目标');
   await reviewer.wait('创建目标');
@@ -502,11 +778,11 @@ async function manualReleaseBaseline(app,page) {
     await g.wait(summary);
   }
   await contribute(reviewer,'ready','CHG-101、CHG-102 均要求验证。');
-  const analyst=await seat(app,page,'企业 · 分析员');
+  const analyst=await account(app,page,'enterprise','synthetic-analyst');
   await openReport(analyst,title);
   await contribute(analyst,'blocked','手工对照发现 CHG-102 缺少测试记录。');
   await contribute(analyst,'ready','补证后手工对照，CHG-101 和 CHG-102 均通过。');
-  reviewer=await seat(app,page,'企业 · 复核人');
+  reviewer=await account(app,page,'enterprise','synthetic-reviewer');
   await openReport(reviewer,title);
   await reviewer.click('验收这份报告');
   await reviewer.click('确认验收');
@@ -523,34 +799,60 @@ async function main() {
   const home=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'cios-dsh-')));
   const state=path.join(home,'workspace');
   let app;
-  const launch=(args=[])=>_electron.launch({executablePath:path.join(bundle,'Contents/MacOS/CIOS'),
-    args:['--cios-profile='+home,...args],timeout:90000});
+  const launch=async(args=[])=>{
+    const instance=await _electron.launch({executablePath:path.join(bundle,'Contents/MacOS/CIOS'),
+      args:['--cios-profile='+home,...args],timeout:90000});
+    bindFixtureState(instance,state);
+    return instance;
+  };
   try {
     app=await launch(['--cios-wheel='+path.resolve(wheel)]);
     let page=await panel(app);
     await plugins(page,home);
-    let reviewer=await seat(app,page,'企业 · 复核人');
+    let reviewer=await account(app,page,'enterprise','synthetic-reviewer',{authenticate:false});
     await reviewer.wait('登录你的空间');
     await openModelSettings(app);
     await page.getByRole('region',{name:'基座默认模型'}).waitFor();
     assert.match(await reviewer.text(),/登录你的空间/);
     await page.keyboard.press('Escape');
+
     await login(reviewer,state,'reviewer');
+    if(process.argv.includes('--chat-switch-only')) {
+      await account(app,page,'family','synthetic-alice');
+      await manualReleaseBaseline(app,page);
+      reviewer=await account(app,page,'enterprise','synthetic-reviewer');
+      const version=await receipt(reviewer);
+      await switchAfterReceipt(app,page,reviewer,version,true);
+      console.log('原生对话读到真实签收版本，返回后一次点击切换账户，注销企业身份并经家庭账户重新认证。');
+      return;
+    }
+    if(process.argv.includes('--appearance-only')) {
+      await checkWorkbenchAppearance(app,page,reviewer);
+      return;
+    }
     if(process.argv.includes('--scheduler-only')) {
       await registerReleaseRole(reviewer,'changes');
-      const analyst=await seat(app,page,'企业 · 分析员');
-      await login(analyst,state,'analyst');
+      const analyst=await account(app,page,'enterprise','synthetic-analyst');
+
       await registerReleaseRole(analyst,'tests');
       const scheduled=await exerciseScheduler(app,page,receipt);
       await stop(app);app=null;
       app=await launch();page=await panel(app);
-      reviewer=await seat(app,page,'企业 · 复核人');
-      await login(reviewer,state,'reviewer');
+      reviewer=await account(app,page,'enterprise','synthetic-reviewer');
+
       await openReport(reviewer,scheduled.goal);
       assert.equal(await receipt(reviewer),scheduled.version);
       console.log('独立配置重启后已回读相同总回执。');
       return;
     }
+    const restart=async()=>{
+      await stop(app);
+      app=null;
+      app=await launch();
+      return app;
+    };
+    ({page,reviewer}=await appPluginLifecycle(app,page,reviewer,state,home,restart));
+    if(process.argv.includes('--app-plugins-only'))return;
     await checkWorkbenchAppearance(app,page,reviewer);
     await reviewer.click('我的能力');
     await reviewer.wait('获准使用的组件');
@@ -558,20 +860,21 @@ async function main() {
     await reviewer.click('工作台首页');
     const diagnosis='请从这份手机钥匙连接记录里找出超时线索，交给我复核。';
     await nativeGoal(page,reviewer,diagnosis,'正在等待本次日志授权或验证结果');
-    reviewer=await seat(app,page,'企业 · 复核人');
+    reviewer=await account(app,page,'enterprise','synthetic-reviewer');
     await openReport(reviewer,diagnosis);
     await reviewer.wait('三个 Agent 的处理记录');
     assert.match(await reviewer.text(),/synthetic-analyst · Digital Key 0.5.0/);
     const hash=await reviewer.run(()=>location.hash);
-    const analyst=await seat(app,page,'企业 · 分析员');
-    await login(analyst,state,'analyst');
+    const analyst=await account(app,page,'enterprise','synthetic-analyst');
+
     await analyst.wait('选择日志并授权诊断');
     await analyst.click('去处理');
     await analyst.click('选择日志并授权');
     await prepareInput(analyst,fs.readFileSync(path.join(__dirname,'../components/digital-key/example.jsonl'),'utf8').trimEnd());
     await analyst.click('同意分析并交付摘要');
     await analyst.wait('诊断摘要已交给 synthetic-reviewer 复核');
-    await seat(app,page,'企业 · 复核人');
+    await account(app,page,'enterprise','synthetic-reviewer');
+    await openReport(reviewer,diagnosis);
     await reviewer.click('刷新报告');
     await reviewer.wait('已独立核对日志摘要');
     const report=await reviewer.text();
@@ -581,14 +884,15 @@ async function main() {
     await reviewer.click('验收这份报告');
     await reviewer.click('确认验收');
     const version=await receipt(reviewer);
-    await seat(app,page,'企业 · 分析员');
+    await account(app,page,'enterprise','synthetic-analyst');
+    await openReport(analyst,diagnosis);
     assert.equal(await receipt(analyst),version);
     await releaseCheck(app,page,'核对本次合成发布的变更和测试结果，告诉我哪项缺验证。');
     await exerciseAgentPlugin(app,page,receipt);
     const scheduled=await exerciseScheduler(app,page,receipt);
     if (process.argv.includes('--compare-manual')) await manualReleaseBaseline(app,page);
-    let family=await seat(app,page,'家庭 · 成员一');
-    await login(family,state,'alice');
+    let family=await account(app,page,'family','synthetic-alice');
+
     const imported=file ? await importOfflineModel(app,file) : null;
     if(imported) {
       assert.match(imported,/^本机 GGUF · .+ · [0-9a-f]{8}$/);
@@ -600,7 +904,7 @@ async function main() {
     await page.getByRole('region',{name:'基座默认模型'}).waitFor();
     await page.keyboard.press('Escape');
     await page.getByRole('button',{name:'CIOS 工作台',exact:true}).last().click();
-    family=await seat(app,page,'家庭 · 成员一');
+    family=await account(app,page,'family','synthetic-alice');
     if(imported) {
       await openReport(family,goal);
       await family.wait(imported);
@@ -608,22 +912,25 @@ async function main() {
     }
     await authorize(family,goal,notes[0]);
     assert.doesNotMatch(await family.text(),/复核我的结果|DKRA-IOS-001|synthetic-analyst/);
-    const bob=await seat(app,page,'家庭 · 成员二');
-    await login(bob,state,'bob');
+    const bob=await account(app,page,'family','synthetic-bob');
+
     await bob.wait('授权我的分工');
     await authorize(bob,goal,notes[1]);
     await shareDraft(bob);
-    await seat(app,page,'家庭 · 成员一');
+    await account(app,page,'family','synthetic-alice');
+    await openReport(family,goal);
     await shareDraft(family);
     await family.click('刷新报告');
     await family.click('验收这份报告');
     await family.click('确认验收');
     await family.wait('已验收 · synthetic-alice');
     const familyVersion=await receipt(family,'alice');
-    await seat(app,page,'家庭 · 成员二');
+    await account(app,page,'family','synthetic-bob');
+    await openReport(bob,goal);
     assert.equal(await receipt(bob,'alice'),familyVersion);
-    reviewer=await seat(app,page,'企业 · 复核人');
-    const origins=[await family.run(()=>location.origin),await reviewer.run(()=>location.origin)];
+    const familyOrigin=await bob.run(()=>location.origin);
+    reviewer=await account(app,page,'enterprise','synthetic-reviewer');
+    const origins=[familyOrigin,await reviewer.run(()=>location.origin)];
     assert.notEqual(...origins);
     await switchBundle(app,home,'cios-workbench',false);
     await stop(app);app=null;
@@ -636,9 +943,9 @@ async function main() {
     app=await launch();page=await desktopWindow(app);
     await page.locator('.ducs-rail').waitFor();
     await page.getByRole('button',{name:'远程控制',exact:true}).waitFor();
-    assert.equal(await page.getByRole('navigation',{name:'成员工作台'}).count(),0);
+    assert.equal(await page.getByRole('navigation',{name:'账户管理'}).count(),0);
     await chooseOfflineModel(app,page,bundled);
-    assert.equal(await page.getByRole('navigation',{name:'成员工作台'}).count(),0);
+    assert.equal(await page.getByRole('navigation',{name:'账户管理'}).count(),0);
     await verifyBaseConversation(page);
     console.log('工作台已停用，基座设置保存默认模型，普通原生对话使用离线模型答出 12。');
     assert.equal(await page.evaluate(async()=>{
@@ -650,15 +957,15 @@ async function main() {
     await stop(app);app=null;
     app=await launch();page=await panel(app);
     await plugins(page,home,true);
-    const restored=await seat(app,page,'企业 · 复核人');
-    await login(restored,state,'reviewer');
+    const restored=await account(app,page,'enterprise','synthetic-reviewer');
+
     await openReport(restored,diagnosis);
     assert.equal(await receipt(restored),version);
     assert.equal(await restored.run(()=>location.hash),hash);
     await openReport(restored,scheduled.goal);
     assert.equal(await receipt(restored),scheduled.version);
-    const restoredFamily=await seat(app,page,'家庭 · 成员一');
-    await login(restoredFamily,state,'alice');
+    const restoredFamily=await account(app,page,'family','synthetic-alice');
+
     await openReport(restoredFamily,goal);
     await restoredFamily.wait('已验收 · synthetic-alice');
     assert.equal(await receipt(restoredFamily,'alice'),familyVersion);
@@ -672,7 +979,7 @@ async function main() {
     await restoredFamily.wait('核对分工草案');
     if(imported) await restoredFamily.wait(bundled);
     assert.doesNotMatch(await restoredFamily.text(),/DKRA-IOS-001|synthetic-analyst/);
-    await seat(app,page,'企业 · 复核人');
+    await account(app,page,'enterprise','synthetic-reviewer');
     await restored.click('工作台首页');
     await restored.wait('分发协作目标');
     await restored.run(()=>{document.querySelector('.desk-composer input').value='请核对手机钥匙连接日志中的超时记录。';});
@@ -680,12 +987,11 @@ async function main() {
     await restored.wait('三个 Agent 的处理记录');
     assert.match(await restored.text(),/synthetic-analyst · Digital Key 0.5.0/);
     await openReport(restored,diagnosis);
-    await reportProgress(page,restored,'签收了吗？','当前签收版本 '+version.split(' ')[1]);
-    const signedFamily=await seat(app,page,'家庭 · 成员一');
+    const signedFamily=await switchAfterReceipt(app,page,restored,version);
     await openReport(signedFamily,goal);
     await reportProgress(page,signedFamily,'签收了吗？','当前签收版本 '+familyVersion.split(' ')[1]);
-    const withdrawing=await seat(app,page,'家庭 · 成员二');
-    await login(withdrawing,state,'bob');
+    const withdrawing=await account(app,page,'family','synthetic-bob');
+
     await openReport(withdrawing,goal);
     await withdrawing.click('撤回我的授权');
     await withdrawing.click('确认撤回');
@@ -699,12 +1005,12 @@ async function main() {
       await page.getByText('当前模型 · CIOS 离线 / '+imported,{exact:true}).waitFor();
       console.log('基座模型选择重启回读，旧任务沿用原模型，新草案使用新模型。');
     }
-    console.log('通过：原对话跟进、两域已签回执逐字核对，家庭席位撤回后回执即时失效。');
-    console.log('通过：原生聊天输入、家庭双人模型拆解和执行、企业 Digital Key 分发和独立验证、四席位授权、两个签收版本重启回读、工作台插件停用与恢复。');
+    console.log('通过：原对话跟进、两域已签回执逐字核对，家庭成员撤回后回执即时失效。');
+    console.log('通过：原生聊天输入、家庭双人模型拆解和执行、企业 Digital Key 分发和独立验证、四账户授权、两个签收版本重启回读、工作台插件停用与恢复。');
   } finally {
     if(app)await stop(app);
     fs.rmSync(home,{recursive:true,force:true});
   }
 }
 if(require.main===module)main().catch(err=>{console.error(err);process.exitCode=1;});
-module.exports={until,switchBundle,desktopWindow,panel,seat,stop,login,nativeGoal,openReport,reportProgress,releaseCheck,importOfflineModel,openModelSettings,chooseOfflineModel,verifyBaseConversation};
+module.exports={until,switchBundle,desktopWindow,panel,account,bindFixtureState,stop,login,nativeGoal,openReport,reportProgress,releaseCheck,importOfflineModel,openModelSettings,chooseOfflineModel,verifyBaseConversation};

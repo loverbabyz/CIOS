@@ -86,6 +86,26 @@ class SharedWorkspace(models.Model):
 
 
 class Membership(models.Model):
+    class Role(models.TextChoices):
+        MEMBER = "member", "空间成员"
+        AGENT_MANAGER = "agent-manager", "Agent 管理员"
+
+    workspace_role = models.CharField(max_length=16, choices=Role.choices, default=Role.MEMBER, db_default=Role.MEMBER)
+
+    @property
+    def effective_role(self):
+        return "owner" if self.workspace.owner_id == self.user_id else self.workspace_role
+
+    @property
+    def permissions(self):
+        role = self.effective_role
+        rights = {"members.read", "missions.create", "agents.read"}
+        if role in {"owner", self.Role.AGENT_MANAGER}:
+            rights.add("agents.manage")
+        if role == "owner":
+            rights.update({"members.invite", "roles.assign"})
+        return rights
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     workspace = models.ForeignKey(SharedWorkspace, on_delete=models.PROTECT)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)

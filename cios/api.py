@@ -103,8 +103,12 @@ def not_found(request, exception):
 
 @endpoint("session.csrf", ["GET"], public=True)
 def session(request):
+    from . import host_model
     return reply(request, "session.csrf", 200, {"csrfToken": get_token(request),
-                                               "trustDomain": settings.CIOS_TRUST_DOMAIN})
+                                               "trustDomain": settings.CIOS_TRUST_DOMAIN,
+                                               "username": request.user.get_username() if request.user.is_authenticated else "",
+                                               "nativeChat": settings.CIOS_NATIVE_CHAT,
+                                               "modelBridge": host_model.attached.is_set()})
 
 
 @endpoint("session.login", ["POST"], public=True)

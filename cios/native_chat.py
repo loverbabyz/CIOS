@@ -66,7 +66,7 @@ def progress_summary(mission, member):
     if info["state"] != "open":
         return "目标已关闭。" if info["state"] == "closed" else "目标已到期。"
     counts = info["counts"]
-    result = [f"已完成 {counts['ready']} / {sum(counts.values())} 个席位，待提交 {counts['pending']}，"
+    result = [f"已完成 {counts['ready']} / {sum(counts.values())} 项成员分工，待提交 {counts['pending']}，"
               f"有阻碍 {counts['blocked']}，已失效 {counts['unavailable']}。"]
     if mission.scheduler_version:
         result = [f"跨 Agent 分工已完成 {counts['ready']} / {sum(counts.values())} 项。"]

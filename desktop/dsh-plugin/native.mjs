@@ -1,31 +1,19 @@
 // Trusted native commands for the bundled workbench. The renderer only sees CIOS HTTP pages.
 import { app, dialog, shell } from 'electron';
 import { existsSync } from 'node:fs';
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
 import path from 'node:path';
-import pythonEnvironment from './python-env.cjs';
+import {workspace} from '../cios-domain-service/native-state.mjs';
 
 export function items({home,resources}) {
-  const python=path.join(resources,'python/bin/python3.12');
-  const run=(bin,args)=>promisify(execFile)(bin,args,{env:pythonEnvironment.pythonEnv()});
-  const state=async()=>{
-    const {stdout}=await run(python,['-I','-B',path.join(import.meta.dirname,'workspace.py'),home,resources]);
-    return JSON.parse(stdout).state;
-  };
+  const {python,run,state}=workspace({home,resources});
   const act=fn=>()=>Promise.resolve().then(fn).catch(e=>dialog.showErrorBox('CIOS',e.message));
-  async function reveal(domain,role) {
-    const file=path.join(await state(),domain==='enterprise'?'enterprise/config':'config',role+'.password');
-    if(!existsSync(file))throw Error('此账号沿用开户时设置的密码。');
-    shell.showItemInFolder(file);
-  }
   async function importEnterprise() {
     const root=await state();
     if(existsSync(path.join(root,'enterprise/cios.sqlite3')))throw Error('此工作区已有企业域。');
     const result=await dialog.showOpenDialog({title:'选择 Digital Key 0.5.0 wheel',properties:['openFile'],filters:[{name:'Python wheel',extensions:['whl']}]});
     if(result.canceled)return;
     await run(python,['-I','-B',path.join(resources,'engine/desktop/host.py'),'init','enterprise',root,'--wheel',result.filePaths[0]]);
-    await reveal('enterprise','reviewer');
+    shell.showItemInFolder(path.join(root,'enterprise/config/reviewer.password'));
   }
   async function switchWorkspace() {
     const result=await dialog.showOpenDialog({title:'选择已有 CIOS 安装或数据目录',properties:['openDirectory','showHiddenFiles']});
@@ -38,8 +26,6 @@ export function items({home,resources}) {
   }
   return [
     {label:'连接已有 CIOS 目录…',click:act(switchWorkspace)},
-    {label:'初始化企业域…',click:act(importEnterprise)}, {type:'separator'},
-    ...[['enterprise','reviewer','复核人'],['enterprise','analyst','分析员'],['family','alice','成员一'],['family','bob','成员二']].map(
-      ([domain,role,label])=>({label:'定位'+label+'的密码文件',click:act(()=>reveal(domain,role))}))
+    {label:'初始化企业域…',click:act(importEnterprise)}
   ];
 }

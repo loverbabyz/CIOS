@@ -1,0 +1,9 @@
+{
+  "id": "cios-collaboration",
+  "order": 10,
+  "workbench": [
+    "assets/goals.js",
+    "assets/reports.js"
+  ],
+  "family": []
+}

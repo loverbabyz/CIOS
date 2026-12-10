@@ -80,12 +80,12 @@ def members(request, space_id):
     group = caller.workspace
     if request.method == "GET":
         roster = Membership.objects.filter(workspace=group, ended_at__isnull=True)
-        if group.owner_id != request.user.pk:
+        if "members.invite" not in caller.permissions:
             roster = roster.filter(accepted_at__isnull=False)
-        return reply(request, "member.list", 200, {"members": [
-            {"id": m.pk, "username": m.user.username, "accepted": m.accepted_at is not None}
-            for m in roster.select_related("user").order_by("id")]})
-    if group.owner_id != request.user.pk:
+        return reply(request, "member.list", 200, {"canAssignRoles": "roles.assign" in caller.permissions, "members": [
+            {"id": m.pk, "username": m.user.username, "accepted": m.accepted_at is not None, "role": m.effective_role}
+            for m in roster.select_related("user", "workspace").order_by("id")]})
+    if "members.invite" not in caller.permissions:
         return reply(request, "member.invite", 403)
     data = fields(request, ("address",))
     if not data:

@@ -18,6 +18,23 @@ module.exports = async function workbench(alice, bob, peer, origin, restart) {
     await click(p, "接受邀请");
     await group(p).waitFor();
   }
+  await alice.reload();
+  const bobRow = p => group(p).getByRole("group", {name: "family-b", exact: true});
+  await click(bobRow(alice), "授予 Agent 管理员");
+  await click(alice.getByRole("dialog"), "确认授予");
+  await bobRow(alice).getByRole("button", {name: "撤销 Agent 管理员"}).waitFor();
+  await bob.reload();
+  await bobRow(bob).getByText("Agent 管理员 · 我").waitFor();
+  assert.equal(await group(bob).getByRole("button", {name: /授予 Agent 管理员|撤销 Agent 管理员/}).count(), 0);
+  await click(bob, "Agent 插件");
+  await group(bob).getByRole("button", {name: "从文件安装"}).waitFor();
+  await click(bobRow(alice), "撤销 Agent 管理员");
+  await click(alice.getByRole("dialog"), "确认撤销");
+  await bobRow(alice).getByRole("button", {name: "授予 Agent 管理员"}).waitFor();
+  await bob.reload();
+  await group(bob).waitFor();
+  assert.equal(await group(bob).getByRole("button", {name: "从文件安装"}).count(), 0);
+  console.log("PASS: space owner grants and revokes Agent management, member controls follow current permissions.");
   await click(alice, "我的能力");
   await click(alice, "保存私人输入");
   const draft = alice.getByLabel("私人输入（请使用合成资料）");
