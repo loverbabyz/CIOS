@@ -1,6 +1,6 @@
 ---
 title: 企业能力分发与 DSH 模型配置
-subtitle: CIOS 工作台 0.6.1
+subtitle: CIOS 桌面基座 0.2.0 · 工作台 0.7.0
 template: doc
 theme: blueprint
 lang: zh
@@ -39,14 +39,12 @@ lang: zh
 
 ## 在这台 Mac 上更换离线模型
 
-1. 在 Mac 顶部菜单选择「CIOS → 导入离线模型…」，选一个单文件 GGUF 对话模型。
-2. 看到「离线模型已就绪」后，打开「CIOS → 模型配置…」。网页版可直接点工作台导航的「模型配置」。
-3. 在「协作推理模型 → 本机离线模型」选择模型，点「使用此离线模型」。
-4. 从首页发起协作目标。报告显示模型名称，导入模型还显示摘要的前八位。
+1. 打开基座的「设置 → 模型」。Mac 菜单「CIOS → 模型配置…」可直接打开此页。
+2. 在「基座默认模型」选择提供方「CIOS 离线」和已安装的模型，点击「保存基座默认模型」。
+3. 如需添加模型，在 Mac 菜单「CIOS → 导入离线模型…」选择 GGUF 文件。导入成功后可在同一设置页选择。
+4. 新建普通桌面对话，或从成员席位发起新的协作。协作报告记录实际使用的模型。
 
-从原生协作对话打开模型配置会回到刚才的席位。未登录时，登录后进入配置页。
-
-每个工作区有一个模型库。已登录的家庭和企业成员可以选用其中的模型。选择只对当前域的本人有效，重启后保留。网页席位也能选择此工作区已导入的模型。要切回随包版本，在同一列表选择带「随包」标记的 Qwen。
+设置属于当前桌面 Profile，无需登录家庭或企业席位。工作台停用期间仍可保存默认模型并用本机模型对话。独立启动的网页版沿用本地离线选择。原模型设置书签会引导使用桌面基座。
 
 | 操作 | 工作台行为 |
 |---|---|
@@ -61,10 +59,10 @@ lang: zh
 
 1. 打开桌面左下角账号菜单，选择「设置 → 模型」。
 2. 若已有提供方，直接进入下一步。新增时选择「添加模型提供商 → 自定义模型 API」，填入提供方地址与模型 ID。兼容服务选 OpenAI Chat Completions，按服务要求在 DSH 填写凭据。
-3. 新建一条普通 DSH 会话。点击输入框下方的模型选择器，选择模型条目。DSH 自动将这次选择保存为 Profile 默认模型。
-4. 打开 Mac 菜单「CIOS → 模型配置…」。点击「使用 DSH 默认模型」，核对名称并确认用于自己发起的协作。
+3. 在本页「基座默认模型」选择提供方和模型并保存。普通会话自带的模型选择器也能更新同一默认值。
+4. 需要向外部提供方提交协作目标时，在成员工作台首页点「协作模型授权」，核对目标提供方后确认。
 
-模型选择只属于当前域的这个成员。以后改选 DSH 默认模型，重复第 4 步即可用新模型发起协作。首次使用的成员默认采用随包 Qwen。
+基座模型选择适用于这个 Profile 的新对话。向外部提供方提交目标的授权属于当前成员。成员仍需另行确认本次任务可发送的私人输入。
 
 | 环节 | 执行位置与授权 |
 |---|---|
@@ -81,12 +79,15 @@ CIOS 随桌面使用 Harness 0.2.2-rc.5。模型设置页面来自 `@deepseek-ai
 
 `cios/release_checks.py` 逐行解析已授权清单；`cios/missions.py` 按当前成员和有效授权组装报告、待办、签收版本。`desktop/dsh-plugin/model-bridge.cjs` 复用上游 Host 模型接口；`cios/host_model.py` 限定管道协议与模型返回格式。模型设置、身份与清单分工分别持久化。
 
-本机文件由工作台原生菜单导入。域服务从工作区的 `offline-models/<sha256>/` 读取已经试运行的单文件模型。模型选择和已发布任务沿用原有的持久化字段。
+`desktop/base-models/` 在 DSH 的 `settings.models.footer` 注册默认模型选择器，并向 Host 注册离线推理提供方。设置读取上游模型目录，通过带版本的设置接口保存到 `agent-default-model`。Mac 的模型菜单由桌面主进程装载。
+
+离线模型文件沿用本机模型库。普通桌面对话经断网的 Python 子进程用指定 GGUF 生成文字。协作域经宿主管道获取离线摘要，发布时固定到任务。独立网页版没有这条桌面管道。
 
 从空 Profile 运行以下桌面验收。需要已安装的 Playwright、签名 App 和原版 Digital Key wheel。第一条命令的 `--offline-model` 需要与随包模型不同的 GGUF 文件。最后一条命令指定两个不同的本机 GGUF 文件，可在仅监听回环的测试提供方上复验真正推理。省略两个模型路径时只验证协议。
 
 ```sh
 node desktop/acceptance.cjs /path/to/CIOS.app /path/to/digital_key_reliability-0.5.0.whl --check-lan --compare-manual --offline-model /path/to/other.gguf
+node desktop/test_platform_models.cjs /path/to/CIOS.app
 node --test desktop/test_model_bridge.cjs desktop/test_chat.cjs
 node desktop/test_provider_desktop.cjs /path/to/CIOS.app /path/to/first.gguf /path/to/second.gguf
 ```

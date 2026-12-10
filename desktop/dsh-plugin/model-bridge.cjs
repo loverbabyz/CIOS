@@ -38,6 +38,11 @@ function bridge(ctx,environment,builtinModels) {
     const status = input.op==='status';
     if (!status && input.op!=='generate') throw Error('invalid');
     const {provider,model} = status ? ctx.agentDefaultModel.currentSelection() : input;
+    if(status && provider==='cios-offline') {
+      if(!/^[0-9a-f]{64}$/.test(model))throw Error('unavailable');
+      return {ok:true,available:false,offlineDigest:model};
+    }
+    if(status && input.offlineOnly)return {ok:true,available:false};
     const info = routeInfo(ctx,environment,builtinModels,provider,model);
     const absent = {ok:true,available:false};
     if (!info) { if (status) return absent; throw Error('unavailable'); }

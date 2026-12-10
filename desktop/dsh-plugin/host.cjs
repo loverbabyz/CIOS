@@ -37,7 +37,7 @@ exports.apply = function apply(ctx) {
       throw Error('该域尚未初始化。请通过桌面启动器的企业初始化入口选择原版 Digital Key 组件。');
     const child = spawn(python,['-I','-B','-u',path.join(resources,'engine/desktop/host.py'),'serve',domain,state],{
       stdio:['pipe','pipe','pipe'], env:{...pythonEnv(),CIOS_MODEL_DIR:path.join(resources,'inference'),CIOS_MODEL_PYTHON:python,
-        CIOS_DSH_MODEL_BRIDGE:'1'}
+        CIOS_DSH_MODEL_BRIDGE:'1', CIOS_MODEL_LIBRARY:require('../cios-platform-models/library.cjs').library(home)}
     });
     const record = {child,domain};
     records.set(domain,record);

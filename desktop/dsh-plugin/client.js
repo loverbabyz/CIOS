@@ -5,14 +5,12 @@ window.__ModuleLoader__.load({id:'cios-workbench',factory:require=>{
   const names={enterprise:'企业',family:'家庭'};
   const members={enterprise:['复核人','分析员'],family:['成员一','成员二']};
   let openSession, lastSeat;
-  const navigation=new EventTarget();
-  let modelsRequested=false;
   function Guest({domain,seat,active}) {
     const holder=React.useRef(null);
     const [error,setError]=React.useState('');
     const [attempt,retry]=React.useState(0);
     React.useEffect(()=>{
-      let disposed=false, reservation, element, openModels;
+      let disposed=false, reservation, element;
       const bridge=window.dshDesktop?.browser;
       const target=holder.current;
       async function mount() {
@@ -48,26 +46,14 @@ window.__ModuleLoader__.load({id:'cios-workbench',factory:require=>{
             if(!disposed)setError('原生对话未能打开，请重试。');
           } catch {if(!disposed)setError('无法打开桌面对话，请重试。');}
         });
-        const takeModels=()=>{
-          if(!modelsRequested || lastSeat?.[0]!==domain || lastSeat[1]!==seat)return false;
-          modelsRequested=false;
-          return true;
-        };
-        const load=href=>element.loadURL(href).catch(()=>{if(!disposed)setError('无法加载工作台');});
-        const modelsURL=new URL('#models',url).href;
-        let ready=false;
-        openModels=()=>{if(ready && !disposed && takeModels())load(modelsURL);};
-        navigation.addEventListener('models',openModels);
         element.addEventListener('dom-ready',()=>{
-          if(disposed)return;
-          if(element.getURL().startsWith('about:blank'))load(takeModels()?modelsURL:url.href);
-          else {ready=true;openModels();}
-        });
+          if(!disposed)element.loadURL(url.href).catch(()=>{if(!disposed)setError('无法加载工作台');});
+        },{once:true});
         target.append(element);
       }
       setError('');
       mount().catch(err=>{if(!disposed)setError(err.message);});
-      return ()=>{disposed=true;if(openModels)navigation.removeEventListener('models',openModels);
+      return ()=>{disposed=true;
         if(element)element.remove();if(reservation)bridge.release(reservation.lease).catch(()=>{});};
     },[domain,seat,attempt]);
     return h('div',{style:{display:active?'flex':'none',flex:1,minHeight:0},ref:holder},
@@ -99,16 +85,6 @@ window.__ModuleLoader__.load({id:'cios-workbench',factory:require=>{
   function Icon(){return h('span',{'aria-hidden':true},'◎');}
   return {inject:['slots','layout','uiWorkspace'],apply(ctx) {
     openSession=id=>ctx.uiWorkspace.openSession(id);
-    ctx.effect(()=>{
-      const open=event=>{
-        event.preventDefault();
-        modelsRequested=true;
-        ctx.layout.selectPanel('cios');
-        navigation.dispatchEvent(new Event('models'));
-      };
-      window.addEventListener('cios-open-model-settings',open);
-      return ()=>{window.removeEventListener('cios-open-model-settings',open);modelsRequested=false;};
-    },'CIOS model settings navigation');
     ctx.effect(()=>ctx.slots.inject('conversation.input.left',()=>ctx.slots.register({
       name:'conversation.input.left',id:'cios-back',order:10},
       ()=>h('button',{type:'button',onClick:()=>ctx.layout.selectPanel('cios')},'CIOS 工作台'))),'CIOS conversation navigation');

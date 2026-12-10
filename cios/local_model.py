@@ -28,7 +28,7 @@ def directory():
 def library():
     from django.conf import settings
     state = settings.STATE_DIR.parent if settings.ENTERPRISE else settings.STATE_DIR
-    return state / "offline-models"
+    return Path(os.environ.get("CIOS_MODEL_LIBRARY", state / "offline-models"))
 
 
 @lru_cache(maxsize=16)
@@ -70,6 +70,8 @@ class Route:
     user_id: int | None = field(default=None, compare=False)
     consent: str = field(default="", compare=False)
 
+    platform_default: bool = field(default=False, compare=False)
+
     @property
     def dsh(self):
         return (self.name.startswith("DSH · ") and " / " in self.name and self.digest != DIGEST
@@ -84,6 +86,12 @@ class Route:
         return self == OFFLINE or self.dsh or self.imported
 
     def choice_active(self):
+        if self.platform_default:
+            from .host_model import exchange
+            try:
+                return exchange("status", offlineOnly=True).get("offlineDigest") == self.digest
+            except ModelError:
+                return False
         if self.user_id is None:
             return True
         from .models import Space
@@ -91,7 +99,7 @@ class Route:
             "name": self.name, "digest": self.digest, "consent": self.consent}).exists()
 
     def infer(self, mode, payload, authorized=None):
-        if self == OFFLINE:
+        if self == OFFLINE and not self.platform_default:
             return infer(mode, payload)
         if not self.supported:
             raise ModelError(409)
@@ -106,6 +114,19 @@ OFFLINE = Route(MODEL, DIGEST)
 def selected(user_id):
     from .models import Space
     saved = Space.objects.values_list("model_preference", flat=True).get(owner_id=user_id)
+    from . import host_model
+    status = None
+    if host_model.attached.is_set():
+        external = saved and saved["name"].startswith("DSH · ")
+        status = host_model.exchange("status", offlineOnly=not external)
+        digest = status.get("offlineDigest")
+        if digest is not None:
+            if digest == DIGEST:
+                return Route(MODEL, DIGEST, platform_default=True)
+            entry = offline_models.entry(library(), digest)
+            if not entry:
+                raise ModelError()
+            return Route(entry["name"], digest, platform_default=True)
     if not saved:
         return OFFLINE
     route = Route(saved["name"], saved["digest"])
@@ -113,8 +134,9 @@ def selected(user_id):
         if offline_models.entry(library(), route.digest) != {"name": route.name, "digest": route.digest}:
             raise ModelError()
     else:
-        from .host_model import current
-        if current() != route:
+        if status is None or status.get("available") is not True:
+            raise ModelError()
+        if host_model.identity(status) != route:
             raise ModelError(409)
     if not saved.get("consent"):
         raise ModelError(409)

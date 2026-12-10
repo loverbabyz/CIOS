@@ -65,6 +65,35 @@ class OfflineModelTests(TestCase):
                 local_model.selected(self.spaces[0].owner_id)
         self.send.assert_not_called()
 
+    def test_platform_choice_is_shared_and_published_offline_route_stays_pinned(self):
+        with patch.object(offline_models, "worker", return_value={"intent": "counts"}):
+            item = self.install()
+        current = item["digest"]
+
+        def status(event):
+            self.assertEqual(event["op"], "status")
+            self.assertTrue(event["offlineOnly"])
+            host_model.deliver({"modelReply": event["modelRequest"], "ok": True,
+                                "available": False, "offlineDigest": current})
+
+        with patch.object(host_model, "send", side_effect=status), patch.object(
+                host_model.attached, "is_set", return_value=True), override_settings(CIOS_NATIVE_CHAT=True):
+            first, second = [local_model.selected(s.owner_id) for s in self.spaces]
+            self.assertEqual(first, second)
+            self.assertEqual(first.digest, current)
+            self.assertTrue(first.choice_active())
+            current = local_model.DIGEST
+            self.assertFalse(first.choice_active())
+            self.assertEqual(local_model.ticket_status(self.spaces[0].owner_id, first, ""), 409)
+            self.assertEqual(local_model.selected(self.spaces[1].owner_id), local_model.OFFLINE)
+            pinned = local_model.Route(item["name"], item["digest"])
+            with patch.object(offline_models, "worker", return_value={"summary": "合成结果"}) as worker:
+                self.assertEqual(pinned.infer("execute", {"source": "合成输入"}), "合成结果")
+                self.assertEqual(worker.call_args.args[1].parent.name, item["digest"])
+        for space in self.spaces:
+            space.refresh_from_db()
+            self.assertIsNone(space.model_preference)
+
     def test_offline_catalog_and_preferences_are_member_scoped(self):
         with patch.object(offline_models, "worker", return_value={"intent": "counts"}):
             item = self.install()

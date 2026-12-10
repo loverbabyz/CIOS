@@ -1,17 +1,12 @@
 // Trusted native commands for the bundled workbench. The renderer only sees CIOS HTTP pages.
-import { app, BrowserWindow, MenuItem, dialog, shell } from 'electron';
+import { app, dialog, shell } from 'electron';
 import { existsSync } from 'node:fs';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import path from 'node:path';
 import pythonEnvironment from './python-env.cjs';
 
-export function install({home,resources,arg}) {
-  for (const [option,key] of [['--cios-workspace','CIOS_WORKBENCH_WORKSPACE'],['--cios-wheel','CIOS_WORKBENCH_WHEEL']]) {
-    const value=arg(option);
-    if(value)process.env[key]=path.resolve(value);
-    else delete process.env[key];
-  }
+export function items({home,resources}) {
   const python=path.join(resources,'python/bin/python3.12');
   const run=(bin,args)=>promisify(execFile)(bin,args,{env:pythonEnvironment.pythonEnv()});
   const state=async()=>{
@@ -41,47 +36,10 @@ export function install({home,resources,arg}) {
     app.relaunch({args:['--cios-profile='+home,'--cios-workspace='+valid]});
     app.quit();
   }
-  async function importModel() {
-    const result=await dialog.showOpenDialog({title:'导入到当前 CIOS 工作区的离线模型库',
-      message:'家庭和企业成员均可选择此模型。导入后将使用合成问题在本机试运行。',
-      properties:['openFile'],filters:[{name:'GGUF 对话模型',extensions:['gguf']}]});
-    if(result.canceled)return;
-    const root=await state();
-    const win=BrowserWindow.getFocusedWindow();
-    win?.setProgressBar(2);
-    let model;
-    try {
-      const {stdout}=await run(python,['-I','-B',path.join(resources,'engine/cios/offline_models.py'),root,result.filePaths[0],
-        '--bundled-dir',path.join(resources,'inference')]);
-      model=JSON.parse(stdout);
-    } catch(error) {
-      throw Error(error.stderr?.trim().split('\n').pop() || '导入失败，请检查可用磁盘空间和 GGUF 文件。');
-    } finally {
-      if(win && !win.isDestroyed())win.setProgressBar(-1);
-    }
-    await dialog.showMessageBox({type:'info',message:'离线模型已就绪',detail:model.name+'\n在「CIOS → 模型配置…」中选择。'});
-  }
-  async function openModels() {
-    const win=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().startsWith('dsh-app://app/'));
-    if(!win)throw Error('请先打开 CIOS 工作台窗口。');
-    if(win.isMinimized())win.restore();
-    win.show();
-    win.focus();
-    // A fixed navigation request to the DSH shell. The guest retains its seat and session.
-    const unhandled=await win.webContents.executeJavaScript(
-      "window.dispatchEvent(new Event('cios-open-model-settings',{cancelable:true}))");
-    if(unhandled)throw Error('CIOS 工作台尚未就绪，请在加载完成后打开模型配置。');
-  }
-  function addMenu(menu) {
-    if(!menu || menu.getMenuItemById('cios-tools'))return;
-    menu.append(new MenuItem({id:'cios-tools',label:'CIOS',submenu:[
-      {id:'cios-model-settings',label:'模型配置…',click:act(openModels)},
-      {label:'导入离线模型…',click:act(importModel)}, {type:'separator'},
-      {label:'连接已有 CIOS 目录…',click:act(switchWorkspace)},
-      {label:'初始化企业域…',click:act(importEnterprise)}, {type:'separator'},
-      ...[['enterprise','reviewer','复核人'],['enterprise','analyst','分析员'],['family','alice','成员一'],['family','bob','成员二']].map(
-        ([domain,role,label])=>({label:'定位'+label+'的密码文件',click:act(()=>reveal(domain,role))}))
-    ]}));
-  }
-  return addMenu;
+  return [
+    {label:'连接已有 CIOS 目录…',click:act(switchWorkspace)},
+    {label:'初始化企业域…',click:act(importEnterprise)}, {type:'separator'},
+    ...[['enterprise','reviewer','复核人'],['enterprise','analyst','分析员'],['family','alice','成员一'],['family','bob','成员二']].map(
+      ([domain,role,label])=>({label:'定位'+label+'的密码文件',click:act(()=>reveal(domain,role))}))
+  ];
 }

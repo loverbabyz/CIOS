@@ -27,6 +27,7 @@ try {
   if (process.env.npm_execpath) install.unshift(process.env.npm_execpath);
   execFileSync(process.env.npm_execpath ? process.execPath : 'npm',install,{cwd:plugins,stdio:'inherit'});
   cpSync(path.join(desktop,'dsh-plugin'),path.join(plugins,'node_modules','cios-workbench'),{recursive:true});
+  cpSync(path.join(desktop,'base-models'),path.join(plugins,'node_modules','cios-platform-models'),{recursive:true});
   execFileSync('python3.12',[path.join(desktop,'scripts/stage.py'), stage, ...process.argv.slice(2)], {stdio:'inherit'});
   const shell = path.join(stage,'shell');
   mkdirSync(shell);

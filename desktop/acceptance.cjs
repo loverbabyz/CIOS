@@ -78,10 +78,12 @@ async function plugins(page,home,restarted=false) {
   await page.getByRole('navigation',{name:'成员工作台'}).waitFor();
 }
 async function openModelSettings(app) {
-  await app.evaluate(async ({Menu})=>{
+  await app.evaluate(async ({Menu,dialog})=>{
     const item=Menu.getApplicationMenu().getMenuItemById('cios-model-settings');
     if(!item?.enabled)throw Error('CIOS 菜单缺少模型配置');
-    await item.click(item);
+    const previous=dialog.showErrorBox;
+    try {dialog.showErrorBox=(_title,message)=>{throw Error(message);};await item.click(item);}
+    finally {dialog.showErrorBox=previous;}
   });
 }
 async function login(g,state,role,landing) {
@@ -192,17 +194,35 @@ async function importOfflineModel(app,file) {
     } finally {Object.assign(dialog,{showOpenDialog,showMessageBox,showErrorBox});}
   },path.resolve(file));
 }
-async function chooseOfflineModel(g,name) {
-  await g.click('模型配置');
-  await g.wait('使用此离线模型');
-  await g.run(name=>{
-    const select=[...document.querySelectorAll('label')].find(l=>l.firstChild.textContent==='本机离线模型').querySelector('select');
-    const option=[...select.options].find(o=>o.text===name || o.text===name+'（随包）');
-    if(!option)throw Error('找不到指定的本机模型');
-    select.value=option.value;
-  },name);
-  await g.click('使用此离线模型');
-  await g.wait('新目标使用所选离线模型');
+async function chooseOfflineModel(app,page,name) {
+  await openModelSettings(app);
+  const settings=page.getByRole('region',{name:'基座默认模型'});
+  await settings.getByLabel('默认提供方').selectOption('cios-offline');
+  await settings.getByLabel('默认模型',{exact:true}).selectOption({label:name});
+  await settings.getByRole('button',{name:'保存基座默认模型'}).click();
+  await settings.getByText('已保存基座默认模型。').waitFor();
+  await settings.getByText('当前模型 · CIOS 离线 / '+name,{exact:true}).waitFor();
+  await page.keyboard.press('Escape');
+}
+async function verifyBaseConversation(page) {
+  await page.getByRole('button',{name:/新建会话|新会话/}).filter({visible:true}).first().click();
+  const welcome=page.getByText('探索未至之境',{exact:true});
+  await welcome.waitFor();
+  await page.getByRole('button',{name:/Qwen2.5-1.5B-Instruct Q4_K_M/}).filter({visible:true}).first().waitFor();
+  const input=page.locator('[data-composer-input][contenteditable=true]:visible');
+  const question='只用阿拉伯数字回答，7 加 5 等于多少？';
+  // Opening a workspace can replace the previous draft editor. Submit only from the ready blank view.
+  for (let attempt=0;attempt<2;attempt++) {
+    if(!await welcome.isVisible())break;
+    await input.fill(question);
+    await input.press('Enter');
+    if(await welcome.waitFor({state:'hidden',timeout:5000}).then(()=>true,()=>false))break;
+  }
+  await welcome.waitFor({state:'hidden',timeout:10000});
+  const answer=page.locator('p').filter({hasText:/\b12\b/}).last();
+  await answer.waitFor({timeout:150000}).catch(async error=>{
+    throw Error(error.message+' · '+(await page.locator('body').innerText()).slice(-700));
+  });
 }
 async function authorize(g,goal,note) {
   await openReport(g,goal);
@@ -339,9 +359,10 @@ async function main() {
     let reviewer=await seat(app,page,'企业 · 复核人');
     await reviewer.wait('登录你的空间');
     await openModelSettings(app);
-    await until(()=>reviewer.run(()=>location.hash==='#models'),'原生菜单未打开模型配置');
-    await login(reviewer,state,'reviewer','协作推理模型');
-    await reviewer.wait('使用 DSH 默认模型');
+    await page.getByRole('region',{name:'基座默认模型'}).waitFor();
+    assert.match(await reviewer.text(),/登录你的空间/);
+    await page.keyboard.press('Escape');
+    await login(reviewer,state,'reviewer');
     await reviewer.click('我的能力');
     await reviewer.wait('获准使用的组件');
     assert.doesNotMatch(await reviewer.text(),/使用此离线模型|使用 DSH 默认模型/);
@@ -385,21 +406,21 @@ async function main() {
     const imported=file ? await importOfflineModel(app,file) : null;
     if(imported) {
       assert.match(imported,/^本机 GGUF · .+ · [0-9a-f]{8}$/);
-      await chooseOfflineModel(family,imported);
+      await chooseOfflineModel(app,page,imported);
     }
     const goal='请两人各自核对自己的物资名称和库存数量并报告。';
     const notes=['合成水杯库存为 36 个。','合成号码布库存为 28 件。'];
     await approveInput(family,notes[0]);
     await family.click('工作台首页');
     await nativeGoal(page,family,goal,'待授权 2',()=>openModelSettings(app));
-    await until(async()=>await page.getByRole('button',{name:'家庭 · 成员一',exact:true}).getAttribute('aria-pressed')==='true','从原生对话返回时未保留家庭席位');
+    await page.getByRole('region',{name:'基座默认模型'}).waitFor();
+    await page.keyboard.press('Escape');
+    await page.getByRole('button',{name:'CIOS 工作台',exact:true}).last().click();
     family=await seat(app,page,'家庭 · 成员一');
-    await family.wait('协作推理模型');
-    assert.equal(await family.run(()=>location.hash),'#models');
     if(imported) {
       await openReport(family,goal);
       await family.wait(imported);
-      await chooseOfflineModel(family,bundled);
+      await chooseOfflineModel(app,page,bundled);
     }
     await authorize(family,goal,notes[0]);
     assert.doesNotMatch(await family.text(),/复核我的结果|DKRA-IOS-001|synthetic-analyst/);
@@ -433,7 +454,10 @@ async function main() {
     await page.locator('.ducs-rail').waitFor();
     await page.getByRole('button',{name:'远程控制',exact:true}).waitFor();
     assert.equal(await page.getByRole('navigation',{name:'成员工作台'}).count(),0);
-    assert.equal(await app.evaluate(({Menu})=>Boolean(Menu.getApplicationMenu()?.getMenuItemById('cios-tools'))),false);
+    await chooseOfflineModel(app,page,bundled);
+    assert.equal(await page.getByRole('navigation',{name:'成员工作台'}).count(),0);
+    await verifyBaseConversation(page);
+    console.log('工作台已停用，基座设置保存默认模型，普通原生对话使用离线模型答出 12。');
     assert.equal(await page.evaluate(async()=>{
       const r=await fetch('/cios/domains/status');
       return r.ok && (r.headers.get('content-type') || '').includes('application/json') && 'family' in await r.json();
@@ -483,17 +507,12 @@ async function main() {
     await withdrawing.wait('你的贡献已从报告移除');
     await reportProgress(page,withdrawing,'签收还有效吗？','当前没有有效签收回执');
     if(imported) {
-      const selecting=await seat(app,page,'家庭 · 成员一');
-      await chooseOfflineModel(selecting,imported);
+      await chooseOfflineModel(app,page,imported);
       await stop(app);app=null;
       app=await launch();page=await panel(app);
-      const restored=await seat(app,page,'家庭 · 成员一');
-      await login(restored,state,'alice');
-      await restored.click('模型配置');
-      await restored.wait('使用此离线模型');
-      assert.ok(await restored.run(name=>[...document.querySelectorAll('.row')].some(
-        row=>row.innerText.includes('我的选择') && row.innerText.includes(name)),imported));
-      console.log('通过：原生菜单导入 GGUF、本机试运行、席位选择持久化、旧任务使用原文件完成签收、新草案使用随包模型。');
+      await openModelSettings(app);
+      await page.getByText('当前模型 · CIOS 离线 / '+imported,{exact:true}).waitFor();
+      console.log('基座模型选择重启回读，旧任务沿用原模型，新草案使用新模型。');
     }
     console.log('通过：原对话跟进、两域已签回执逐字核对，家庭席位撤回后回执即时失效。');
     console.log('通过：原生聊天输入、家庭双人模型拆解和执行、企业 Digital Key 分发和独立验证、四席位授权、两个签收版本重启回读、工作台插件停用与恢复。');
@@ -503,4 +522,4 @@ async function main() {
   }
 }
 if(require.main===module)main().catch(err=>{console.error(err);process.exitCode=1;});
-module.exports={panel,seat,stop,login,nativeGoal,openReport,reportProgress,releaseCheck,importOfflineModel,openModelSettings};
+module.exports={desktopWindow,panel,seat,stop,login,nativeGoal,openReport,reportProgress,releaseCheck,importOfflineModel,openModelSettings,chooseOfflineModel,verifyBaseConversation};
