@@ -1,5 +1,2 @@
 #!/bin/zsh
-cd -- "${0:A:h}" || exit 1
-app=dist/CIOS-darwin-arm64/CIOS.app
-[[ -d "$app" ]] || app=/Applications/CIOS.app
-exec open "$app"
+exec /bin/zsh "${0:A:h}/scripts/open_desktop_profile.zsh" "$HOME/Library/Application Support/CIOS/DSH"

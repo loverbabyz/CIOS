@@ -8,6 +8,13 @@ lang: zh
 
 ## 打开本机示例
 
+这台 Mac 上有两个企业工作区，都有名为 `synthetic-analyst` 的账号。按你要做的事情打开对应桌面。
+
+| 要做的事 | 打开哪个启动器 | 本机分析员密码文件（相对仓库根目录） |
+|---|---|---|
+| 分析数字钥匙日志、查看以往的私人 HTML 报告 | `启动 CIOS.command` → 企业域 → 日志诊断 | `.local/enterprise/config/analyst.password` |
+| 核对双项目进展、查看分工和签收 | `体验双项目进展.command` → 企业域 → 协作目标 | `.local/project-review-desktop/workspace/enterprise/config/analyst.password` |
+
 双击仓库中的 `体验双项目进展.command`，选择「企业域」。它打开日常 CIOS.app，使用单独的持久目录。用 `synthetic-reviewer` 或 `synthetic-analyst` 登录，在「协作目标」找到「请核对两个项目的进展，列出阻塞和待决策事项」，点「查看报告」。两人都能看到已分享的两项结果和发起人的签收版本。
 
 此示例的两个随机初始密码分别保存在 `.local/project-review-desktop/workspace/enterprise/config/reviewer.password` 和同目录的 `analyst.password`。复制对应密码登录。另建企业域时，登录窗口会显示新域自己的密码目录。
@@ -43,7 +50,7 @@ lang: zh
 
 ## 保留已有 Digital Key 诊断
 
-打开普通日常 CIOS，登录原企业域中的 `synthetic-analyst`，选择「日志诊断 → 我的诊断报告」。可将「体验-基线-连接池超时.log」与「体验-复测-仅发起连接.jsonl」对照。
+双击 `启动 CIOS.command`，选择「企业域」，用上表中的日常密码登录 `synthetic-analyst`。在首页点「进入日志诊断」，或在导航中点「日志诊断」。在「我的诊断报告」中，可将「体验-基线-连接池超时.log」与「体验-复测-仅发起连接.jsonl」对照。
 
 基线在原始 L2、10:00:10.000 出现连接池超时并命中 DKRA-IOS-001。复测只有连接发起事件；其采集范围内没有可引用的异常。升级后还可打开新增的「P1-已有企业域-合成连接池.log」。这些文件均为合成输入。
 

@@ -33,7 +33,7 @@ PATTERNS = ("cios/**/*.py", "cios_app/**/*.py", "desktop/host.py", "desktop/dsh-
             "docs/WORKBENCH_ACCEPTANCE.html", "docs/adr/0027-three-diagnostic-agents.html", "docs/adr/0028-desktop-workbench.html",
             "docs/adr/0029-native-conversation.html", "docs/adr/0030-capabilities-and-models.html", "docs/adr/0031-agent-scheduler.html",
             "docs/adr/0032-scheduler-plugin.html", "docs/adr/0033-app-feature-plugins.html", "docs/adr/0034-desktop-identity.html", "docs/adr/0035-file-diagnosis.html", "docs/adr/0036-optional-enterprise.html",
-            "scripts/build_local_kit.py", "scripts/dist_artifacts.py", "scripts/verify_local.py",
+            "scripts/build_local_kit.py", "scripts/dist_artifacts.py", "scripts/verify_local.py", "scripts/open_desktop_profile.zsh",
             "scripts/install_model.py", "tests/ios_member.m", "docs/MODEL_ACCEPTANCE.html")
 
 
