@@ -85,6 +85,65 @@ call_command('migrate', 'cios', '0024', interactive=False, verbosity=0)
     print(f"{domain}: session API available, all six page and asset URLs returned JSON 404")
 
 
+def check_optional_package(python, host, state, wheel):
+    """Start empty, race two creations, then explicitly enroll one analyst on the same database."""
+    init = [python, "-I", "-B", host, "init", "enterprise", state]
+    wrong = state.parent / "invalid.whl"
+    wrong.write_bytes(b"synthetic invalid package")
+    rejected = subprocess.run([*init, "--wheel", wrong], capture_output=True, text=True, timeout=60)
+    domain = state / "enterprise"
+    assert rejected.returncode and "摘要不一致" in rejected.stderr and not domain.exists()
+    with subprocess.Popen(init, stderr=subprocess.PIPE) as first:
+        other = subprocess.run(init, capture_output=True, timeout=60)
+        first.communicate(timeout=60)
+        assert sorted((first.returncode, other.returncode)) == [0, 1]
+    db = domain / "cios.sqlite3"
+    config = domain / "config"
+    files = [db, *config.iterdir()]
+    before = [f.read_bytes() for f in files]
+    assert subprocess.run([*init, "--wheel", wheel], capture_output=True, timeout=60).returncode == 1
+    assert [f.read_bytes() for f in files] == before and not (domain / "packages").exists()
+    with closing(sqlite3.connect(db.as_uri() + "?mode=ro", uri=True)) as conn:
+        assert conn.execute("SELECT count(*) FROM cios_componentversion").fetchone() == (0,)
+        assert conn.execute("SELECT count(*) FROM cios_invocationpermit").fetchone() == (0,)
+        assert conn.execute("SELECT count(*) FROM cios_membership").fetchone() == (2,)
+
+    probe = """
+import shutil, sys
+from pathlib import Path
+from io import StringIO
+sys.path.insert(0, sys.argv[1])
+from host import environment
+state, wheel = map(Path, sys.argv[2:])
+environment(state, 'enterprise')
+import django
+django.setup()
+from django.core.management import call_command
+from cios import dkra
+from cios.models import Membership
+from cios_app.agent_manager.agent_plugins import describe
+from cios_app.diagnostics.diagnostic_goals import available
+reviewer = Membership.objects.get(user__username='synthetic-reviewer')
+def diagnoses():
+    return [p for p in describe(reviewer) if p['id'] == 'digital-key-diagnosis']
+assert not diagnoses()
+packages = state / 'enterprise/packages'
+packages.mkdir(mode=0o700)
+installed = packages / 'digital_key_reliability-0.5.0-py3-none-any.whl'
+shutil.copyfile(wheel, installed)
+out = StringIO()
+call_command('component', 'register', str(dkra.MANIFESTS['0.5.0']), str(installed), stdout=out)
+component = out.getvalue().strip()
+assert diagnoses()[0]['canDispatch'] is False
+call_command('component', 'allow', component, 'synthetic-analyst', stdout=StringIO())
+assert diagnoses()[0]['canDispatch'] and isinstance(dkra.checked_wheel(available()), bytes)
+call_command('component', 'revoke', component, 'synthetic-analyst', stdout=StringIO())
+assert diagnoses()[0]['canDispatch'] is False
+"""
+    subprocess.run([python, "-I", "-B", "-c", probe, host.resolve().parent, state, wheel], check=True, timeout=60)
+    print("Empty enterprise: invalid package rolled back, concurrent create and retry preserved both accounts; explicit registration, grant and revocation verified")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--wheel", required=True, type=Path)
@@ -94,5 +153,6 @@ if __name__ == "__main__":
     host = args.resources / "engine/desktop/host.py" if args.resources else Path(__file__).with_name("host.py")
     with tempfile.TemporaryDirectory(prefix="cios-api-only-") as tmp:
         state = Path(tmp) / "workspace"
+        check_optional_package(python, host, Path(tmp) / "generic", args.wheel.resolve())
         for domain in ("family", "enterprise"):
             check_domain(python, host, state, domain, args.wheel)

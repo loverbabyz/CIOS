@@ -21,10 +21,10 @@ WHEELS = {
 }
 ROOT_FILES = ("manage.py", "requirements.txt", ".gitignore", "AGENTS.md", "README.md", "ROADMAP.md",
               "PROGRESS.md", "IMPOSSIBLE.md", "体验 Digital Key.command", "启动企业域.command",
-              "启动家庭域服务.command", "启动 CIOS.command", "体验协作工作台.command", "体验模型协作.command", "体验验收补正.command", "体验三人会签.command",
+              "启动家庭域服务.command", "启动 CIOS.command", "体验双项目进展.command", "体验协作工作台.command", "体验模型协作.command", "体验验收补正.command", "体验三人会签.command",
               "体验议案任务.command", "体验并行子任务.command", "体验议案漏项补正.command", "体验企业诊断协作.command", "体验自然语言诊断.command", "开始使用.md")
-PATTERNS = ("cios/**/*.py", "cios_app/**/*.py", "desktop/dsh-plugin/assets/*.js",
-            "desktop/dsh-plugin/assets/*.css", "desktop/accounts/assets/*.js", "desktop/test_identity_desktop.cjs", "desktop/test_file_desktop.cjs", "desktop/test_project_review.cjs", "desktop/base-conversation-check.cjs",
+PATTERNS = ("cios/**/*.py", "cios_app/**/*.py", "desktop/host.py", "desktop/dsh-plugin/assets/*.js",
+            "desktop/dsh-plugin/assets/*.css", "desktop/accounts/assets/*.js", "desktop/test_identity_desktop.cjs", "desktop/test_file_desktop.cjs", "desktop/test_project_review.cjs", "desktop/test_optional_diagnosis.cjs", "desktop/acceptance.cjs", "desktop/test_service.py", "desktop/base-conversation-check.cjs",
             "desktop/features/*/descriptor.json", "desktop/features/*/assets/*.js", "desktop/distribution.json",
             "examples/*.py", "tests/*.py", "components/**/manifest.json",
             "components/line-count/**/module.wat", "components/digital-key/example.jsonl", "components/digital-key/synthetic-bluetoothkit.log.txt", "components/digital-key/retest.jsonl",
@@ -32,7 +32,7 @@ PATTERNS = ("cios/**/*.py", "cios_app/**/*.py", "desktop/dsh-plugin/assets/*.js"
             "docs/WEB_LOGIN_403.html", "docs/adr/0012-dkra-050.html", "docs/adr/0013-personal-agent-delegation.html",
             "docs/WORKBENCH_ACCEPTANCE.html", "docs/adr/0027-three-diagnostic-agents.html", "docs/adr/0028-desktop-workbench.html",
             "docs/adr/0029-native-conversation.html", "docs/adr/0030-capabilities-and-models.html", "docs/adr/0031-agent-scheduler.html",
-            "docs/adr/0032-scheduler-plugin.html", "docs/adr/0033-app-feature-plugins.html", "docs/adr/0034-desktop-identity.html", "docs/adr/0035-file-diagnosis.html",
+            "docs/adr/0032-scheduler-plugin.html", "docs/adr/0033-app-feature-plugins.html", "docs/adr/0034-desktop-identity.html", "docs/adr/0035-file-diagnosis.html", "docs/adr/0036-optional-enterprise.html",
             "scripts/build_local_kit.py", "scripts/dist_artifacts.py", "scripts/verify_local.py",
             "scripts/install_model.py", "tests/ios_member.m", "docs/MODEL_ACCEPTANCE.html")
 

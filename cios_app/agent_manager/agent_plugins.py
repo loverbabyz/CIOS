@@ -49,12 +49,23 @@ def builtin_enabled(workspace, slug):
                                              version=BUILTINS[slug][0]).exists()
 
 
-def describe(workspace):
-    rows = list(WorkspaceAgent.objects.filter(workspace_id=workspace).order_by("slug", "version"))
+def describe(member):
+    from cios_app.diagnostics.diagnostic_agents import eligible_analysts
+    from cios_app.diagnostics.diagnostic_goals import available
+    rows = list(WorkspaceAgent.objects.filter(workspace_id=member.workspace_id).order_by("slug", "version"))
     state = {(row.slug, row.version): row.enabled for row in rows}
-    result = [{"id": slug, "version": version, "name": name, "description": description, "builtin": True,
-               "enabled": state.get((slug, version), True)} for slug, (version, name, description) in BUILTINS.items()
-              if settings.ENTERPRISE or slug == SCHEDULER_ID]
+    result = []
+    for slug, (version, name, description) in BUILTINS.items():
+        if not settings.ENTERPRISE and slug != SCHEDULER_ID:
+            continue
+        item = {"id": slug, "version": version, "name": name, "description": description,
+                "builtin": True, "enabled": state.get((slug, version), True)}
+        if slug == "digital-key-diagnosis":
+            component = available()
+            if component is None:
+                continue
+            item["canDispatch"] = eligible_analysts(member, component).exists()
+        result.append(item)
     result.extend({**row.manifest, "enabled": row.enabled, "builtin": False} for row in rows if row.slug not in BUILTINS)
     return result
 
@@ -67,8 +78,11 @@ def catalog(request, space_id):
         return reply(request, "agent.plugin", 404)
     can_manage = "agents.manage" in member.permissions
     if request.method == "GET":
-        return reply(request, "agent.plugin", 200, {"plugins": describe(space_id), "canManage": can_manage,
-                     "example": json.loads(EXAMPLE.read_text()) if can_manage else None}, member_id=member.pk)
+        project = EXAMPLE.parents[1] / "project-review/manifest.json"
+        return reply(request, "agent.plugin", 200, {"plugins": describe(member), "canManage": can_manage,
+                     "example": json.loads(EXAMPLE.read_text()) if can_manage else None,
+                     "projectExample": json.loads(project.read_text()) if settings.ENTERPRISE and can_manage else None},
+                     member_id=member.pk)
     if not can_manage:
         return reply(request, "agent.plugin", 403, member_id=member.pk)
     install = fields(request, ("manifest",))

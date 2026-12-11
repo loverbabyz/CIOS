@@ -97,7 +97,7 @@ def demo(domain):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
-    commands.add_parser("init").add_argument("--wheel", type=Path, required=True)
+    commands.add_parser("init").add_argument("--wheel", type=Path, help="Initialize the Digital Key diagnostic demo")
     commands.add_parser("serve").add_argument("--port", type=int, default=8001)
     commands.add_parser("demo")
     commands.add_parser("migrate", help="Upgrade the selected enterprise database after backup")
@@ -105,11 +105,13 @@ def main():
     os.umask(0o077)
     state = Path(os.environ.get("CIOS_STATE_DIR", ROOT / ".local")).resolve()
     if args.action == "init":
+        if args.wheel is None:
+            os.execv(sys.executable, [sys.executable, "-I", "-B", str(ROOT / "desktop/host.py"), "init", "enterprise", str(state)])
         initialize(state, args.wheel)
         return
     domain = state / "enterprise"
     if not (domain / "cios.sqlite3").is_file() or not (domain / "config/django.key").is_file():
-        parser.exit(1, "未找到已初始化的企业体验实例。首次配置见 README 的「在企业域运行 Digital Key」。\n")
+        parser.exit(1, "未找到企业实例。首次创建请参阅《开始使用.md》。\n")
     os.chdir(ROOT)
     sys.path.insert(0, str(ROOT))
     os.environ.update(server_environment(state))

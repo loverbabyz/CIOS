@@ -122,8 +122,8 @@ exports.verify = async function ({home, launch, login, desktopAs, attach, switch
   await switchAccount(page);
   page = await login('reviewer');
   assert.equal(fs.existsSync(path.join(home,'remembered-session')),false);
-  await button(page,'日志诊断').click();
-  await surface(page).getByText(/此账号没有 Digital Key/).waitFor();
+  await button(page,'打开原生协作对话').waitFor();
+  assert.equal(await button(page,'日志诊断').count(),0);
   assert.equal(await surface(page).getByText(name,{exact:true}).count(),0);
   assert.equal(await surface(page).getByText('对照两份报告').count(),0);
   // Recreate the 0.7.0 summary format in the disposable copy, keeping both source HTML reports intact.
@@ -152,7 +152,8 @@ exports.verify = async function ({home, launch, login, desktopAs, attach, switch
   assert.equal(await gate.getByLabel('密码').inputValue(),'');
   assert.equal(fs.existsSync(path.join(home,'remembered-session')),false);
   await quit();launch();page=await login('reviewer');
-  await button(page,'日志诊断').click();
+  await button(page,'打开原生协作对话').waitFor();
+  assert.equal(await button(page,'日志诊断').count(),0);
   assert.equal(await surface(page).getByText(name,{exact:true}).count(),0);
   await quit();
   console.log('文件拖放、HTML 导出、两轮证据与规则对照、同源提示、两份原报告回读、重启与双账号隔离通过。');

@@ -55,57 +55,25 @@ async function newGoal(g, withModel = false, initialGoal = "") {
   }, field(withModel ? "你希望大家一起完成什么？" : "目标名称", title), roster, field("报告有效天数（1–30）", days),
   element("p", "只有本次点名的成员可查看目标和主动提交的内容。", "hint")));
 }
-function diagnosisForm(getGroup, allTools = false) {
+function dispatchForm(getGroup, options = {}) {
   const goal = input(160);
-  goal.placeholder = allTools ? "例如：核对发布变更和测试结果，同时从手机钥匙连接日志中找出超时线索。" : "请从手机钥匙的连接日志中找出超时线索。";
+  goal.placeholder = options.placeholder || "例如：请核对两个项目的进展，列出阻塞和待决策事项。";
   let operation;
-  return form(allTools ? "分发协作目标" : "提交诊断目标", async () => {
+  return form(options.submit || "分发协作目标", async () => {
     const group = getGroup(), text = goal.value.trim(), view = revision();
     if (!group || !text) throw Error("请选择协作空间并填写目标。");
     if (!operation || operation.group !== group.id || operation.text !== text)
       operation = {group: group.id, text, requestId: crypto.randomUUID()};
     announce("分发 Agent 正在匹配工具和有调用许可的成员…");
-    const result = await api(groupPath(group) + (allTools ? "/capabilities/dispatch" : "/diagnoses/dispatch"), {goal: text, requestId: operation.requestId});
+    const result = await api(groupPath(group) + "/capabilities/dispatch", {goal: text, requestId: operation.requestId, ...options.agent});
     if (!goal.isConnected || view !== revision() || (goal.closest("dialog") && !dialog.open)) return;
-    if (!result.id) {
-      const reasons = {unsupported: "当前工具支持从数字钥匙连接日志核对 BLE 事件。",
-        unavailable: "企业域尚未登记 Digital Key 0.5.0。", "no-analyst": "组内尚无其他成员持有 Digital Key 0.5.0 调用许可。"};
-      return announce(result.message || reasons[result.reason]);
-    }
+    if (!result.id) return announce(result.message || "未匹配到可用的 Agent。");
     await finish("mission/" + group.id + "/" + result.id, "目标已分发。");
-  }, field(allTools ? "协作目标" : "诊断目标", goal), element("p", allTools ?
-    "调度器按目标匹配本空间启用的 Agent 并派发分工。资料由持有人逐次授权。" :
-    "分析员授权日志后，验证 Agent 独立复算，再由你签收。", "hint"));
-}
-function dispatchDiagnosis(g) {
-  modal("三个 Agent 协作诊断", diagnosisForm(() => g));
+  }, field(options.label || "协作目标", goal), element("p",
+    options.hint || "调度器按目标匹配本空间启用的 Agent 并派发分工。资料由持有人逐次授权。", "hint"));
 }
 
-async function newDiagnosis(g) {
-  const {members} = await api(groupPath(g) + "/members");
-  const peers = members.filter(m => m.accepted && m.id !== g.membership);
-  if (!peers.length) return modal("邀请日志分析员", actions(empty("请先邀请一位成员加入空间。"),
-    ...pageLinks("spaces", "管理空间")));
-  const goal = input(160);
-  goal.placeholder = "例如：请从手机钥匙的连接记录里找出超时线索。";
-  const analyst = select("选择分析员", peers.map(m => ({id: m.id, name: m.username})));
-  if (peers.length === 1) analyst.value = peers[0].id;
-  modal("用自然语言发起诊断", form("让 Agent 选择能力", async () => {
-    const text = goal.value.trim(), member = analyst.value, view = revision();
-    announce("模型正在核对目标与可用能力…");
-    const draft = await api(groupPath(g) + "/diagnoses/preview", {goal: text, analyst: member});
-    if (!dialog.open || !dialog.contains(goal) || view !== revision()) return;
-    if (!draft.match) return announce(draft.reason === "unsupported" ?
-      "未匹配可用能力。请说明要从数字钥匙或 BLE 连接记录中核对什么。" : "企业域尚未登记所需的组件版本。");
-    const requestId = crypto.randomUUID();
-    modal("核对诊断计划", form("发送给分析员授权", async () => {
-      const m = await api(groupPath(g) + "/diagnoses/publish", {ticket: draft.ticket, requestId});
-      await finish("mission/" + g.id + "/" + m.id, "已送达分析员，等待本人选择日志并授权。");
-    }, element("p", text), row("Agent 选用 Digital Key BLE Reliability Agent · " + draft.version,
-      draft.model), row("日志分析员", peers.find(m => m.id === member).username),
-    row("复核人", username), element("p", "分析员同意后，组件读取一份日志并交付事件数、会话数和候选规则及等级。目标有效期为 7 天。")));
-  }, field("诊断目标", goal), field("日志分析员", analyst), element("p", "你将复核这份报告。请在目标里描述问题，日志由分析员在自己的空间选择。")));
-}
+viewActions.set("dispatchForm", dispatchForm);
 
 async function authorizeDiagnosis(report, path, key, mine) {
   const notes = [];
@@ -162,15 +130,11 @@ async function openNativeChat(groupId, body = {}) {
   await viewHost.openChat(chat);
 }
 
-async function deskView() {
+async function deskView(parts, ticket, visible) {
   const part = document.createDocumentFragment();
   const [all, inbox] = await Promise.all([groups(), memberInbox(true)]);
   const enterprise = viewHost.data.domain === "enterprise";
-  if (enterprise && pages.has("file-diagnosis")) {
-    const files = section("分析日志文件");
-    files.append(element("p", "选择本机日志，生成自己的 HTML 诊断报告。"), ...pageLinks("file-diagnosis", "进入日志诊断"));
-    part.append(files);
-  }
+  for (const page of visible.values()) if (page.home) part.append(page.home());
   const composer = section(enterprise ? "发起多人协作" : "规划家庭协作");
   composer.classList.add("desk-composer");
   if (!all.length) {
@@ -189,7 +153,7 @@ async function deskView() {
         await openNativeChat(group.id);
       }), element("p", "每条对话跟进一个目标；发起其他目标时请另开对话。私人资料由成员逐次授权，目标文字保存在桌面对话历史中。", "hint"));
     }
-    if (enterprise) composer.append(diagnosisForm(current, true));
+    if (enterprise) composer.append(dispatchForm(current));
     else {
       const goal = input(160);
       goal.placeholder = "例如：一起安排下周家庭采购，分工并核对清单。";
@@ -214,9 +178,11 @@ async function goalsView() {
     const block = section(g.name);
     block.append(actions(button("用大模型拆解目标", () => newGoal(g, true), "primary"),
       button("发起协作目标", () => newGoal(g))));
-    if (viewHost.data.domain === "enterprise") block.append(actions(
-      button("三个 Agent 协作诊断", () => dispatchDiagnosis(g), "primary"),
-      button("用自然语言发起诊断", () => newDiagnosis(g)), ...(details.has("cases") ? [button("查询诊断经验", () => navigate("cases/" + g.id))] : [])));
+    for (const detail of details.values()) {
+      if (!detail.groupActions) continue;
+      const controls = await detail.groupActions(g);
+      if (controls) block.append(controls);
+    }
     const {missions} = await api(goalPath(g.id));
     for (const m of missions) block.append(row(m.title, "发起人 " + m.organizer + " · " +
       (m.state === "open" ? "有效至 " + localDate(m.expiresAt) : m.state === "closed" ? "已关闭" : "已到期"),

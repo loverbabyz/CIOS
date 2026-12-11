@@ -54,6 +54,9 @@ def create_workspace(state, domain, wheel):
             from cios.models import AuditEvent, Membership, SharedWorkspace, Space
             call_command("migrate", interactive=False, verbosity=0)
             roles = ["reviewer", "analyst"] if enterprise else ["alice", "bob"]
+            team_name = "企业协作体验" if enterprise else "家庭协作体验"
+            if enterprise and wheel:
+                team_name = "数字钥匙诊断体验"
             with transaction.atomic():
                 for role in roles:
                     password = secrets.token_urlsafe(28)
@@ -62,9 +65,9 @@ def create_workspace(state, domain, wheel):
                     AuditEvent.objects.create(action="account.provision", space_ref=space.pk, status=201)
                     (config / (role + ".password")).write_text(password + "\n")
                     if role == roles[0]:
-                        team = SharedWorkspace.objects.create(owner=user, name="数字钥匙诊断体验" if enterprise else "家庭协作体验")
+                        team = SharedWorkspace.objects.create(owner=user, name=team_name)
                     Membership.objects.create(workspace=team, user=user, accepted_at=timezone.now())
-                if enterprise:
+                if enterprise and wheel:
                     from cios.dkra import MANIFESTS, package_bytes
                     import hashlib
                     manifest = MANIFESTS["0.5.0"]
@@ -190,8 +193,6 @@ if __name__ == "__main__":
     os.umask(0o077)
     try:
         if args.action == "init":
-            if args.domain == "enterprise" and not args.wheel:
-                raise ValueError("初始化企业域需要 Digital Key 0.5.0 wheel。")
             create_workspace(args.state.resolve(), args.domain, args.wheel)
         else:
             serve(args.state.resolve(), args.domain)

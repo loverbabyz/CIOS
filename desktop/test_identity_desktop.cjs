@@ -6,7 +6,9 @@ const {chromium}=require('playwright-core');
 const {verifyBaseConversation}=require('./base-conversation-check.cjs');
 const bundle=path.resolve(process.argv[2] || 'dist/CIOS-darwin-arm64/CIOS.app');
 const executable=path.join(bundle,'Contents/MacOS/CIOS');
-const home=fs.mkdtempSync(path.join(os.tmpdir(),'cios-auth-'));
+const retained = process.argv[3] === '--project-review' && process.argv[4] === '--keep-new-profile';
+const home = retained ? path.resolve(process.argv[5]) : fs.mkdtempSync(path.join(os.tmpdir(),'cios-auth-'));
+if (retained) fs.mkdirSync(home, {mode:0o700}); // Refuse to seed an existing profile.
 const state=path.join(home,'workspace');
 const fileTest=process.argv[3]==='--file-diagnosis';
 const projectTest=process.argv[3]==='--project-review';
@@ -146,11 +148,25 @@ async function quit() {
 (async()=>{
   port=await availablePort();
   try {
-    if(enterpriseTest) {
+    if(projectTest) {
+      if (process.argv[4] && !retained) throw Error('无专业包验收不接受 wheel 参数。');
+      launch();
+      const gate = await attach('file:');
+      const create = gate.getByRole('button', {name:'创建本机企业域'});
+      await create.waitFor();
+      const family = path.join(state,'cios.sqlite3');
+      const before = fs.readFileSync(family);
+      assert.equal(fs.existsSync(path.join(state,'enterprise')), false);
+      await create.click();
+      await gate.getByText(/已创建 synthetic-reviewer/).waitFor();
+      assert.deepEqual(fs.readFileSync(family), before);
+      assert.equal(fs.existsSync(path.join(state,'enterprise/packages')), false);
+      return await require('./test_project_review.cjs').verify({launch,login,switchAccount,quit,api});
+    }
+    if(fileTest) {
       const resources=path.join(bundle,'Contents/Resources');
       cp.execFileSync(path.join(resources,'python/bin/python3.12'),['-I','-B',path.join(resources,'engine/desktop/host.py'),
         'init','enterprise',state,'--wheel',path.resolve(process.argv[4])]);
-      if (projectTest) return await require('./test_project_review.cjs').verify({launch,login,switchAccount,quit,api});
       return await require('./test_file_desktop.cjs').verify({home,launch,login,desktopAs,attach,switchAccount,quit});
     }
     launch();let page=await login('alice',true);
@@ -174,4 +190,4 @@ async function quit() {
     if(browser?.isConnected())await quit().catch(()=>{});
     // Preserve the isolated fixture on failure for diagnosis, without printing credentials.
   }
-})().then(()=>fs.rmSync(home,{recursive:true,force:true})).catch(e=>{console.error(e.message,'测试目录',home);process.exitCode=1;});
+})().then(()=>{if(!retained)fs.rmSync(home,{recursive:true,force:true});}).catch(e=>{console.error(e.message,'测试目录',home);process.exitCode=1;});

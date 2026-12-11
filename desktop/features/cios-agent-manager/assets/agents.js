@@ -21,7 +21,7 @@ async function pluginsView() {
     const catalog = await api(path), block = section(group.name);
     for (const p of catalog.plugins) {
       const controls = [];
-      if (p.enabled && details.has("mission")) controls.push(button("发起目标", () => {
+      if (p.enabled && p.canDispatch !== false && details.has("mission")) controls.push(button("发起目标", () => {
         const goal = input(160);
         if (p.id === "scenario-scheduler") goal.placeholder = "请描述要协作完成的目标";
         else goal.value = p.triggers?.[0] || (p.id === "release-check" ? "核对发布变更和测试结果" : "从数字钥匙连接日志找出超时线索");
@@ -51,6 +51,9 @@ async function pluginsView() {
       }, field("Agent 插件清单（JSON）", file)))));
       if (!catalog.plugins.some(p => p.id === catalog.example.id && p.version === catalog.example.version))
         block.append(button("安装交接核验示例", () => pluginInstall(group, catalog.example)));
+      const project = catalog.projectExample;
+      if (project && !catalog.plugins.some(p => p.id === project.id && p.version === project.version))
+        block.append(button("安装双项目进展核对", () => pluginInstall(group, project)));
     }
     content.append(block);
   }

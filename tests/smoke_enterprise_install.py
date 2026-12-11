@@ -21,6 +21,18 @@ ACCOUNT = "synthetic-analyst"
 
 
 class EnterpriseInstall(unittest.TestCase):
+    def test_generic_cli_creates_two_members_without_component_or_permit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            state = Path(tmp) / "new"
+            subprocess.run([sys.executable, "examples/enterprise_instance.py", "init"], cwd=ROOT,
+                           env=dict(os.environ, CIOS_STATE_DIR=str(state)), check=True, timeout=60)
+            domain = state / "enterprise"
+            self.assertFalse((domain / "packages").exists())
+            with sqlite3.connect((domain / "cios.sqlite3").as_uri() + "?mode=ro", uri=True) as db:
+                self.assertEqual(db.execute("SELECT count(*) FROM cios_membership").fetchone(), (2,))
+                self.assertEqual(db.execute("SELECT count(*) FROM cios_invocationpermit").fetchone(), (0,))
+                self.assertEqual(db.execute("SELECT count(*) FROM cios_componentversion").fetchone(), (0,))
+
     def test_fresh_install_restore_revoke_and_reinit(self):
         with tempfile.TemporaryDirectory() as tmp:
             state = Path(tmp) / "original"

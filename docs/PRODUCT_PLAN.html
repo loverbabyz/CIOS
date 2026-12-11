@@ -1047,14 +1047,14 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 <button class="am-export-item" type="button" role="menuitem" data-export="pdf" aria-describedby="am-export-pdf-note"><span>保存为 PDF</span><small class="am-export-note" id="am-export-pdf-note" aria-hidden="true"></small></button>
 </div>
 <main class="am-doc">
-<header class="am-head"><h1>CIOS 六项原始需求与产品里程碑</h1><p class="am-sub">2026-12-11 · 本机桌面 0.7.3 · 基线 c4fb8cc</p></header>
+<header class="am-head"><h1>CIOS 六项原始需求与产品里程碑</h1><p class="am-sub">2026-12-11 · 本机桌面 0.7.4 · P1 企业域独立创建</p></header>
 <div class="am-doc-layout am-doc-layout--rail-end">
 <nav class="am-toc" aria-label="目录" data-side="end" data-flow="in"><details class="am-outline"><summary aria-label="目录"><span class="am-ticks" aria-hidden="true"><i class="am-tick" data-id="A" data-title="A · 产品判断"></i><i class="am-tick" data-id="B" data-title="B · 六条需求逐项核对"></i><i class="am-tick" data-id="C" data-title="C · Digital Key 的集中程度"></i><i class="am-tick" data-id="D" data-title="D · 产品里程碑与依赖"></i><i class="am-tick" data-id="P0" data-title="P0 · · 六项需求的现状基线"></i><i class="am-tick" data-id="P1" data-title="P1 · · 企业桌面可独立于专业包"></i><i class="am-tick" data-id="P2" data-title="P2 · · 两个项目共同出一份可追溯的进展报告"></i><i class="am-tick" data-id="P3" data-title="P3 · · 从私人偏好到一次家庭安排"></i><i class="am-tick" data-id="P4" data-title="P4 · · 新能力能以插件交付"></i><i class="am-tick" data-id="P5" data-title="P5 · · 已确认的经验可以复用和反证"></i><i class="am-tick" data-id="P6" data-title="P6 · · 从零离线安装与整体验收"></i></span></summary><ol class="am-outline-list"><li><a href="#panel-A">A · 产品判断</a></li><li><a href="#panel-B">B · 六条需求逐项核对</a></li><li><a href="#panel-C">C · Digital Key 的集中程度</a></li><li><a href="#panel-D">D · 产品里程碑与依赖</a></li><li><a href="#panel-P0">P0 · · 六项需求的现状基线</a></li><li><a href="#panel-P1">P1 · · 企业桌面可独立于专业包</a></li><li><a href="#panel-P2">P2 · · 两个项目共同出一份可追溯的进展报告</a></li><li><a href="#panel-P3">P3 · · 从私人偏好到一次家庭安排</a></li><li><a href="#panel-P4">P4 · · 新能力能以插件交付</a></li><li><a href="#panel-P5">P5 · · 已确认的经验可以复用和反证</a></li><li><a href="#panel-P6">P6 · · 从零离线安装与整体验收</a></li></ol></details></nav>
 <div class="am-doc-body">
 <section class="am-panel" id="panel-A">
 <header class="am-panel-head"><span class="am-panel-id">A</span><h2>产品判断</h2></header>
 <div class="am-panel-body"><div class="am-md"><p>CIOS 要让个人、家庭和团队用自然语言提出目标，调用合适的能力。每个人决定自己的资料如何使用，参与者能复核来源，发起人能签收结果。</p>
-<p>Digital Key 是目前做得最深的专业能力。偏重发生在最近的交付和企业桌面的首次使用。身份、授权、模型、分工和回执已经能支持其他业务。下一轮以研发项目进展和家庭安排检验这些通用能力，数字钥匙保留独立入口和回归用例。</p>
+<p>Digital Key 是目前做得最深的专业能力。0.7.3 及之前的交付集中在诊断，企业域创建也曾依赖诊断包。0.7.4 的通用企业域已经可以独立创建。身份、授权、模型、分工和回执已经能支持其他业务。下一轮以研发项目进展和家庭安排检验这些通用能力，数字钥匙保留独立入口和回归用例。</p>
 <p>原有 M0–M8 记录本机参考用例。下文 P0–P6 跟踪产品目标、任务和验收，两套编号各自保留。<a href="VISION.md">CIOS 愿景</a> · <a href="../ROADMAP.md">M0–M8 建设路线</a></p>
 <p>原始讨论收录于《CIOS：从 Agent 工程到协同智能操作系统》。前半部分讨论目标式工程、BLE 可靠性与跨项目研发管理。后半部分引出个人生活、多人独立协作和组件协议。Genesis Mission 确立了私人空间、显式授权和独立组件的边界。</p>
 </div></div>
@@ -1082,7 +1082,7 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 <tr>
 <td>R3 从跟一个项目，到跨项目研发管理（WorkOS）</td>
 <td>有发布核对、会签、并行任务和合并验收。双项目进展 Agent 已用两份合成材料走到签收及重启回读。</td>
-<td>为多个项目保留独立身份、来源和更新时间；按项目汇总进度、缺陷、阻塞、待决策与前后变化。对应 P1、P2。</td>
+<td>为多个项目保留独立身份、来源和更新时间；按项目汇总进度、缺陷、阻塞、待决策与前后变化。对应 P2。</td>
 </tr>
 <tr>
 <td>R4 从工作助手，到个人生活智能（LifeOS / PIOS）</td>
@@ -1096,8 +1096,8 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 </tr>
 <tr>
 <td>R6 从单个 Agent，到可独立演进的能力生态</td>
-<td>DSH 桌面、模型、身份和业务插件按清单组合。调度器可停用，空间管理员可从文件安装声明式 Agent。</td>
-<td>让企业首次使用独立于专业包，通用入口根据已启用能力组织界面；再验证新插件按职责选人、升级和回退。对应 P1、P4。</td>
+<td>DSH 桌面、模型、身份和业务插件按清单组合。调度器可停用，空间管理员可从文件安装声明式 Agent。空企业域可直接安装双项目 Agent，桌面按域、账号许可及已有报告提供入口。</td>
+<td>验证新插件按职责选人、升级和回退。对应 P4。</td>
 </tr>
 </tbody></table></div>
 <p>实现和验收依据见<a href="adr/0029-native-conversation.md">原生对话</a>、<a href="adr/0020-parallel-decision-tasks.md">议案拆分</a>、<a href="adr/0013-personal-agent-delegation.md">家庭委托</a>、<a href="adr/0032-scheduler-plugin.md">调度器</a>、<a href="adr/0035-file-diagnosis.md">文件诊断</a>和<a href="../PROGRESS.md">本机验收记录</a>。</p>
@@ -1120,13 +1120,13 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 </tr>
 <tr>
 <td>新企业域</td>
-<td>对 0.7.3 签名 App 中的 host 执行空目录企业初始化，未传 wheel 时返回 1，未创建数据库。DSH 的首次准备也仅在提供 wheel 后初始化企业域。</td>
-<td>纯研发管理团队第一次使用企业域，仍受专业包约束。P1 优先解除这个依赖。</td>
+<td>对 0.7.3 签名 App 中的 host 执行空目录企业初始化，未传 wheel 时返回 1，未创建数据库。0.7.4 登录窗口新增显式创建，用同一桌面包复验两种配置。</td>
+<td>纯研发团队可以在无专业包的企业域完成双项目签收。</td>
 </tr>
 <tr>
 <td>原生工作台</td>
-<td>分发清单有 8 个 features 业务插件，其中 2 个专属诊断。企业首页的多人协作表单直接调用诊断表单。</td>
-<td>用户能分别打开私人文件诊断和多人协作，但通用协作入口仍带有诊断业务假设。</td>
+<td>分发清单有 8 个 features 业务插件，其中 2 个专属诊断。0.7.4 的协作首页提交通用目标，各诊断插件按可用条件贡献专属入口。</td>
+<td>没有诊断能力的团队只看到适用于当前空间和账号的入口。</td>
 </tr>
 <tr>
 <td>通用机制</td>
@@ -1140,7 +1140,7 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 <section class="am-panel" id="panel-D">
 <header class="am-panel-head"><span class="am-panel-id">D</span><h2>产品里程碑与依赖</h2></header>
 <div class="am-panel-body"><figure class="am-diagram am-flow"><svg viewBox="0 0 356 468" width="356" height="468" role="img" aria-label="流程图：P0 六项需求基线、P1 无专业包的企业桌面、P2 跨项目研发周报、P3 个人与家庭安排、P4 跨业务插件接入、P5 证据与持续改进、P6 离线安装与整体验收" xmlns="http://www.w3.org/2000/svg"><defs><marker id="am1-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="am-arrow" d="M0,0 L10,5 L0,10 z"/></marker></defs><g></g><g><g data-step="0"><path class="am-edge" d="M208.8,49 L233.7,60.5 Q258.5,72 258.5,83.5 L258.5,95" marker-end="url(#am1-arrow)"/></g><g data-step="1"><path class="am-edge" d="M258.5,130 L258.5,141.5 Q258.5,153 258.5,164.5 L258.5,176" marker-end="url(#am1-arrow)"/></g><g data-step="2"><path class="am-edge" d="M133.2,49 L108.4,60.5 Q83.5,72 83.5,92.3 Q83.5,112.5 83.5,132.8 Q83.5,153 83.5,164.5 L83.5,176" marker-end="url(#am1-arrow)"/></g><g data-step="3"><path class="am-edge" d="M258.5,211 L258.5,222.5 Q258.5,234 233.7,245.5 L208.8,257" marker-end="url(#am1-arrow)"/></g><g data-step="4"><path class="am-edge" d="M83.5,211 L83.5,222.5 Q83.5,234 108.4,245.5 L133.2,257" marker-end="url(#am1-arrow)"/></g><g data-step="5"><path class="am-edge" d="M171,292 L171,303.5 Q171,315 171,326.5 L171,338" marker-end="url(#am1-arrow)"/></g><g data-step="6"><path class="am-edge" d="M171,373 L171,384.5 Q171,396 171,407.5 L171,419" marker-end="url(#am1-arrow)"/></g></g><g><g class="am-node am-node--rect" data-key="P0 六项需求基线" data-step="0"><rect class="am-node-shape" x="108" y="14" width="126" height="35" rx="3"/><text x="171" y="31.5" text-anchor="middle" dominant-baseline="central" class="am-node-text">P0 六项需求基线</text></g><g class="am-node am-node--rect" data-key="P1 无专业包的企业桌面" data-step="0"><rect class="am-node-shape" x="176" y="95" width="165" height="35" rx="3"/><text x="258.5" y="112.5" text-anchor="middle" dominant-baseline="central" class="am-node-text">P1 无专业包的企业桌面</text></g><g class="am-node am-node--rect" data-key="P2 跨项目研发周报" data-step="1"><rect class="am-node-shape" x="189" y="176" width="139" height="35" rx="3"/><text x="258.5" y="193.5" text-anchor="middle" dominant-baseline="central" class="am-node-text">P2 跨项目研发周报</text></g><g class="am-node am-node--rect" data-key="P3 个人与家庭安排" data-step="2"><rect class="am-node-shape" x="14" y="176" width="139" height="35" rx="3"/><text x="83.5" y="193.5" text-anchor="middle" dominant-baseline="central" class="am-node-text">P3 个人与家庭安排</text></g><g class="am-node am-node--rect" data-key="P4 跨业务插件接入" data-step="3"><rect class="am-node-shape" x="101.5" y="257" width="139" height="35" rx="3"/><text x="171" y="274.5" text-anchor="middle" dominant-baseline="central" class="am-node-text">P4 跨业务插件接入</text></g><g class="am-node am-node--rect" data-key="P5 证据与持续改进" data-step="5"><rect class="am-node-shape" x="101.5" y="338" width="139" height="35" rx="3"/><text x="171" y="355.5" text-anchor="middle" dominant-baseline="central" class="am-node-text">P5 证据与持续改进</text></g><g class="am-node am-node--rect" data-key="P6 离线安装与整体验收" data-step="6"><rect class="am-node-shape" x="88.5" y="419" width="165" height="35" rx="3"/><text x="171" y="436.5" text-anchor="middle" dominant-baseline="central" class="am-node-text">P6 离线安装与整体验收</text></g></g></svg></figure>
-<div class="am-md"><p>优先交付 P1，再交付 P2。P3 可独立沿用家庭域启动。每个里程碑由对应模块负责交付，在合成空间运行正例和拒绝用例，留下可重跑的入口和结果。只有该阶段的验收条件全部通过，才更新完成状态。</p>
+<div class="am-md"><p>P1 已交付；下一个研发管理任务是 P2.2 项目来源与负责人。P3 可独立沿用家庭域启动。每个里程碑由对应模块负责交付，在合成空间运行正例和拒绝用例，留下可重跑的入口和结果。只有该阶段的验收条件全部通过，才更新完成状态。</p>
 </div></div>
 </section>
 <section class="am-panel" id="panel-P0">
@@ -1174,7 +1174,7 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 </section>
 <section class="am-panel" id="panel-P1">
 <header class="am-panel-head"><span class="am-panel-id">P1</span><h2>· 企业桌面可独立于专业包</h2></header>
-<div class="am-panel-body"><div class="am-md"><p><strong>状态：待实施，当前最高优先级。</strong> 交付对象是只做研发协作的团队。覆盖 R3、R6，依赖 P0。</p>
+<div class="am-panel-body"><div class="am-md"><p><strong>状态：已通过，随桌面 0.7.4 交付。</strong> 登录窗口可直接创建只做研发协作的企业域。<a href="adr/0036-optional-enterprise.html">操作与验收</a> 覆盖 R3、R6，依赖 P0。</p>
 <div class="am-table-wrap"><table>
 <thead>
 <tr>
@@ -1204,7 +1204,7 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 </section>
 <section class="am-panel" id="panel-P2">
 <header class="am-panel-head"><span class="am-panel-id">P2</span><h2>· 两个项目共同出一份可追溯的进展报告</h2></header>
-<div class="am-panel-body"><div class="am-md"><p><strong>状态：P2.1 已通过，P2.2–P2.4 待实施。</strong> 试点使用 0.7.3 签名桌面、独立企业域和两个合成账号。企业域初始化仍使用 wheel，随后从插件管理中停用 Digital Key 诊断。完整项目管理视图依赖 P1。覆盖 R1、R3、R5。</p>
+<div class="am-panel-body"><div class="am-md"><p><strong>状态：P2.1 已通过，P2.2–P2.4 待实施。</strong> 试点使用 0.7.3 签名桌面、独立企业域和两个合成账号。当时的企业域使用 wheel 初始化。P1 在 0.7.4 上从空目录复验了同一试点的无包交付。覆盖 R1、R3、R5。</p>
 <div class="am-table-wrap"><table>
 <thead>
 <tr>
@@ -1235,7 +1235,7 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 </tr>
 </tbody></table></div>
 <p><strong>通过条件。</strong> 两位负责人在无专业包的企业桌面完成两期周报。发起人能从一个待决策事项追到项目记录、后续任务和验收人。</p>
-<p>体验清单见<a href="../components/agents/project-review/manifest.json">双项目进展 Agent</a>。用空间创建者或 Agent 管理员登录，在「Agent 插件 → 从文件安装」选取清单，确认安装并启用。在只有两位负责人的测试空间打开原生协作对话，输入「请核对两个项目的进展，列出阻塞和待决策事项」。两人分别在「协作目标」打开报告，授权本人的一份资料，再复核和分享。</p>
+<p>体验清单见<a href="../components/agents/project-review/manifest.json">双项目进展 Agent</a>。用空间创建者或 Agent 管理员登录，在「Agent 插件」选择「安装双项目进展核对」，确认安装并启用。也可从文件安装同一份清单。在只有两位负责人的测试空间打开原生协作对话，输入「请核对两个项目的进展，列出阻塞和待决策事项」。两人分别在「协作目标」打开报告，授权本人的一份资料，再复核和分享。</p>
 <div class="am-table-wrap"><table>
 <thead>
 <tr>
@@ -1396,7 +1396,7 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 </div>
 <textarea id="am-source" hidden readonly aria-hidden="true">---
 title: CIOS 六项原始需求与产品里程碑
-subtitle: 2026-12-11 · 本机桌面 0.7.3 · 基线 c4fb8cc
+subtitle: 2026-12-11 · 本机桌面 0.7.4 · P1 企业域独立创建
 template: doc
 theme: blueprint
 lang: zh
@@ -1406,7 +1406,7 @@ lang: zh
 
 CIOS 要让个人、家庭和团队用自然语言提出目标，调用合适的能力。每个人决定自己的资料如何使用，参与者能复核来源，发起人能签收结果。
 
-Digital Key 是目前做得最深的专业能力。偏重发生在最近的交付和企业桌面的首次使用。身份、授权、模型、分工和回执已经能支持其他业务。下一轮以研发项目进展和家庭安排检验这些通用能力，数字钥匙保留独立入口和回归用例。
+Digital Key 是目前做得最深的专业能力。0.7.3 及之前的交付集中在诊断，企业域创建也曾依赖诊断包。0.7.4 的通用企业域已经可以独立创建。身份、授权、模型、分工和回执已经能支持其他业务。下一轮以研发项目进展和家庭安排检验这些通用能力，数字钥匙保留独立入口和回归用例。
 
 原有 M0–M8 记录本机参考用例。下文 P0–P6 跟踪产品目标、任务和验收，两套编号各自保留。[CIOS 愿景](VISION.md) · [M0–M8 建设路线](../ROADMAP.md)
 
@@ -1418,10 +1418,10 @@ Digital Key 是目前做得最深的专业能力。偏重发生在最近的交�
 |---|---|---|
 | R1 从做一次任务，到用证据验收、积累可复用的方法 | 原生对话能分工；成员授权、补正，发起人签收指定版本。双项目核对也可用同套接口派单。 | 将已确认的做法保存为有来源、适用条件和反例的版本，换一份输入重放。对应 P2、P5。 |
 | R2 从一次 BLE 连接失败，到持续改善数字钥匙质量 | 文件诊断给出最早可定位的异常、原始行号和依据。多人诊断支持分析、独立复核、补证、行动及复测。 | 将确认的问题交给负责人，把修复版本、同条件复测和回归样本关联起来。现场根因与质量改善幅度还需实证。对应 P5。 |
-| R3 从跟一个项目，到跨项目研发管理（WorkOS） | 有发布核对、会签、并行任务和合并验收。双项目进展 Agent 已用两份合成材料走到签收及重启回读。 | 为多个项目保留独立身份、来源和更新时间；按项目汇总进度、缺陷、阻塞、待决策与前后变化。对应 P1、P2。 |
+| R3 从跟一个项目，到跨项目研发管理（WorkOS） | 有发布核对、会签、并行任务和合并验收。双项目进展 Agent 已用两份合成材料走到签收及重启回读。 | 为多个项目保留独立身份、来源和更新时间；按项目汇总进度、缺陷、阻塞、待决策与前后变化。对应 P2。 |
 | R4 从工作助手，到个人生活智能（LifeOS / PIOS） | 私人笔记、按源检索的知识与记忆、待办和站内提醒已有本机用例。家庭手记支持双方求共同空闲时段。 | 让个人用一个生活目标串起偏好、可选方案、最终决定与本人确认的提醒，能更正偏好、取消安排。对应 P3。 |
 | R5 从单人使用，到独立身份之间自愿协作 | 双账号有独立聊天、空间和插件状态；定向授权可撤回，已有委托、会签和签收。历史联测覆盖 Mac 与独立模拟客户端。 | 在工作和生活两条桌面流程中复验拒绝、退出、撤回、重启和回执失效，记录已导出副本的边界。对应 P2、P3、P6。 |
-| R6 从单个 Agent，到可独立演进的能力生态 | DSH 桌面、模型、身份和业务插件按清单组合。调度器可停用，空间管理员可从文件安装声明式 Agent。 | 让企业首次使用独立于专业包，通用入口根据已启用能力组织界面；再验证新插件按职责选人、升级和回退。对应 P1、P4。 |
+| R6 从单个 Agent，到可独立演进的能力生态 | DSH 桌面、模型、身份和业务插件按清单组合。调度器可停用，空间管理员可从文件安装声明式 Agent。空企业域可直接安装双项目 Agent，桌面按域、账号许可及已有报告提供入口。 | 验证新插件按职责选人、升级和回退。对应 P4。 |
 
 实现和验收依据见[原生对话](adr/0029-native-conversation.md)、[议案拆分](adr/0020-parallel-decision-tasks.md)、[家庭委托](adr/0013-personal-agent-delegation.md)、[调度器](adr/0032-scheduler-plugin.md)、[文件诊断](adr/0035-file-diagnosis.md)和[本机验收记录](../PROGRESS.md)。
 
@@ -1430,8 +1430,8 @@ Digital Key 是目前做得最深的专业能力。偏重发生在最近的交�
 | 检查对象 | 可复查的证据 | 对用户的影响 |
 |---|---|---|
 | 最近交付 | 截至 c4fb8cc，最近 5 个提交中，4 个涉及私人文件诊断、报告阅读、拖放或复测对照。另一个是构建清理。 | 近期企业用户得到的改进集中在日志处理。这个样本衡量提交方向，不能推算工时或使用率。 |
-| 新企业域 | 对 0.7.3 签名 App 中的 host 执行空目录企业初始化，未传 wheel 时返回 1，未创建数据库。DSH 的首次准备也仅在提供 wheel 后初始化企业域。 | 纯研发管理团队第一次使用企业域，仍受专业包约束。P1 优先解除这个依赖。 |
-| 原生工作台 | 分发清单有 8 个 features 业务插件，其中 2 个专属诊断。企业首页的多人协作表单直接调用诊断表单。 | 用户能分别打开私人文件诊断和多人协作，但通用协作入口仍带有诊断业务假设。 |
+| 新企业域 | 对 0.7.3 签名 App 中的 host 执行空目录企业初始化，未传 wheel 时返回 1，未创建数据库。0.7.4 登录窗口新增显式创建，用同一桌面包复验两种配置。 | 纯研发团队可以在无专业包的企业域完成双项目签收。 |
+| 原生工作台 | 分发清单有 8 个 features 业务插件，其中 2 个专属诊断。0.7.4 的协作首页提交通用目标，各诊断插件按可用条件贡献专属入口。 | 没有诊断能力的团队只看到适用于当前空间和账号的入口。 |
 | 通用机制 | 家庭双账号能完成原生采购目标分工与重启隔离；发布核对和交接核验有独立入口及验收记录。声明式清单按触发词匹配，分配给发起人及其他已加入成员。 | 已有机制值得复用。项目负责人、资料归属和授权仍要分别核实；加入顺序无法表达业务职责。 |
 
 证据入口见[企业初始化](../desktop/host.py)、[DSH 空间准备](../desktop/domain-service/workspace.py)、[桌面分发清单](../desktop/distribution.json)、[协作首页](../desktop/features/cios-collaboration/assets/goals.js)和[声明式 Agent 运行时](../cios_app/agent_manager/agent_plugins.py)。
@@ -1448,7 +1448,7 @@ P4 跨业务插件接入 -&gt; P5 证据与持续改进
 P5 证据与持续改进 -&gt; P6 离线安装与整体验收
 ```
 
-优先交付 P1，再交付 P2。P3 可独立沿用家庭域启动。每个里程碑由对应模块负责交付，在合成空间运行正例和拒绝用例，留下可重跑的入口和结果。只有该阶段的验收条件全部通过，才更新完成状态。
+P1 已交付；下一个研发管理任务是 P2.2 项目来源与负责人。P3 可独立沿用家庭域启动。每个里程碑由对应模块负责交付，在合成空间运行正例和拒绝用例，留下可重跑的入口和结果。只有该阶段的验收条件全部通过，才更新完成状态。
 
 ## P0 · 六项需求的现状基线
 
@@ -1462,7 +1462,7 @@ P5 证据与持续改进 -&gt; P6 离线安装与整体验收
 
 ## P1 · 企业桌面可独立于专业包
 
-**状态：待实施，当前最高优先级。** 交付对象是只做研发协作的团队。覆盖 R3、R6，依赖 P0。
+**状态：已通过，随桌面 0.7.4 交付。** 登录窗口可直接创建只做研发协作的企业域。[操作与验收](adr/0036-optional-enterprise.html) 覆盖 R3、R6，依赖 P0。
 
 | 任务 | 负责模块与交付物 | 验收 |
 |---|---|---|
@@ -1474,7 +1474,7 @@ P5 证据与持续改进 -&gt; P6 离线安装与整体验收
 
 ## P2 · 两个项目共同出一份可追溯的进展报告
 
-**状态：P2.1 已通过，P2.2–P2.4 待实施。** 试点使用 0.7.3 签名桌面、独立企业域和两个合成账号。企业域初始化仍使用 wheel，随后从插件管理中停用 Digital Key 诊断。完整项目管理视图依赖 P1。覆盖 R1、R3、R5。
+**状态：P2.1 已通过，P2.2–P2.4 待实施。** 试点使用 0.7.3 签名桌面、独立企业域和两个合成账号。当时的企业域使用 wheel 初始化。P1 在 0.7.4 上从空目录复验了同一试点的无包交付。覆盖 R1、R3、R5。
 
 | 任务 | 负责模块与交付物 | 验收 |
 |---|---|---|
@@ -1485,7 +1485,7 @@ P5 证据与持续改进 -&gt; P6 离线安装与整体验收
 
 **通过条件。** 两位负责人在无专业包的企业桌面完成两期周报。发起人能从一个待决策事项追到项目记录、后续任务和验收人。
 
-体验清单见[双项目进展 Agent](../components/agents/project-review/manifest.json)。用空间创建者或 Agent 管理员登录，在「Agent 插件 → 从文件安装」选取清单，确认安装并启用。在只有两位负责人的测试空间打开原生协作对话，输入「请核对两个项目的进展，列出阻塞和待决策事项」。两人分别在「协作目标」打开报告，授权本人的一份资料，再复核和分享。
+体验清单见[双项目进展 Agent](../components/agents/project-review/manifest.json)。用空间创建者或 Agent 管理员登录，在「Agent 插件」选择「安装双项目进展核对」，确认安装并启用。也可从文件安装同一份清单。在只有两位负责人的测试空间打开原生协作对话，输入「请核对两个项目的进展，列出阻塞和待决策事项」。两人分别在「协作目标」打开报告，授权本人的一份资料，再复核和分享。
 
 | 体验账号 | 可直接粘贴的合成资料 |
 |---|---|

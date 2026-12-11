@@ -46,13 +46,30 @@ class PrivateFileReports(TestCase):
     def test_ownership_in_both_directions(self):
         for actor, other in ((self.a, self.b), (self.b, self.a)):
             self.client.force_login(actor.owner)
-            for suffix in ("", "/" + self.data["requestId"]):
+            for suffix in ("", "/access", "/" + self.data["requestId"]):
                 r = self.client.get(self.route(other) + suffix)
                 self.assertEqual((r.status_code, r.json()), (404, {"error": "not_found"}))
+                self.assertEqual(AuditEvent.objects.get(pk=r["X-Audit-ID"]).actor, actor.owner)
             r = self.client.post(self.route(other), self.data, content_type="application/json")
             self.assertEqual(r.status_code, 404)
             self.assertTrue(AuditEvent.objects.filter(actor=actor.owner, space_ref=other.pk, action="file.diagnose", status=404).exists())
         self.assertEqual(self.client.post(self.route(self.b), self.data, content_type="application/json").status_code, 403)
+
+    def test_report_access_tracks_permit_and_private_history_independently(self):
+        from django.utils import timezone
+        url = self.route(self.a)
+        self.assertEqual(self.client.get(url + "/access").json(), {"canAnalyze": True, "hasReports": False})
+        output = {"state": "complete", "digest": hashlib.sha256(b"[BK] synthetic").hexdigest(),
+                  "events": 1, "sessions": 1, "rules": [], "evidence": {"lines": 1, "first": None, "observations": []},
+                  "html": "<!doctype html><article><p>synthetic</p></article>"}
+        with patch("cios.dkra.checked_wheel", return_value=b"fixture"), patch("cios.runtime.supervise", return_value=output):
+            self.assertEqual(self.client.post(url, self.data, content_type="application/json").status_code, 201)
+        InvocationPermit.objects.filter(user=self.a.owner).update(revoked_at=timezone.now())
+        self.assertEqual(self.client.get(url + "/access").json(), {"canAnalyze": False, "hasReports": True})
+        self.assertEqual(self.client.get(url + "/" + self.data["requestId"]).status_code, 200)
+        self.assertEqual(self.client.post(url, self.data, content_type="application/json").status_code, 403)
+        self.client.force_login(self.b.owner)
+        self.assertEqual(self.client.get(self.route(self.b) + "/access").json(), {"canAnalyze": False, "hasReports": False})
 
     def test_irrelevant_file_and_replay(self):
         url = self.route(self.a)

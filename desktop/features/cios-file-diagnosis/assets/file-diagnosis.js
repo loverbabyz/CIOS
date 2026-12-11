@@ -158,5 +158,18 @@ async function fileDiagnosis() {
   return part;
 }
 
-if (viewHost.data.domain === "enterprise")
-  pages.set("file-diagnosis", {label: "日志诊断", description: "选择文件，按内容匹配诊断 Agent，生成可保存的 HTML 报告。", render: fileDiagnosis});
+if (viewHost.data.domain === "enterprise") {
+  pages.set("file-diagnosis", {
+    label: "日志诊断", description: "选择文件，按内容匹配诊断 Agent，生成可保存的 HTML 报告。",
+    async visible() {
+      const access = await api(own("file-reports/access"));
+      return access.canAnalyze || access.hasReports;
+    },
+    home() {
+      const files = section("日志诊断与报告");
+      files.append(...pageLinks("file-diagnosis", "进入日志诊断"));
+      return files;
+    },
+    render: fileDiagnosis
+  });
+}

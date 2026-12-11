@@ -7,12 +7,16 @@ import {workspace} from '../cios-domain-service/native-state.mjs';
 export function items({home,base,resources}) {
   const {python,run,state}=workspace({home,resources});
   const act=fn=>()=>Promise.resolve().then(fn).catch(e=>dialog.showErrorBox('CIOS',e.message));
-  async function importEnterprise() {
+  async function createEnterprise(withDiagnostic) {
     const root=await state();
     if(existsSync(path.join(root,'enterprise/cios.sqlite3')))throw Error('此工作区已有企业域。');
-    const result=await dialog.showOpenDialog({title:'选择 Digital Key 0.5.0 wheel',properties:['openFile'],filters:[{name:'Python wheel',extensions:['whl']}]});
-    if(result.canceled)return;
-    await run(python,['-I','-B',path.join(resources,'engine/desktop/host.py'),'init','enterprise',root,'--wheel',result.filePaths[0]]);
+    const args=['-I','-B',path.join(resources,'engine/desktop/host.py'),'init','enterprise',root];
+    if(withDiagnostic) {
+      const result=await dialog.showOpenDialog({title:'选择 Digital Key 0.5.0 wheel',properties:['openFile'],filters:[{name:'Python wheel',extensions:['whl']}]});
+      if(result.canceled)return;
+      args.push('--wheel',result.filePaths[0]);
+    }
+    await run(python,args);
     shell.showItemInFolder(path.join(root,'enterprise/config/reviewer.password'));
   }
   async function switchWorkspace() {
@@ -26,6 +30,7 @@ export function items({home,base,resources}) {
   }
   return [
     {label:'连接已有 CIOS 目录…',click:act(switchWorkspace)},
-    {label:'初始化企业域…',click:act(importEnterprise)}
+    {label:'创建本机企业域…',click:act(()=>createEnterprise(false))},
+    {label:'创建 Digital Key 诊断体验域…',click:act(()=>createEnterprise(true))}
   ];
 }

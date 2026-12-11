@@ -71,6 +71,17 @@ export async function enterDesktop({base,resources,ticket,args}) {
       let leaving=false;
       ipcMain.handle('cios:login-domains',event=>trusted(event)?domains.filter(d=>
         existsSync(path.join(state,d==='enterprise'?'enterprise/cios.sqlite3':'cios.sqlite3'))):[]);
+      ipcMain.handle('cios:create-enterprise',event=>{
+        if (!trusted(event) || leaving) return {ok:false,error:'无法创建企业域。'};
+        try {
+          execFileSync(python,['-I','-B',path.join(engine,'desktop/host.py'),'init','enterprise',state],
+            {env:pythonEnvironment.pythonEnv(),timeout:60000,stdio:'pipe'});
+          return {ok:true,config:path.join(state,'enterprise','config')};
+        } catch {
+          return {ok:false,error:existsSync(path.join(state,'enterprise')) ?
+            '企业目录已存在，请使用已有账号或检查数据目录。' : '创建失败，请检查数据目录和可用空间。'};
+        }
+      });
       ipcMain.handle('cios:login',(event,data)=>{
         if (!trusted(event) || leaving || !domains.includes(data?.domain) || typeof data.username!=='string' ||
             !data.username.length || data.username.length>150 || typeof data.password!=='string' || data.password.length>4096)

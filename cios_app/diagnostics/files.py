@@ -62,6 +62,15 @@ def saved(directory):
     return json.loads((directory / "summary.json").read_text(encoding="utf-8"))
 
 
+@endpoint("file.access", ["GET"])
+def access(request, space_id):
+    if not owned(request, space_id):
+        return reply(request, "file.access", 404)
+    allowed = permit(request).exists()
+    history = any(folder(space_id).glob("[0-9a-f]*-*/summary.json"))
+    return reply(request, "file.access", 200, {"canAnalyze": allowed, "hasReports": history})
+
+
 @endpoint("file.report", ["GET"])
 def report(request, space_id, item_id):
     if owned(request, space_id):
@@ -154,6 +163,7 @@ def reports(request, space_id):
 
 
 urlpatterns = [
+    path("api/spaces/<uuid:space_id>/file-reports/access", access),
     path("api/spaces/<uuid:space_id>/file-reports", reports),
     path("api/spaces/<uuid:space_id>/file-reports/<uuid:item_id>", report),
 ]

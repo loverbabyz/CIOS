@@ -1,6 +1,6 @@
 {
   "name": "cios-agent-manager",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
   "description": "空间 Agent 目录与安装管理",
   "main": "./host.cjs",

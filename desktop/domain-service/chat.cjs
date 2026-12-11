@@ -7,7 +7,7 @@ const model = 'collaboration';
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 // These bundled context producers append user-role metadata after the actual human message.
-const contextSources = new Set(['runtime-context','skill-catalog','time-context']);
+const contextSources = new Set(['agent-instructions','runtime-context','skill-catalog','time-context']);
 function humanGoal(messages) {
   const last = messages.findLast(m=>m.role !== 'developer' && m.role !== 'system'
     && !(m.role === 'user' && contextSources.has(m.source?.kind)));

@@ -1,12 +1,27 @@
 'use strict';
 const form = document.querySelector('form'), fields = form.elements, submit = form.querySelector('button');
+const create = document.getElementById('create-enterprise');
 async function initialize() {
   submit.disabled = true;
   const domains = await window.ciosLogin.domains();
-  for (const option of [...fields.domain.options]) if (!domains.includes(option.value)) option.remove();
+  fields.domain.replaceChildren(...domains.map(id => new Option(id === 'enterprise' ? '企业域' : '家庭域', id)));
+  create.hidden = domains.includes('enterprise');
   submit.disabled = !fields.domain.value;
 }
-initialize().catch(() => { fields[fields.length-1].value = '无法连接数据目录。'; });
+initialize().catch(() => { form.querySelector('output').value = '无法连接数据目录。'; });
+create.addEventListener('click', async () => {
+  create.disabled = true;
+  try {
+    const result = await window.ciosLogin.createEnterprise();
+    await initialize();
+    if (!result.ok) { form.querySelector('output').value = result.error; return; }
+    fields.domain.value = 'enterprise';
+    fields.username.value = 'synthetic-reviewer';
+    form.querySelector('output').value = '已创建 synthetic-reviewer 和 synthetic-analyst。两份初始密码分别保存在 ' +
+      result.config + ' 中的 reviewer.password 和 analyst.password。';
+  } catch { form.querySelector('output').value = '创建失败，请重新打开登录窗口核对。'; }
+  finally { create.disabled = false; }
+});
 form.addEventListener('submit', async event => {
   event.preventDefault();
   if (submit.disabled) return;

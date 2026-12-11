@@ -62,19 +62,28 @@ async function draw(message = "") {
     viewHost.setRoute(pages.keys().next().value, true);
   }
   const ticket = ++renderId, key = route(), parts = key.split("/");
+  const visible = new Map();
+  for (const [id, page] of pages) {
+    if (page.visible) {
+      try { if (!await page.visible()) continue; }
+      catch { continue; } // An unavailable optional service must not block the workspace.
+    }
+    visible.set(id, page);
+  }
+  if (ticket !== renderId) return;
   if (parts[0] === "chat" && viewHost.data.nativeChat) {
     $("#notice").textContent = "正在打开桌面原生对话…";
     return;
   }
   const detail = details.get(parts[0]);
   const routeView = detail?.validate(parts) ? detail : null;
-  const view = routeView || pages.get(key);
+  const view = routeView || visible.get(key);
   const tab = routeView ? routeView.tab : key;
   $("#notice").textContent = message;
   $("#title").textContent = view?.title || view?.label || "协作工作台";
   $("#description").textContent = view?.description || "";
   $("#content").replaceChildren();
-  $("nav").replaceChildren(...Array.from(pages, ([id, {label}]) => {
+  $("nav").replaceChildren(...Array.from(visible, ([id, {label}]) => {
     const node = button(label, () => navigate(id), "");
     if (id === tab) node.setAttribute("aria-current", "page");
     return node;
@@ -87,7 +96,7 @@ async function draw(message = "") {
     return;
   }
   try {
-    const body = await view.render(parts, ticket);
+    const body = await view.render(parts, ticket, visible);
     if (ticket === renderId) $("#content").replaceChildren(body);
   } catch (err) { if (ticket === renderId) announce(err.message); }
 }

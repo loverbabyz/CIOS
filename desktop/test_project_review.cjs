@@ -48,16 +48,15 @@ async function review(page, record) {
 }
 
 exports.verify = async ({launch, login, switchAccount, quit, api}) => {
-  launch();
   let page = await login('reviewer');
   let view = desk(page);
+  await button(view, '打开原生协作对话').waitFor();
+  assert.equal(await button(view, '日志诊断').count(), 0);
+  assert.equal(await button(view, '进入日志诊断').count(), 0);
   await button(view, 'Agent 插件').click();
-  const diagnostic = view.locator('.row').filter({hasText: 'digital-key-diagnosis'});
-  await button(diagnostic, '停用').click();
-  await button(diagnostic, '启用').waitFor();
-  await button(view, '从文件安装').click();
-  await view.locator('dialog input[type=file]').setInputFiles(packagePath);
-  await button(view, '查看清单').click();
+  await button(view, '安装双项目进展核对').waitFor();
+  assert.equal(await view.locator('.row').filter({hasText:'digital-key-diagnosis'}).count(), 0);
+  await button(view, '安装双项目进展核对').click();
   await button(view, '确认安装').click();
   const installed = view.locator('.row').filter({hasText: manifest.id});
   await button(installed, '启用').click();
@@ -82,12 +81,23 @@ exports.verify = async ({launch, login, switchAccount, quit, api}) => {
   await switchAccount(page);
   page = await login('reviewer');
   await authorize(page, records[0]);
+  async function ownInput(page) {
+    const space = (await api(page,'/api/me')).data.space;
+    const base = '/api/spaces/' + space + '/resources';
+    const ids = (await api(page,base)).data.ids;
+    assert.equal(ids.length,1);
+    return base + '/' + ids[0];
+  }
+  const firstSource = await ownInput(page);
   await switchAccount(page);
   page = await login('analyst');
+  assert.deepEqual(await api(page,firstSource), {status:404,data:{error:'not_found'}});
   await authorize(page, records[1]);
+  const secondSource = await ownInput(page);
   const second = await review(page, records[1]);
   await switchAccount(page);
   page = await login('reviewer');
+  assert.deepEqual(await api(page,secondSource), {status:404,data:{error:'not_found'}});
   await openReport(page);
   const first = await review(page, records[0]);
   view = desk(page);
@@ -103,5 +113,5 @@ exports.verify = async ({launch, login, switchAccount, quit, api}) => {
   await openReport(page);
   assert.equal((await api(page, resource)).data.receipt.version, signed.receipt.version);
   await quit();
-  console.log('双项目进展核对通过：Digital Key 诊断停用，清单导入，原生对话分工，双账号授权，本机生成私人草稿，成员核对来源后分享，发起人签收，重启回读同版回执。');
+  console.log('无 Digital Key 的新企业域通过。双账号原生分工、私人来源双向隔离、离线草稿复核、签收与重启回读通过。回执版本', signed.receipt.version);
 };

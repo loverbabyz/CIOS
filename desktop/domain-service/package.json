@@ -1,6 +1,6 @@
 {
   "name": "cios-domain-service",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "CIOS 本地域服务、原生对话和模型桥接",
   "main": "./host.cjs",

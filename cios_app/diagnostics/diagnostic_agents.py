@@ -48,6 +48,11 @@ def prepare_dispatch(owner, goal, authorized):
     return route, choice
 
 
+def eligible_analysts(owner, component):
+    permitted = InvocationPermit.objects.filter(component=component, revoked_at=None).values("user_id")
+    return active_members().filter(workspace_id=owner.workspace_id, user_id__in=permitted).exclude(pk=owner.pk)
+
+
 def dispatch_goal(owner, key, goal, authorized, *, mission_id=None, prepared=None):
     from cios_app.diagnostics.diagnostic_goals import available, supported_goal
     roster = active_members().filter(workspace_id=owner.workspace_id)
@@ -64,6 +69,8 @@ def dispatch_goal(owner, key, goal, authorized, *, mission_id=None, prepared=Non
         return repeat
     if not builtin_enabled(owner.workspace_id, "digital-key-diagnosis"):
         return 200, {"match": False, "reason": "disabled"}
+    if available() is None:
+        return 200, {"match": False, "reason": "unavailable"}
     try:
         route, capability = prepared or prepare_dispatch(owner, goal, lambda: authorized() and roster.filter(pk=owner.pk).exists())
     except local_model.ModelError as error:
@@ -83,8 +90,7 @@ def dispatch_goal(owner, key, goal, authorized, *, mission_id=None, prepared=Non
         component = available()
         if not component:
             return 200, {"match": False, "reason": "unavailable"}
-        permitted = InvocationPermit.objects.filter(component=component, revoked_at=None).values("user_id")
-        analyst = roster.exclude(pk=owner.pk).filter(user_id__in=permitted).order_by("accepted_at", "pk").first()
+        analyst = eligible_analysts(owner, component).order_by("accepted_at", "pk").first()
         if not analyst:
             return 200, {"match": False, "reason": "no-analyst"}
         now = timezone.now()

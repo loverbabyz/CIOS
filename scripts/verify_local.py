@@ -16,7 +16,7 @@ def main():
     parser.add_argument("--wheel", required=True, type=Path, help="Reviewed Digital Key 0.5.0 wheel")
     parser.add_argument("--previous-wheel", required=True, type=Path, help="Reviewed Digital Key 0.2.0 wheel")
     parser.add_argument("--with-model", action="store_true", help="Include real GGUF and domain collaboration workflows")
-    parser.add_argument("--app", type=Path, help="Also verify identity isolation in the installed macOS desktop")
+    parser.add_argument("--app", type=Path, help="Also verify desktop identity, project review and optional diagnosis")
     args = parser.parse_args()
     current, prior = (str(p.resolve(strict=True)) for p in (args.wheel, args.previous_wheel))
     python = str(ROOT / ".venv/bin/python")
@@ -36,7 +36,10 @@ def main():
                          [str(ROOT / "体验自然语言诊断.command"), "--wheel", current, "--verify"],
                          [python, "tests/smoke_agent_recovery.py"]])
     if args.app:
-        commands.append(["node", "desktop/test_identity_desktop.cjs", str(args.app.resolve(strict=True))])
+        app = str(args.app.resolve(strict=True))
+        identity = ["node", "desktop/test_identity_desktop.cjs", app]
+        commands.extend([identity, [*identity, "--project-review"], [*identity, "--file-diagnosis", current],
+                         ["node", "desktop/test_optional_diagnosis.cjs", app, current]])
     with tempfile.TemporaryDirectory(prefix="cios-release-check-") as state:
         env = dict(os.environ, CIOS_STATE_DIR=state, CIOS_SECRET_KEY=secrets.token_urlsafe(40),
                    CIOS_TEST_MODEL="1" if args.with_model else "0", CIOS_TRUST_DOMAIN="local", CIOS_TEST_PYTHON=python, PYTHONDONTWRITEBYTECODE="1")
