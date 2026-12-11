@@ -1,0 +1,2 @@
+[2026-12-11 10:00:00.000]-[INFO]: connectWithTimeout(_:remotePeripheral:completionHandler:) [42] [BK][CALL] connectWithTimeout: 10, remotePeripheral: disconnected
+[2026-12-11 10:00:10.000]-[ERROR]: toErrorCode(error:) [43] [BK] BKError: internalError(underlyingError: BKConnectionPool.BKError.timeoutElapsed)

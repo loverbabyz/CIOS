@@ -1,0 +1,8 @@
+{
+  "id": "cios-file-diagnosis",
+  "order": 15,
+  "workbench": [
+    "assets/file-diagnosis.js"
+  ],
+  "family": []
+}

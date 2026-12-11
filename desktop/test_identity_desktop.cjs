@@ -8,6 +8,7 @@ const bundle=path.resolve(process.argv[2] || 'dist/CIOS-darwin-arm64/CIOS.app');
 const executable=path.join(bundle,'Contents/MacOS/CIOS');
 const home=fs.mkdtempSync(path.join(os.tmpdir(),'cios-auth-'));
 const state=path.join(home,'workspace');
+const fileTest=process.argv[3]==='--file-diagnosis';
 let browser,port;
 async function until(fn,description,timeout=100000) {
   const end=Date.now()+timeout;let last;
@@ -32,9 +33,9 @@ async function attach(scheme) {
 async function login(role,wrong=false) {
   const p=await attach('file:');
   assert.equal(await p.getByRole('tree',{name:'会话'}).count(),0);
-  await p.getByLabel('登录域').selectOption('family');
+  await p.getByLabel('登录域').selectOption(fileTest?'enterprise':'family');
   await p.getByLabel('用户名').fill('synthetic-'+role);
-  const password=fs.readFileSync(path.join(state,'config',role+'.password'),'utf8').trim();
+  const password=fs.readFileSync(path.join(state,fileTest?'enterprise':'','config',role+'.password'),'utf8').trim();
   if(wrong) {
     await p.getByLabel('密码').fill('invalid-test-password');
     await p.getByRole('button',{name:'登录并打开桌面'}).click();
@@ -131,6 +132,12 @@ async function quit() {
 (async()=>{
   port=await availablePort();
   try {
+    if(fileTest) {
+      const resources=path.join(bundle,'Contents/Resources');
+      cp.execFileSync(path.join(resources,'python/bin/python3.12'),['-I','-B',path.join(resources,'engine/desktop/host.py'),
+        'init','enterprise',state,'--wheel',path.resolve(process.argv[4])]);
+      return await require('./test_file_desktop.cjs').verify({home,launch,login,switchAccount,quit});
+    }
     launch();let page=await login('alice',true);
     const a=await write(page,'合成甲方蓝册');
     a.ordinary=await ordinaryChat(page);assert.notEqual(a.ordinary,a.key);

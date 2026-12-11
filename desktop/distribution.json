@@ -75,5 +75,11 @@
     "source": "features/cios-diagnostic-cases",
     "since": 5,
     "service": "cios_app.diagnostics.routes"
+  },
+  {
+    "name": "cios-file-diagnosis",
+    "source": "features/cios-file-diagnosis",
+    "since": 6,
+    "service": "cios_app.diagnostics.files"
   }
 ]

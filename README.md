@@ -6,9 +6,9 @@ CIOS 桌面基座 0.3.0 在「设置 → 模型」管理提供方和默认模型
 
 ## macOS 桌面版
 
-Apple Silicon 的桌面离线包为 `CIOS-desktop-0.6.0-macOS-arm64.zip`。解压后可将 `CIOS.app` 拖到「应用程序」并打开，Python 与本机推理模型随 App 提供。完整离线模型需要 macOS 26 或更高版本。
+Apple Silicon 的桌面离线包为 `CIOS-desktop-0.7.0-macOS-arm64.zip`。解压后可将 `CIOS.app` 拖到「应用程序」并打开，Python 与本机推理模型随 App 提供。完整离线模型需要 macOS 26 或更高版本。
 
-从源码完成桌面构建后，可在仓库根目录用 `ditto -c -k --keepParent dist/CIOS-darwin-arm64/CIOS.app dist/CIOS-desktop-0.6.0-macOS-arm64.zip` 生成同格式的安装包。
+从源码完成桌面构建后，可在仓库根目录用 `ditto -c -k --keepParent dist/CIOS-darwin-arm64/CIOS.app dist/CIOS-desktop-0.7.0-macOS-arm64.zip` 生成同格式的安装包。
 
 双击 `CIOS.app`，先选域并登录自己的账号，应用会打开本人的 DSH 桌面。打开「身份与权限」可查看本人在各空间的角色和工具调用许可。在工作台或对话输入框旁点「切换账号」即可更换整个桌面。详见[桌面身份与历史](docs/adr/0034-desktop-identity.html)。首次使用会创建家庭体验空间，Dock 菜单可连接已有 CIOS 目录。全新安装的家庭体验账号为 `synthetic-alice` 和 `synthetic-bob`，初始密码分别保存在 `~/Library/Application Support/CIOS/DSH/workspace/config/alice.password` 与同目录下的 `bob.password`。
 
@@ -22,7 +22,11 @@ Apple Silicon 的桌面离线包为 `CIOS-desktop-0.6.0-macOS-arm64.zip`。解�
 
 CIOS 运行完整 DSH Desktop NEXT 主进程、Cordis Host 和客户端，用独立插件注册域服务、侧栏导航与主面板。成员直接在 DSH 主窗口中授权、执行和签收。应用业务模块位于 `cios_app/`，与对应桌面插件在 `desktop/distribution.json` 中关联。Django 仅装入这些模块声明的 JSON 服务。独立运行 `manage.py runserver` 提供 API；交互由桌面 App 提供。完整构建内含本机 Python 和离线 Qwen。企业诊断使用部署方持有的 Digital Key 0.5.0 wheel。[桌面构建与体验](docs/adr/0028-desktop-workbench.md) · [离线图解](docs/adr/0028-desktop-workbench.html)
 
-## 企业工作台的 Digital Key BLE 诊断
+## 企业日志文件诊断
+
+在「日志诊断」选择本机日志，点击「开始分析」，查看或导出私人 HTML。使用具备 Digital Key 0.5.0 许可的企业账号可直接完成。试用文件为 [BluetoothKit 原始格式合成日志](components/digital-key/synthetic-bluetoothkit.log.txt)。可复验约 8 MiB 外部日志、导出和重启回读：`node desktop/test_identity_desktop.cjs /路径/CIOS.app --file-diagnosis /路径/digital_key_reliability-0.5.0-py3-none-any.whl`。[入口与设计](docs/adr/0035-file-diagnosis.html)
+
+## 企业工作台的多人 Digital Key BLE 诊断
 
 在企业空间点「查询诊断经验」，可用自然语言查已签收复测的候选规则、事件与会话数、已验收行动。每条回答都可打开对应版本的依据，再查看行动前报告与复测报告。运行 `./体验自然语言诊断.command --cases` 可从一个已签收案例开始。[操作图解](docs/WORKBENCH_ACCEPTANCE.html)
 

@@ -23,15 +23,15 @@ ROOT_FILES = ("manage.py", "requirements.txt", ".gitignore", "AGENTS.md", "READM
               "启动家庭域服务.command", "启动 CIOS.command", "体验协作工作台.command", "体验模型协作.command", "体验验收补正.command", "体验三人会签.command",
               "体验议案任务.command", "体验并行子任务.command", "体验议案漏项补正.command", "体验企业诊断协作.command", "体验自然语言诊断.command", "开始使用.md")
 PATTERNS = ("cios/**/*.py", "cios_app/**/*.py", "desktop/dsh-plugin/assets/*.js",
-            "desktop/dsh-plugin/assets/*.css", "desktop/accounts/assets/*.js", "desktop/test_identity_desktop.cjs", "desktop/base-conversation-check.cjs",
+            "desktop/dsh-plugin/assets/*.css", "desktop/accounts/assets/*.js", "desktop/test_identity_desktop.cjs", "desktop/test_file_desktop.cjs", "desktop/base-conversation-check.cjs",
             "desktop/features/*/descriptor.json", "desktop/features/*/assets/*.js", "desktop/distribution.json",
             "examples/*.py", "tests/*.py", "components/**/manifest.json",
-            "components/line-count/**/module.wat", "components/digital-key/example.jsonl", "components/digital-key/retest.jsonl",
+            "components/line-count/**/module.wat", "components/digital-key/example.jsonl", "components/digital-key/synthetic-bluetoothkit.log.txt", "components/digital-key/retest.jsonl",
             "docs/*.md", "docs/adr/*.md", "docs/GENESIS_ACCEPTANCE.html", "docs/LOCAL_ACCEPTANCE.html",
             "docs/WEB_LOGIN_403.html", "docs/adr/0012-dkra-050.html", "docs/adr/0013-personal-agent-delegation.html",
             "docs/WORKBENCH_ACCEPTANCE.html", "docs/adr/0027-three-diagnostic-agents.html", "docs/adr/0028-desktop-workbench.html",
             "docs/adr/0029-native-conversation.html", "docs/adr/0030-capabilities-and-models.html", "docs/adr/0031-agent-scheduler.html",
-            "docs/adr/0032-scheduler-plugin.html", "docs/adr/0033-app-feature-plugins.html", "docs/adr/0034-desktop-identity.html",
+            "docs/adr/0032-scheduler-plugin.html", "docs/adr/0033-app-feature-plugins.html", "docs/adr/0034-desktop-identity.html", "docs/adr/0035-file-diagnosis.html",
             "scripts/build_local_kit.py", "scripts/verify_local.py",
             "scripts/install_model.py", "tests/ios_member.m", "docs/MODEL_ACCEPTANCE.html")
 

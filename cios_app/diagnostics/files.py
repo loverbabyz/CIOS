@@ -1,0 +1,148 @@
+"""Private desktop file reports. No mission, member assignment or shared resource is created."""
+import base64
+import binascii
+import fcntl
+import hashlib
+import json
+import os
+import tempfile
+import uuid
+from pathlib import Path
+
+from django.conf import settings
+from django.urls import path
+from django.utils import timezone
+
+from cios import dkra, runtime
+from cios.api import endpoint, reply
+from cios.models import InvocationPermit, Space
+
+MAX_FILE = 16 * 1024 * 1024
+MAX_BODY = 4 * ((MAX_FILE + 2) // 3) + 4096
+
+
+def owned(request, space_id):
+    return settings.ENTERPRISE and Space.objects.filter(pk=space_id, owner=request.user).exists()
+
+
+def folder(space_id):
+    return Path(settings.STATE_DIR) / "file-reports" / str(space_id)
+
+
+def permit(request):
+    return InvocationPermit.objects.filter(user=request.user, user__is_active=True, revoked_at=None,
+        component__name="digital-key-reliability", component__version="0.5.0",
+        component__manifest__spec__trustDomain="enterprise").select_related("component")
+
+
+def choose_input(name, raw):
+    suffix = Path(name).suffix.lower()
+    if suffix not in (".log", ".txt", ".jsonl", ".ndjson"):
+        return None
+    text = raw.decode("utf-8-sig")
+    if "\x00" in text:
+        return None
+    first = next((line for line in text.splitlines() if line.strip()), "")
+    if first.lstrip().startswith("{"):
+        try:
+            if json.loads(first).get("format") == "dkra-event/1":
+                return "input.jsonl"
+        except (ValueError, AttributeError, RecursionError):
+            pass
+    if any(marker in text for marker in ("[BK]", "(CarkeyAdapter)", "(Bluetooth50Controller)",
+            "(BaseBluetoothController)", "#CarKey#", "ICSKeyFactory", "perform pid:", "onConnect pid:",
+            "BLECharacteristicChange:", "Status data:")):
+        return "input.log"
+    return None
+
+
+def saved(directory):
+    return json.loads((directory / "summary.json").read_text(encoding="utf-8"))
+
+
+@endpoint("file.report", ["GET"])
+def report(request, space_id, item_id):
+    if owned(request, space_id):
+        directory = folder(space_id) / str(item_id)
+        if directory.is_dir():
+            return reply(request, "file.report", 200, {**saved(directory),
+                         "html": (directory / "report.html").read_text(encoding="utf-8")})
+    return reply(request, "file.report", 404)
+
+
+@endpoint("file.diagnose", ["GET", "POST"])
+def reports(request, space_id):
+    if not owned(request, space_id):
+        return reply(request, "file.diagnose", 404)
+    root = folder(space_id)
+    grants = permit(request)
+    if request.method == "GET":
+        items = [saved(p.parent) for p in root.glob("[0-9a-f]*-*/summary.json")]
+        return reply(request, "file.list", 200, {"available": grants.exists(),
+                     "reports": sorted(items, key=lambda item: item["finished"], reverse=True)})
+    grant = grants.first()
+    if not grant:
+        return reply(request, "file.diagnose", 403)
+    try:
+        if request.content_type != "application/json" or int(request.META.get("CONTENT_LENGTH") or 0) > MAX_BODY:
+            raise ValueError()
+        body = json.loads(request.read(MAX_BODY + 1))
+        if not isinstance(body, dict) or not isinstance(body.get("requestId"), str):
+            raise ValueError()
+        key, name = uuid.UUID(body["requestId"]), body["name"]
+        if not isinstance(name, str) or not name.isprintable() or len(name) > 255 or Path(name).name != name:
+            raise ValueError()
+        raw = base64.b64decode(body["data"], validate=True)
+        if not 0 < len(raw) <= MAX_FILE:
+            raise ValueError()
+        filename = choose_input(name, raw)
+    except (ValueError, TypeError, KeyError, binascii.Error, RecursionError):
+        return reply(request, "file.diagnose", 400)
+    if not filename:
+        return reply(request, "file.match", 200, {"state": "unmatched"})
+    digest = hashlib.sha256(raw).hexdigest()
+    root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    destination = root / str(key)
+    with (root / ".lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return reply(request, "file.diagnose", 429)
+        if destination.exists():
+            previous = saved(destination)
+            if previous["digest"] != digest or previous["name"] != name:
+                return reply(request, "file.diagnose", 409)
+            return reply(request, "file.replay", 200, previous)
+        wheel = dkra.checked_wheel(grant.component)
+        if isinstance(wheel, dict):
+            return reply(request, "file.diagnose", 200, {"state": "failed", **wheel})
+        def prepare(job):
+            dkra.unpack(job, wheel)
+            (job / filename).write_bytes(raw)
+        def allowed():
+            return grants.filter(pk=grant.pk).exists() and request.session.exists(request.session.session_key)
+        result = runtime.supervise(Path(runtime.__file__).with_name("file_worker.py"), b"", allowed, prepare,
+                                   timeout=35, output_limit=7 << 20)
+        if not allowed():
+            return reply(request, "file.diagnose", 403)
+        if result.get("state") != "complete":
+            return reply(request, "file.diagnose", 200, {"state": "failed", **result})
+        if result["digest"] != digest:
+            return reply(request, "file.diagnose", 200, {"state": "mismatch"})
+        document = result.pop("html")
+        summary = {**result, "id": str(key), "name": name, "agent": "Digital Key 0.5.0",
+                   "finished": timezone.now().isoformat()}
+        with tempfile.TemporaryDirectory(dir=root, prefix=".pending-") as temp:
+            stage = Path(temp) / "result"
+            stage.mkdir(mode=0o700)
+            (stage / "report.html").write_text(document, encoding="utf-8")
+            (stage / "summary.json").write_text(json.dumps(summary), encoding="utf-8")
+            os.rename(stage, destination)
+        return reply(request, "file.diagnose", 201, summary, component_id=grant.component_id, grant_id=grant.pk,
+                     item_id=key)
+
+
+urlpatterns = [
+    path("api/spaces/<uuid:space_id>/file-reports", reports),
+    path("api/spaces/<uuid:space_id>/file-reports/<uuid:item_id>", report),
+]

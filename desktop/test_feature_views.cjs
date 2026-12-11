@@ -50,7 +50,7 @@ function contributions(active, domain = 'enterprise') {
 test('individual DSH clients register and dispose their published pages or report actions', () => {
   for (const [name, collection, key] of [
     ['cios-spaces', 'pages', 'spaces'], ['cios-agent-manager', 'pages', 'agents'],
-    ['cios-components', 'viewActions', 'chooseComponent'], ['cios-collaboration', 'details', 'mission'],
+    ['cios-file-diagnosis', 'pages', 'file-diagnosis'], ['cios-components', 'viewActions', 'chooseComponent'], ['cios-collaboration', 'details', 'mission'],
     ['cios-decisions', 'viewActions', 'decision'], ['cios-diagnostic-cases', 'details', 'cases']
   ]) {
     const {active, dispose} = activate([name]);
@@ -66,6 +66,7 @@ test('notebook and diagnostic cases honor the active bundle and chosen domain', 
   dispose.get('cios-family-notebook')();
   assert.ok(![...active.values()].some(f => f.family));
   assert.ok(!contributions(active, 'family').details.has('cases'));
-  assert.deepEqual([...contributions(active).pages.keys()].sort(), ['agents', 'desk', 'goals', 'spaces', 'tools']);
+  assert.ok(!contributions(active, 'family').pages.has('file-diagnosis'));
+  assert.deepEqual([...contributions(active).pages.keys()].sort(), ['agents', 'desk', 'file-diagnosis', 'goals', 'spaces', 'tools']);
   new vm.Script(fs.readFileSync(path.join(modules, 'cios-accounts/client.js'), 'utf8'));
 });

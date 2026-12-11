@@ -33,7 +33,8 @@ def run_module(component, text, authorized):
     return {"error": "RUNTIME_FAILURE"}
 
 
-def supervise(worker, payload, authorized, prepare=None):
+def supervise(worker, payload, authorized, prepare=None, *, timeout=None, output_limit=8192):
+    timeout = TIMEOUT if timeout is None else timeout
     worker = worker.resolve()
     flags = ["-I", "-B"]
     if prepare is not None:
@@ -47,7 +48,7 @@ def supervise(worker, payload, authorized, prepare=None):
                               [sys.executable, *flags, str(worker)], cwd=directory,
                               env={}, close_fds=True, stdin=subprocess.PIPE, stdout=output,
                               stderr=subprocess.DEVNULL) as child:
-            deadline = time.monotonic() + TIMEOUT
+            deadline = time.monotonic() + timeout
             timed_out = threading.Event()
 
             def stop_on_timeout():
@@ -55,7 +56,7 @@ def supervise(worker, payload, authorized, prepare=None):
                     timed_out.set()
                     child.kill()
 
-            watchdog = threading.Timer(TIMEOUT, stop_on_timeout)
+            watchdog = threading.Timer(timeout, stop_on_timeout)
             watchdog.start()
             try:
                 while True:
@@ -73,8 +74,8 @@ def supervise(worker, payload, authorized, prepare=None):
                     return {"error": "TIMEOUT"}
                 if child.returncode == 0:
                     output.seek(0)
-                    stdout = output.read(8193)
-                    if len(stdout) > 8192:
+                    stdout = output.read(output_limit + 1)
+                    if len(stdout) > output_limit:
                         return {"error": "INVALID_OUTPUT"}
                     try:
                         result = json.loads(stdout)

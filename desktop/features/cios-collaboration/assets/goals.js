@@ -166,7 +166,12 @@ async function deskView() {
   const part = document.createDocumentFragment();
   const [all, inbox] = await Promise.all([groups(), memberInbox(true)]);
   const enterprise = viewHost.data.domain === "enterprise";
-  const composer = section(enterprise ? "发起 Agent 诊断或发布核对" : "规划家庭协作");
+  if (enterprise && pages.has("file-diagnosis")) {
+    const files = section("分析日志文件");
+    files.append(element("p", "选择本机日志，生成自己的 HTML 诊断报告。"), ...pageLinks("file-diagnosis", "进入日志诊断"));
+    part.append(files);
+  }
+  const composer = section(enterprise ? "发起多人协作" : "规划家庭协作");
   composer.classList.add("desk-composer");
   if (!all.length) {
     composer.append(empty("先创建或加入一个协作空间。"), ...pageLinks("spaces", "管理空间"));

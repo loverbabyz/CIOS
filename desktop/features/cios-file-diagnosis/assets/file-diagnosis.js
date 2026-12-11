@@ -1,0 +1,58 @@
+"use strict";
+
+async function viewFileReport(id) {
+  const report = await api(own("file-reports/" + id));
+  const frame = element("iframe");
+  frame.title = report.name + " 诊断报告";
+  frame.setAttribute("sandbox", "");
+  frame.style.cssText = "width:100%;height:55vh;border:0";
+  frame.srcdoc = report.html;
+  const save = element("a", "保存 HTML 文件", "secondary");
+  save.download = report.name + ".html";
+  const url = URL.createObjectURL(new Blob([report.html], {type: "text/html;charset=utf-8"}));
+  save.href = url;
+  modal("HTML 诊断报告", actions(save, frame));
+  dialog.addEventListener("close", () => URL.revokeObjectURL(url), {once: true});
+}
+
+async function fileDiagnosis() {
+  const {available, reports} = await api(own("file-reports"));
+  const part = document.createDocumentFragment();
+  if (available) {
+    const file = Object.assign(element("input"), {type: "file", accept: ".log,.txt,.jsonl,.ndjson", required: true});
+    let key;
+    file.onchange = () => { key = crypto.randomUUID(); };
+    const submit = form("开始分析", async () => {
+      const source = file.files[0];
+      if (!source || !source.size || source.size > 16 * 1024 * 1024)
+        throw Error("请选择非空、16 MiB 以内的日志文件。");
+      const reader = new FileReader();
+      const data = await new Promise((resolve, reject) => {
+        reader.onload = () => resolve(reader.result.split(",")[1]);
+        reader.onerror = () => reject(Error("读取文件失败，请重新选择。"));
+        reader.readAsDataURL(source);
+      });
+      announce("正在匹配日志格式、分析事件并重放核对…");
+      const result = await api(own("file-reports"), {requestId: key, name: source.name, data});
+      if (result.state === "unmatched") throw Error("没有匹配到数字钥匙 BLE 日志。请检查文件是否包含 SDK 连接事件，或使用 dkra-event/1 JSONL。");
+      if (result.state !== "complete") {
+        const errors = {INVALID_INPUT: "日志格式不完整，请检查记录格式。", TIMEOUT: "分析超时，请选取故障时段的完整日志。",
+          INVALID_OUTPUT: "报告超出大小限制，请选取故障时段。", PACKAGE_UNAVAILABLE: "请先安装企业域的 Digital Key 0.5.0。"};
+        throw Error(errors[result.error] || (result.state === "mismatch" ? "重放结果不一致，未生成报告。" : "诊断未完成，请检查组件和运行环境。"));
+      }
+      if (!submit.isConnected) return;
+      await finish("file-diagnosis", "分析完成，已生成私人 HTML 报告。");
+      await viewFileReport(result.id);
+    }, field("选择日志文件", file), element("p", "支持数字钥匙 SDK 文本日志和 dkra-event/1 JSONL，最大 16 MiB。仅在本机处理。", "hint"));
+    part.append(submit);
+  } else part.append(empty("此账号没有 Digital Key 0.5.0 调用许可。请使用获准的分析账号。"));
+  const history = section("我的诊断报告");
+  for (const r of reports) history.append(row(r.name, localDate(r.finished) + " · " + r.agent + " · " + r.events +
+    " 个事件 · " + (r.rules.join("、") || "未命中候选规则"), button("查看 HTML 报告", () => viewFileReport(r.id))));
+  if (!reports.length) history.append(empty("还没有文件诊断报告。"));
+  part.append(history);
+  return part;
+}
+
+if (viewHost.data.domain === "enterprise")
+  pages.set("file-diagnosis", {label: "日志诊断", description: "选择文件，按内容匹配诊断 Agent，生成可保存的 HTML 报告。", render: fileDiagnosis});

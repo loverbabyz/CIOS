@@ -10,7 +10,8 @@
 | M6 多成员协作 | [委托](adr/0013-personal-agent-delegation.md)、[模型与逐人授权](adr/0015-local-model-consent.md)、[会签](adr/0018-unanimous-decisions.md)、[并行分工](adr/0020-parallel-decision-tasks.md)、[漏项补正](adr/0021-proposal-coverage.md) |
 | M7 版本与调用许可 | [本域分发与版本回退](adr/0008-local-component-releases.md) |
 | M8 主动执行 | [授权提醒](adr/0009-private-reminder-consent.md)、[后台执行与中断恢复](adr/0016-background-execution.md) |
-| 企业诊断工作台 | [分发、分析、独立验证与签收](adr/0027-three-diagnostic-agents.md)、[后续行动](adr/0024-diagnostic-followup.md)、[复测对照](adr/0025-diagnostic-retests.md) |
+| 企业个人日志诊断 | [外部文件匹配 Digital Key、证据重放及私人 HTML 报告](adr/0035-file-diagnosis.md) |
+| 企业多人诊断协作 | [分发、分析、独立验证与签收](adr/0027-three-diagnostic-agents.md)、[后续行动](adr/0024-diagnostic-followup.md)、[复测对照](adr/0025-diagnostic-retests.md) |
 | App 业务插件与多用户 | [插件注册、账户切换和空间级角色授权](adr/0033-app-feature-plugins.md) |
 | 桌面多用户身份 | [登录、账号切换、原生对话历史及插件隔离](adr/0034-desktop-identity.md) |
 | macOS 桌面宿主 | [窗口会话、域进程、持久化与离线打包](adr/0028-desktop-workbench.md) |

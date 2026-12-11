@@ -41,7 +41,7 @@ def package_bytes(path):
         return stream.read(MAX_WHEEL + 1)
 
 
-def run(component, text, authorized, supervise):
+def checked_wheel(component):
     contract = reviewed_manifest(component.manifest)
     if (settings.CIOS_TRUST_DOMAIN != "enterprise" or sys.platform != "darwin"
             or contract is None or component.digest != contract["spec"]["packageSha256"]):
@@ -58,13 +58,24 @@ def run(component, text, authorized, supervise):
         return {"error": "PACKAGE_UNAVAILABLE"}
     if hashlib.sha256(wheel).hexdigest() != component.digest:
         return {"error": "INTEGRITY_FAILURE"}
+    return wheel
+
+
+def unpack(directory, wheel):
+    with ZipFile(io.BytesIO(wheel)) as archive:
+        archive.extractall(directory / "package", [n for n in archive.namelist() if n.startswith("dkra/")])
+
+
+def run(component, text, authorized, supervise):
+    wheel = checked_wheel(component)
+    if isinstance(wheel, dict):
+        return wheel
     if len(text) > 2000 or not text.strip():
         return {"error": "INVALID_INPUT"}
 
     def prepare(directory):
         # Extract only the reviewed package from the exact bytes whose digest was checked.
-        with ZipFile(io.BytesIO(wheel)) as archive:
-            archive.extractall(directory / "package", [n for n in archive.namelist() if n.startswith("dkra/")])
+        unpack(directory, wheel)
         (directory / "input.jsonl").write_bytes(text.encode("utf-8"))
 
     result = supervise(Path(__file__).with_name("dkra_worker.py"), b"", authorized, prepare)
