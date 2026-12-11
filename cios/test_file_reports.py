@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 from django.test import TestCase, override_settings
 from . import dkra
+from .file_evidence import file_evidence
 from .models import AuditEvent, ComponentVersion, InvocationPermit, Mission
 from .tests import provision
 
@@ -29,6 +30,19 @@ class PrivateFileReports(TestCase):
     def route(self, space):
         return f"/api/spaces/{space.pk}/file-reports"
 
+    def test_scan_failure_precedes_pool_rule_and_keeps_source_lines(self):
+        source = Path(self.dir.name) / "input.log"
+        stamp = "[2030-01-02 13:05:06.789]-[DEBUG]: "
+        failed = stamp + "scan(handler:) [10] [BK] scan failed, prefer identifier on next connect"
+        timeout = stamp + "toErrorCode(error:) [11] [BK] BKError: internalError(underlyingError: BKScanner.BKError.timeout)"
+        source.write_text("\n".join(["unrelated text: " + failed, "", failed, timeout, failed]))
+        pool = {"candidates": [{"id": "DKRA-IOS-001", "first_abnormal": "L4"}],
+                "events": [{"raw_log_ref": "L4"}]}
+        result = file_evidence(source, {"line_count": 5, "sessions": [pool]})
+        self.assertEqual((result["first"]["line"], result["first"]["time"], result["first"]["count"]),
+                         (3, "2030-01-02 13:05:06.789", 2))
+        self.assertEqual(result["observations"][1]["detail"], "BKScanner.BKError.timeout")
+
     def test_ownership_in_both_directions(self):
         for actor, other in ((self.a, self.b), (self.b, self.a)):
             self.client.force_login(actor.owner)
@@ -46,7 +60,8 @@ class PrivateFileReports(TestCase):
         result = self.client.post(url, {**self.data, "data": "YWJj"}, content_type="application/json")
         self.assertEqual(result.json()["state"], "unmatched")
         output = {"state": "complete", "digest": hashlib.sha256(b"[BK] synthetic").hexdigest(),
-                  "events": 1, "sessions": 1, "rules": [], "html": "<!doctype html><p>fixture</p>"}
+                  "events": 1, "sessions": 1, "rules": [], "evidence": {"lines": 1, "first": None, "observations": []},
+                  "html": "<!doctype html><article><p>fixture</p></article>"}
         with patch("cios.dkra.checked_wheel", return_value=b"fixture"), patch("cios.runtime.supervise", return_value=output) as run:
             for code in (201, 200):
                 self.assertEqual(self.client.post(url, self.data, content_type="application/json").status_code, code)

@@ -5,6 +5,7 @@ import fcntl
 import hashlib
 import json
 import os
+import subprocess
 import tempfile
 import uuid
 from pathlib import Path
@@ -16,6 +17,7 @@ from django.utils import timezone
 from cios import dkra, runtime
 from cios.api import endpoint, reply
 from cios.models import InvocationPermit, Space
+from . import file_report_html
 
 MAX_FILE = 16 * 1024 * 1024
 MAX_BODY = 4 * ((MAX_FILE + 2) // 3) + 4096
@@ -129,13 +131,22 @@ def reports(request, space_id):
             return reply(request, "file.diagnose", 200, {"state": "failed", **result})
         if result["digest"] != digest:
             return reply(request, "file.diagnose", 200, {"state": "mismatch"})
-        document = result.pop("html")
+        details = result.pop("html")
+        draft = file_report_html.markdown(name, result)
+        try:
+            document = file_report_html.render(draft, details)
+        except (OSError, ValueError, subprocess.SubprocessError):
+            return reply(request, "file.diagnose", 200, {"state": "failed", "error": "REPORT_RENDER_FAILED"})
+        if not allowed():
+            return reply(request, "file.diagnose", 403)
+        first = result.pop("evidence")["first"]
         summary = {**result, "id": str(key), "name": name, "agent": "Digital Key 0.5.0",
-                   "finished": timezone.now().isoformat()}
+                   "first": first, "finished": timezone.now().isoformat()}
         with tempfile.TemporaryDirectory(dir=root, prefix=".pending-") as temp:
             stage = Path(temp) / "result"
             stage.mkdir(mode=0o700)
             (stage / "report.html").write_text(document, encoding="utf-8")
+            (stage / "report.md").write_text(draft, encoding="utf-8")
             (stage / "summary.json").write_text(json.dumps(summary), encoding="utf-8")
             os.rename(stage, destination)
         return reply(request, "file.diagnose", 201, summary, component_id=grant.component_id, grant_id=grant.pk,

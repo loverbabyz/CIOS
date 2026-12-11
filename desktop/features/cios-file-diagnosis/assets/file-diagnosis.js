@@ -5,13 +5,32 @@ async function viewFileReport(id) {
   const frame = element("iframe");
   frame.title = report.name + " 诊断报告";
   frame.setAttribute("sandbox", "");
-  frame.style.cssText = "width:100%;height:55vh;border:0";
   frame.srcdoc = report.html;
   const save = element("a", "保存 HTML 文件", "secondary");
   save.download = report.name + ".html";
   const url = URL.createObjectURL(new Blob([report.html], {type: "text/html;charset=utf-8"}));
   save.href = url;
-  modal("HTML 诊断报告", actions(save, frame));
+  const expand = button("最大化", () => {
+    const full = dialog.classList.toggle("report-maximized");
+    expand.textContent = full ? "还原大小" : "最大化";
+    expand.setAttribute("aria-pressed", String(full));
+  });
+  expand.setAttribute("aria-pressed", "false");
+  const zoom = select("文字大小", [100, 125, 150, 200].map(n => ({id: String(n), name: n + "%"})));
+  zoom.options[0].remove();
+  zoom.value = "100";
+  const reader = element("div", undefined, "file-report-reader");
+  reader.append(frame);
+  zoom.onchange = () => {
+    // Scale inside the document so pointer hit areas and text reflow stay aligned in the sandbox.
+    const scale = Number(zoom.value) / 100;
+    frame.srcdoc = scale === 1 ? report.html : report.html.replace(/<\/head>/i,
+      "<style>html{zoom:" + scale + "}</style></head>");
+  };
+  const panel = element("div", undefined, "file-report-panel");
+  panel.append(actions(expand, field("缩放", zoom), save), reader);
+  dialog.classList.remove("report-maximized");
+  modal("HTML 诊断报告", panel, "file-report");
   dialog.addEventListener("close", () => URL.revokeObjectURL(url), {once: true});
 }
 
@@ -36,7 +55,8 @@ async function fileDiagnosis() {
       const result = await api(own("file-reports"), {requestId: key, name: source.name, data});
       if (result.state === "unmatched") throw Error("没有匹配到数字钥匙 BLE 日志。请检查文件是否包含 SDK 连接事件，或使用 dkra-event/1 JSONL。");
       if (result.state !== "complete") {
-        const errors = {INVALID_INPUT: "日志格式不完整，请检查记录格式。", TIMEOUT: "分析超时，请选取故障时段的完整日志。",
+        const errors = {REPORT_RENDER_FAILED: "证据已分析，HTML 渲染失败，请检查离线报告组件后重试。",
+          INVALID_INPUT: "日志格式不完整，请检查记录格式。", TIMEOUT: "分析超时，请选取故障时段的完整日志。",
           INVALID_OUTPUT: "报告超出大小限制，请选取故障时段。", PACKAGE_UNAVAILABLE: "请先安装企业域的 Digital Key 0.5.0。"};
         throw Error(errors[result.error] || (result.state === "mismatch" ? "重放结果不一致，未生成报告。" : "诊断未完成，请检查组件和运行环境。"));
       }

@@ -53,6 +53,10 @@ def main():
             exclude += ["test_*.py", "tests.py"]
         shutil.copytree(ROOT / folder, engine / folder, ignore=shutil.ignore_patterns(*exclude))
     (engine / "desktop").mkdir()
+    renderer = Path.home() / ".codex/skills/answer-me-with-html/scripts/am.mjs"
+    check(renderer, "fbd0f63f68bd036a199f277f2c9f4599f9849d0e7d6df78bcd2738504f37fded")
+    (engine / "desktop/report-renderer").mkdir()
+    shutil.copyfile(renderer, engine / "desktop/report-renderer/am.mjs")
     shutil.copyfile(ROOT / "desktop/host.py", engine / "desktop/host.py")
     for name in ("launch.py", "distribution.json"):
         shutil.copyfile(ROOT / "desktop" / name, engine / "desktop" / name)

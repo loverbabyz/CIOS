@@ -1,16 +1,17 @@
 """Read one private file in the DKRA sandbox. Only a replay-checked report leaves it."""
-import html
+import html  # Preload the wheel renderer's stdlib dependencies before confine().
 import json
 import re
 import resource
 import secrets
 import sys
-import tempfile
+import tempfile  # Used by dkra.evidence after the stdlib directory is inaccessible.
 from pathlib import Path
 
 # -I excludes the script directory. Import only the trusted sibling before confinement.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from dkra_worker import confine
+from file_evidence import file_evidence
 sys.path.pop(0)
 
 
@@ -32,7 +33,8 @@ def main():
     source = next(job.glob("input.*"))
     try:
         report = analyze(source, key)
-        if not report["event_count"]:
+        evidence = file_evidence(source, report)
+        if not report["event_count"] and not evidence["observations"]:
             return {"state": "unmatched"}
         if not verify(report, source, key)["ok"]:
             return {"state": "mismatch"}
@@ -42,7 +44,7 @@ def main():
                           document, count=1, flags=re.DOTALL)
         rules = sorted({rule["id"] for session in report["sessions"] for rule in session["candidates"]})
         return {"state": "complete", "digest": report["log_sha256"], "events": report["event_count"],
-                "sessions": len(report["sessions"]), "rules": rules, "html": document}
+                "sessions": len(report["sessions"]), "rules": rules, "html": document, "evidence": evidence}
     except (ValueError, TypeError, KeyError, UnicodeError, RecursionError):
         return {"error": "INVALID_INPUT"}
 

@@ -1047,7 +1047,7 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 <button class="am-export-item" type="button" role="menuitem" data-export="pdf" aria-describedby="am-export-pdf-note"><span>保存为 PDF</span><small class="am-export-note" id="am-export-pdf-note" aria-hidden="true"></small></button>
 </div>
 <main class="am-doc">
-<header class="am-head"><h1>从外部日志文件得到诊断报告</h1><p class="am-sub">CIOS 企业桌面 0.7.0</p></header>
+<header class="am-head"><h1>从外部日志文件得到诊断报告</h1><p class="am-sub">CIOS 企业桌面 0.7.1</p></header>
 <div class="am-doc-layout am-doc-layout--rail-end">
 <nav class="am-toc" aria-label="目录" data-side="end" data-flow="in"><details class="am-outline"><summary aria-label="目录"><span class="am-ticks" aria-hidden="true"><i class="am-tick" data-id="A" data-title="A · 选择入口"></i><i class="am-tick" data-id="B" data-title="B · 文件诊断怎么用"></i><i class="am-tick" data-id="C" data-title="C · 文件如何成为报告"></i><i class="am-tick" data-id="D" data-title="D · 模块与数据归属"></i></span></summary><ol class="am-outline-list"><li><a href="#panel-A">A · 选择入口</a></li><li><a href="#panel-B">B · 文件诊断怎么用</a></li><li><a href="#panel-C">C · 文件如何成为报告</a></li><li><a href="#panel-D">D · 模块与数据归属</a></li></ol></details></nav>
 <div class="am-doc-body">
@@ -1077,19 +1077,20 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 <section class="am-panel" id="panel-B">
 <header class="am-panel-head"><span class="am-panel-id">B</span><h2>文件诊断怎么用</h2></header>
 <div class="am-panel-body"><div class="am-md"><p>登录企业域，点「日志诊断」，选择本机的 .log、.txt、.jsonl 或 .ndjson 文件，点「开始分析」。桌面直接显示报告。「保存 HTML 文件」可导出副本。过后用同一账号回到「我的诊断报告」，可以重新查看结果。</p>
+<p>报告弹层默认使用宽屏布局。「最大化」可占满桌面窗口，「缩放」可将正文放大到 125%、150% 或 200%。两项都适用于已有的私人报告。</p>
 <p>当前提供的分析 Agent 为 Digital Key 0.5.0，需要该版本的调用许可。支持含可识别 BluetoothKit、Flutter 或 HarmonyOS CarKey 记录的 UTF-8 文本，以及 dkra-event/1 交换格式。单文件上限 16 MiB。没有匹配的记录时会说明原因。点击「开始分析」仅同意分析这份文件。</p>
 </div></div>
 </section>
 <section class="am-panel" id="panel-C">
 <header class="am-panel-head"><span class="am-panel-id">C</span><h2>文件如何成为报告</h2></header>
 <div class="am-panel-body"><figure class="am-diagram am-flow"><svg viewBox="0 0 213 558" width="213" height="558" role="img" aria-label="流程图：本机文件、格式匹配、Digital Key、证据核对、私人报告、桌面" xmlns="http://www.w3.org/2000/svg"><defs><marker id="am1-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="am-arrow" d="M0,0 L10,5 L0,10 z"/></marker></defs><g></g><g><g data-step="0"><path class="am-edge" d="M106.3,49 L106.3,65 Q106.3,81 106.3,97 L106.3,113" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="61" y="72" width="90.5" height="18" rx="3"/><text x="106.3" y="81" text-anchor="middle" dominant-baseline="central">检查内容和格式</text></g></g><g data-step="1"><path class="am-edge" d="M106.3,148 L106.3,164 Q106.3,180 106.3,196 L106.3,212" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="38" y="171" width="136.5" height="18" rx="3"/><text x="106.3" y="180" text-anchor="middle" dominant-baseline="central">确认企业账号与调用许可</text></g></g><g data-step="2"><path class="am-edge" d="M106.3,247 L106.3,263 Q106.3,279 106.3,295 L106.3,311" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="26.5" y="270" width="159.5" height="18" rx="3"/><text x="106.3" y="279" text-anchor="middle" dominant-baseline="central">解析连接事件、定位候选规则</text></g></g><g data-step="3"><path class="am-edge" d="M106.3,346 L106.3,362 Q106.3,378 106.3,394 L106.3,410" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="15" y="369" width="182.5" height="18" rx="3"/><text x="106.3" y="378" text-anchor="middle" dominant-baseline="central">核对摘要与行号，按原始字节重放</text></g></g><g data-step="4"><path class="am-edge" d="M106.3,445 L106.3,461 Q106.3,477 106.3,493 L106.3,509" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="29.4" y="468" width="153.8" height="18" rx="3"/><text x="106.3" y="477" text-anchor="middle" dominant-baseline="central">显示结果，提供 HTML 导出</text></g></g></g><g><g class="am-node am-node--rect" data-key="本机文件" data-step="0"><rect class="am-node-shape" x="66.3" y="14" width="80" height="35" rx="3"/><text x="106.3" y="31.5" text-anchor="middle" dominant-baseline="central" class="am-node-text">本机文件</text></g><g class="am-node am-node--rect" data-key="格式匹配" data-step="0"><rect class="am-node-shape" x="66.3" y="113" width="80" height="35" rx="3"/><text x="106.3" y="130.5" text-anchor="middle" dominant-baseline="central" class="am-node-text">格式匹配</text></g><g class="am-node am-node--rect" data-key="Digital Key" data-step="1"><rect class="am-node-shape" x="57.4" y="212" width="97.7" height="35" rx="3"/><text x="106.3" y="229.5" text-anchor="middle" dominant-baseline="central" class="am-node-text">Digital Key</text></g><g class="am-node am-node--rect" data-key="证据核对" data-step="2"><rect class="am-node-shape" x="66.3" y="311" width="80" height="35" rx="3"/><text x="106.3" y="328.5" text-anchor="middle" dominant-baseline="central" class="am-node-text">证据核对</text></g><g class="am-node am-node--rect" data-key="私人报告" data-step="3"><rect class="am-node-shape" x="66.3" y="410" width="80" height="35" rx="3"/><text x="106.3" y="427.5" text-anchor="middle" dominant-baseline="central" class="am-node-text">私人报告</text></g><g class="am-node am-node--rect" data-key="桌面" data-step="4"><rect class="am-node-shape" x="74.3" y="509" width="64" height="35" rx="3"/><text x="106.3" y="526.5" text-anchor="middle" dominant-baseline="central" class="am-node-text">桌面</text></g></g></svg></figure>
-<div class="am-md"><p>报告按原始行号引用证据。候选解释仅涵盖本文件记录的事件。缺少关联标识时，报告会标记观测归属未定。用户可展开分组核对异常事件和规则依据。</p>
+<div class="am-md"><p>新分析的报告先给出文件内最早识别的连接异常、原始行号与日志时间。CIOS 读取同一份输入，按 BluetoothKit 调用点和完整消息补充扫描失败、扫描器超时、错误映射、连接结果及链路就绪观测。各类计数来自不同层，不应相加为连接次数。附录保留 Digital Key 的规则、证据归属和逐组明细。</p>
 </div></div>
 </section>
 <section class="am-panel" id="panel-D">
 <header class="am-panel-head"><span class="am-panel-id">D</span><h2>模块与数据归属</h2></header>
 <div class="am-panel-body"><div class="am-md"><p>独立 DSH 插件 cios-file-diagnosis 提供企业导航、文件选择、进度、预览、导出和私人历史。受认证的域服务在每次请求时核对私人空间归属。执行期间检查当前会话和工具许可，使用登记摘要匹配的本地 wheel。文件与分析工具放在临时只读隔离目录，工作进程无法联网；退出后清理输入。</p>
-<p>报告和索引按账号存放在企业域的私人空间中。HTML 使用 Digital Key 自带的渲染器，在桌面沙箱中预览，可独立离线打开。</p>
+<p>报告和索引按账号存放在企业域的私人空间中。随 App 分发的 answer-me-with-html 根据结构化证据离线生成 HTML，附录使用 Digital Key 自带的渲染结果。桌面沙箱与导出的静态页面都可直接阅读。早期保存的报告保留当时的结果，选择原文件重新分析即可生成新版报告。</p>
 <p>分析员可以独立完成这条流程。文件诊断不会建立协作目标、生成其他成员的待办或要求复核人签收。多人协作继续使用原有的成员授权、发布范围与验收规则。</p>
 </div></div>
 </section>
@@ -1113,7 +1114,7 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 </div>
 <textarea id="am-source" hidden readonly aria-hidden="true">---
 title: 从外部日志文件得到诊断报告
-subtitle: CIOS 企业桌面 0.7.0
+subtitle: CIOS 企业桌面 0.7.1
 template: doc
 theme: blueprint
 lang: zh
@@ -1130,6 +1131,8 @@ lang: zh
 
 登录企业域，点「日志诊断」，选择本机的 .log、.txt、.jsonl 或 .ndjson 文件，点「开始分析」。桌面直接显示报告。「保存 HTML 文件」可导出副本。过后用同一账号回到「我的诊断报告」，可以重新查看结果。
 
+报告弹层默认使用宽屏布局。「最大化」可占满桌面窗口，「缩放」可将正文放大到 125%、150% 或 200%。两项都适用于已有的私人报告。
+
 当前提供的分析 Agent 为 Digital Key 0.5.0，需要该版本的调用许可。支持含可识别 BluetoothKit、Flutter 或 HarmonyOS CarKey 记录的 UTF-8 文本，以及 dkra-event/1 交换格式。单文件上限 16 MiB。没有匹配的记录时会说明原因。点击「开始分析」仅同意分析这份文件。
 
 ## 文件如何成为报告
@@ -1142,13 +1145,13 @@ Digital Key -&gt; 证据核对: 解析连接事件、定位候选规则
 私人报告 -&gt; 桌面: 显示结果，提供 HTML 导出
 ```
 
-报告按原始行号引用证据。候选解释仅涵盖本文件记录的事件。缺少关联标识时，报告会标记观测归属未定。用户可展开分组核对异常事件和规则依据。
+新分析的报告先给出文件内最早识别的连接异常、原始行号与日志时间。CIOS 读取同一份输入，按 BluetoothKit 调用点和完整消息补充扫描失败、扫描器超时、错误映射、连接结果及链路就绪观测。各类计数来自不同层，不应相加为连接次数。附录保留 Digital Key 的规则、证据归属和逐组明细。
 
 ## 模块与数据归属
 
 独立 DSH 插件 cios-file-diagnosis 提供企业导航、文件选择、进度、预览、导出和私人历史。受认证的域服务在每次请求时核对私人空间归属。执行期间检查当前会话和工具许可，使用登记摘要匹配的本地 wheel。文件与分析工具放在临时只读隔离目录，工作进程无法联网；退出后清理输入。
 
-报告和索引按账号存放在企业域的私人空间中。HTML 使用 Digital Key 自带的渲染器，在桌面沙箱中预览，可独立离线打开。
+报告和索引按账号存放在企业域的私人空间中。随 App 分发的 answer-me-with-html 根据结构化证据离线生成 HTML，附录使用 Digital Key 自带的渲染结果。桌面沙箱与导出的静态页面都可直接阅读。早期保存的报告保留当时的结果，选择原文件重新分析即可生成新版报告。
 
 分析员可以独立完成这条流程。文件诊断不会建立协作目标、生成其他成员的待办或要求复核人签收。多人协作继续使用原有的成员授权、发布范围与验收规则。
 </textarea>

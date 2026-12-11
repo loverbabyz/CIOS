@@ -6,9 +6,9 @@ CIOS 桌面基座 0.3.0 在「设置 → 模型」管理提供方和默认模型
 
 ## macOS 桌面版
 
-Apple Silicon 的桌面离线包为 `CIOS-desktop-0.7.0-macOS-arm64.zip`。解压后可将 `CIOS.app` 拖到「应用程序」并打开，Python 与本机推理模型随 App 提供。完整离线模型需要 macOS 26 或更高版本。
+Apple Silicon 的桌面应用可从仓库根目录的「启动 CIOS.command」打开。解压桌面离线包后也可将 `CIOS.app` 拖到「应用程序」并打开。Python 与本机推理模型随 App 提供。完整离线模型需要 macOS 26 或更高版本。
 
-从源码完成桌面构建后，可在仓库根目录用 `ditto -c -k --keepParent dist/CIOS-darwin-arm64/CIOS.app dist/CIOS-desktop-0.7.0-macOS-arm64.zip` 生成同格式的安装包。
+桌面 0.7.1 构建时会校验本机安装的 `~/.codex/skills/answer-me-with-html/scripts/am.mjs` 并将它随 App 打包。安装后的用户可离线生成报告。构建后可用 `ditto -c -k --keepParent dist/CIOS-darwin-arm64/CIOS.app dist/CIOS-desktop-0.7.1-macOS-arm64.zip` 生成安装包。
 
 双击 `CIOS.app`，先选域并登录自己的账号，应用会打开本人的 DSH 桌面。打开「身份与权限」可查看本人在各空间的角色和工具调用许可。在工作台或对话输入框旁点「切换账号」即可更换整个桌面。详见[桌面身份与历史](docs/adr/0034-desktop-identity.html)。首次使用会创建家庭体验空间，Dock 菜单可连接已有 CIOS 目录。全新安装的家庭体验账号为 `synthetic-alice` 和 `synthetic-bob`，初始密码分别保存在 `~/Library/Application Support/CIOS/DSH/workspace/config/alice.password` 与同目录下的 `bob.password`。
 
