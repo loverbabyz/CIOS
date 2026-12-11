@@ -1047,9 +1047,9 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 <button class="am-export-item" type="button" role="menuitem" data-export="pdf" aria-describedby="am-export-pdf-note"><span>保存为 PDF</span><small class="am-export-note" id="am-export-pdf-note" aria-hidden="true"></small></button>
 </div>
 <main class="am-doc">
-<header class="am-head"><h1>从外部日志文件得到诊断报告</h1><p class="am-sub">CIOS 企业桌面 0.8.0</p></header>
+<header class="am-head"><h1>从外部日志文件得到诊断报告</h1><p class="am-sub">CIOS 企业桌面 0.8.1</p></header>
 <div class="am-doc-layout am-doc-layout--rail-end">
-<nav class="am-toc" aria-label="目录" data-side="end" data-flow="in"><details class="am-outline"><summary aria-label="目录"><span class="am-ticks" aria-hidden="true"><i class="am-tick" data-id="A" data-title="A · 选择入口"></i><i class="am-tick" data-id="B" data-title="B · 文件诊断怎么用"></i><i class="am-tick" data-id="C" data-title="C · 手机 SDK 的业务问题怎样定位"></i><i class="am-tick" data-id="D" data-title="D · 用问题选择业务步骤"></i><i class="am-tick" data-id="E" data-title="E · 添加场景与源码"></i><i class="am-tick" data-id="F" data-title="F · 基线与复测怎样对照"></i><i class="am-tick" data-id="G" data-title="G · 文件如何成为报告"></i><i class="am-tick" data-id="H" data-title="H · 模块与数据归属"></i></span></summary><ol class="am-outline-list"><li><a href="#panel-A">A · 选择入口</a></li><li><a href="#panel-B">B · 文件诊断怎么用</a></li><li><a href="#panel-C">C · 手机 SDK 的业务问题怎样定位</a></li><li><a href="#panel-D">D · 用问题选择业务步骤</a></li><li><a href="#panel-E">E · 添加场景与源码</a></li><li><a href="#panel-F">F · 基线与复测怎样对照</a></li><li><a href="#panel-G">G · 文件如何成为报告</a></li><li><a href="#panel-H">H · 模块与数据归属</a></li></ol></details></nav>
+<nav class="am-toc" aria-label="目录" data-side="end" data-flow="in"><details class="am-outline"><summary aria-label="目录"><span class="am-ticks" aria-hidden="true"><i class="am-tick" data-id="A" data-title="A · 选择入口"></i><i class="am-tick" data-id="B" data-title="B · 文件诊断怎么用"></i><i class="am-tick" data-id="C" data-title="C · 手机 SDK 的业务问题怎样定位"></i><i class="am-tick" data-id="D" data-title="D · 用问题选择业务步骤"></i><i class="am-tick" data-id="E" data-title="E · 添加场景与源码"></i><i class="am-tick" data-id="F" data-title="F · 从正常日志提取标准流程"></i><i class="am-tick" data-id="G" data-title="G · 阅读按次回放"></i><i class="am-tick" data-id="H" data-title="H · 基线与复测怎样对照"></i><i class="am-tick" data-id="I" data-title="I · 文件如何成为报告"></i><i class="am-tick" data-id="J" data-title="J · 模块与数据归属"></i></span></summary><ol class="am-outline-list"><li><a href="#panel-A">A · 选择入口</a></li><li><a href="#panel-B">B · 文件诊断怎么用</a></li><li><a href="#panel-C">C · 手机 SDK 的业务问题怎样定位</a></li><li><a href="#panel-D">D · 用问题选择业务步骤</a></li><li><a href="#panel-E">E · 添加场景与源码</a></li><li><a href="#panel-F">F · 从正常日志提取标准流程</a></li><li><a href="#panel-G">G · 阅读按次回放</a></li><li><a href="#panel-H">H · 基线与复测怎样对照</a></li><li><a href="#panel-I">I · 文件如何成为报告</a></li><li><a href="#panel-J">J · 模块与数据归属</a></li></ol></details></nav>
 <div class="am-doc-body">
 <section class="am-panel" id="panel-A">
 <header class="am-panel-head"><span class="am-panel-id">A</span><h2>选择入口</h2></header>
@@ -1142,25 +1142,64 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 <div class="am-panel-body"><div class="am-md"><p>打开「日志诊断 → 业务场景管理 → 新增业务场景」。填写名称、平台和日志模块。每行用「步骤名称 | SDK 调用点」录入一个标准步骤。再填写要确认根因仍需哪些资料。</p>
 <p>有中断或恢复分支的流程，可以分别录入对应的回调。当前场景回放支持 Android 与 HarmonyOS 的结构化文本记录。BluetoothKit 和 JSONL 也可沿用文件诊断入口。</p>
 <p>在「编辑流程与源码」选择本机参考源文件，填写版本或提交。索引读取日志调用语句里的事件名称、显式数值枚举、错误码释义表和代码赋值位置。每份文件保留摘要，报告可按文件名和行号回查。输入语法超出可索引范围时，报告将相应依据列为缺项。若已知码义只在日志侧出现，不能据此确认现场使用的 SDK 版本。</p>
-<p>标准流程、启停状态和源码索引归本人空间。编辑需带当前版本，避免覆盖另一窗口的新修改。修改匹配条件需重新选择源码。场景暂停后，历史报告仍可打开。工作进程只接收这次分析需要的定义和索引。本地模型只选择场景步骤，报告中的次数、行号和返回值来自原文件。</p>
+<p>标准流程、启停状态和源码索引归本人空间。编辑需带当前版本，避免覆盖另一窗口的新修改。修改匹配条件需重新选择源码。场景暂停后，历史报告仍可打开。</p>
+<p>工作进程只接收这次分析需要的定义和索引。在报告中，本地模型按提问选择关注步骤。次数、行号和返回值来自原文件。</p>
 </div></div>
 </section>
 <section class="am-panel" id="panel-F">
-<header class="am-panel-head"><span class="am-panel-id">F</span><h2>基线与复测怎样对照</h2></header>
+<header class="am-panel-head"><span class="am-panel-id">F</span><h2>从正常日志提取标准流程</h2></header>
+<div class="am-panel-body"><div class="am-md"><p>在「日志诊断 → 业务场景管理」选择「从正常日志新建场景」，或在已有场景选择「从正常日志提取」。选择一次完整的正常业务日志、样本来源、对应的 SDK 实现与错误码文件，填写版本。Agent 从源码中的日志语句提取调用点，按正常样本的物理行排列。若命中多个模块，界面会提示选择。</p>
+<p>当前索引识别日志语句中的字面量。若 SDK 动态拼接事件名，需补充可核对的日志调用点。</p>
+<p>在「核对 Agent 草案」逐行核查样本行、源码行和步骤作用。来自同一实现的停止、暂停或取消分支可单独保留。只有正常样本中实际观测到的步骤可以进入正常路径。本机模型用于建议步骤名称，调用点、时间、原始行和返回值由本机解析器提取。模型不可用时显示已找到的源码符号。</p>
+<div class="am-table-wrap"><table>
+<thead>
+<tr>
+<th>工作台操作</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>稍后核对</td>
+<td>草案保存在本人空间，下次登录可接着核查</td>
+</tr>
+<tr>
+<td>上传故障日志时选择「草案试回放」</td>
+<td>生成标注草案状态和样本来源的私人报告</td>
+</tr>
+<tr>
+<td>确认并保存标准流程</td>
+<td>保存新版本，之后自动匹配的报告采用新版本</td>
+</tr>
+<tr>
+<td>丢弃草案</td>
+<td>移除这份待确认草案</td>
+</tr>
+</tbody></table></div>
+<p>每个正常路径需要按样本顺序出现的起点、正常步骤和完成回调。样本含停止或失败时需要换用已正常完成的样本。若只有合成正常样本，选择「合成正常样本」并在报告中核查来源。若他人操作或另一个窗口已更新同一账号的流程，旧版本草案需要重新提取。</p>
+</div></div>
+</section>
+<section class="am-panel" id="panel-G">
+<header class="am-panel-head"><span class="am-panel-id">G</span><h2>阅读按次回放</h2></header>
+<div class="am-panel-body"><div class="am-md"><p>每遇到起点即开始一个新片段；提前停止或正常完成的回调结束当前片段。若文件从中途开始，报告保留最早可见观测。下次启动或文件末尾仍缺终点时，报告给出最后一步和证据缺口。取消接口返回值只说明这次调用的返回结果。各段索引、首次可见偏差、当时应有步骤、停止码及源码引用均可与原文件核对。</p>
+<p>每份报告最多展开前 128 段，每段展开前 24 条轨迹，首个偏差与终点在完整片段上计算。分段以同一 SDK 模块内串行启动为前提。来自多辆车或并发任务的混合日志需要先按尝试标识分别核对。原因码可解释 SDK 报告的停止条件。将它进一步归因到具体部件、人员或操作，还需要对应车端数据。</p>
+</div></div>
+</section>
+<section class="am-panel" id="panel-H">
+<header class="am-panel-head"><span class="am-panel-id">H</span><h2>基线与复测怎样对照</h2></header>
 <div class="am-panel-body"><div class="am-md"><p>在「我的诊断报告」展开「对照两份报告」，选择基线和复测。表中列出每份报告的分析 Agent、事件数和观测分组数。首次异常附有原始行号和日志时间。逐条规则显示两次各自的命中情况。点「打开基线原报告」或「打开复测原报告」可以核查原文依据。</p>
 <p>两份报告来自同一场景、同一流程版本时，还可对照每个步骤的记录数与问题关注点。场景或版本不同时，分别回看各自的报告。零条表示该文件未观测到此回调。</p>
 <p>如果两份报告的输入摘要相同，工作台会提示它们来自同一份文件内容。旧报告缺少首次异常字段时，该栏显示「旧报告未记录此项」。复测仅有连接发起记录时，规则消失不足以确认连接恢复。</p>
 <p>文件诊断插件对照域服务已授权返回的本人报告摘要。打开原报告时，域服务再次核对当前成员及私人空间。两份报告仍分别保存在本人历史中，重启后可重新选择。</p>
 </div></div>
 </section>
-<section class="am-panel" id="panel-G">
-<header class="am-panel-head"><span class="am-panel-id">G</span><h2>文件如何成为报告</h2></header>
+<section class="am-panel" id="panel-I">
+<header class="am-panel-head"><span class="am-panel-id">I</span><h2>文件如何成为报告</h2></header>
 <div class="am-panel-body"><figure class="am-diagram am-flow"><svg viewBox="0 0 213 558" width="213" height="558" role="img" aria-label="流程图：本机文件、格式匹配、Digital Key、证据核对、私人报告、桌面" xmlns="http://www.w3.org/2000/svg"><defs><marker id="am1-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="am-arrow" d="M0,0 L10,5 L0,10 z"/></marker></defs><g></g><g><g data-step="0"><path class="am-edge" d="M106.3,49 L106.3,65 Q106.3,81 106.3,97 L106.3,113" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="61" y="72" width="90.5" height="18" rx="3"/><text x="106.3" y="81" text-anchor="middle" dominant-baseline="central">检查内容和格式</text></g></g><g data-step="1"><path class="am-edge" d="M106.3,148 L106.3,164 Q106.3,180 106.3,196 L106.3,212" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="38" y="171" width="136.5" height="18" rx="3"/><text x="106.3" y="180" text-anchor="middle" dominant-baseline="central">确认企业账号与调用许可</text></g></g><g data-step="2"><path class="am-edge" d="M106.3,247 L106.3,263 Q106.3,279 106.3,295 L106.3,311" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="26.5" y="270" width="159.5" height="18" rx="3"/><text x="106.3" y="279" text-anchor="middle" dominant-baseline="central">解析连接事件、定位候选规则</text></g></g><g data-step="3"><path class="am-edge" d="M106.3,346 L106.3,362 Q106.3,378 106.3,394 L106.3,410" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="15" y="369" width="182.5" height="18" rx="3"/><text x="106.3" y="378" text-anchor="middle" dominant-baseline="central">核对摘要与行号，按原始字节重放</text></g></g><g data-step="4"><path class="am-edge" d="M106.3,445 L106.3,461 Q106.3,477 106.3,493 L106.3,509" marker-end="url(#am1-arrow)"/><g class="am-edge-label"><rect x="29.4" y="468" width="153.8" height="18" rx="3"/><text x="106.3" y="477" text-anchor="middle" dominant-baseline="central">显示结果，提供 HTML 导出</text></g></g></g><g><g class="am-node am-node--rect" data-key="本机文件" data-step="0"><rect class="am-node-shape" x="66.3" y="14" width="80" height="35" rx="3"/><text x="106.3" y="31.5" text-anchor="middle" dominant-baseline="central" class="am-node-text">本机文件</text></g><g class="am-node am-node--rect" data-key="格式匹配" data-step="0"><rect class="am-node-shape" x="66.3" y="113" width="80" height="35" rx="3"/><text x="106.3" y="130.5" text-anchor="middle" dominant-baseline="central" class="am-node-text">格式匹配</text></g><g class="am-node am-node--rect" data-key="Digital Key" data-step="1"><rect class="am-node-shape" x="57.4" y="212" width="97.7" height="35" rx="3"/><text x="106.3" y="229.5" text-anchor="middle" dominant-baseline="central" class="am-node-text">Digital Key</text></g><g class="am-node am-node--rect" data-key="证据核对" data-step="2"><rect class="am-node-shape" x="66.3" y="311" width="80" height="35" rx="3"/><text x="106.3" y="328.5" text-anchor="middle" dominant-baseline="central" class="am-node-text">证据核对</text></g><g class="am-node am-node--rect" data-key="私人报告" data-step="3"><rect class="am-node-shape" x="66.3" y="410" width="80" height="35" rx="3"/><text x="106.3" y="427.5" text-anchor="middle" dominant-baseline="central" class="am-node-text">私人报告</text></g><g class="am-node am-node--rect" data-key="桌面" data-step="4"><rect class="am-node-shape" x="74.3" y="509" width="64" height="35" rx="3"/><text x="106.3" y="526.5" text-anchor="middle" dominant-baseline="central" class="am-node-text">桌面</text></g></g></svg></figure>
 <div class="am-md"><p>报告先给出文件内最早匹配的异常或业务中断、原始行号与日志时间。CIOS 读取同一份输入，按 BluetoothKit 调用点和完整消息补充扫描失败、扫描器超时、错误映射、连接结果及链路就绪观测。各类计数来自不同层，不应相加为连接次数。附录保留 Digital Key 的规则、证据归属和逐组明细。</p>
 </div></div>
 </section>
-<section class="am-panel" id="panel-H">
-<header class="am-panel-head"><span class="am-panel-id">H</span><h2>模块与数据归属</h2></header>
+<section class="am-panel" id="panel-J">
+<header class="am-panel-head"><span class="am-panel-id">J</span><h2>模块与数据归属</h2></header>
 <div class="am-panel-body"><div class="am-md"><p>独立 DSH 插件 cios-file-diagnosis 提供企业导航、文件选择、进度、预览、导出和私人历史。受认证的域服务在每次请求时核对私人空间归属。执行期间检查当前会话和工具许可，使用登记摘要匹配的本地 wheel。文件与分析工具放在临时只读隔离目录，工作进程无法联网；退出后清理输入。</p>
 <p>报告和索引按账号存放在企业域的私人空间中。随 App 分发的 answer-me-with-html 根据结构化证据离线生成 HTML，附录使用 Digital Key 自带的渲染结果。桌面沙箱与导出的静态页面都可直接阅读。早期保存的报告保留当时的结果，选择原文件重新分析即可生成新版报告。</p>
 <p>分析员可以独立完成这条流程。文件诊断不会建立协作目标、生成其他成员的待办或要求复核人签收。多人协作继续使用原有的成员授权、发布范围与验收规则。</p>
@@ -1186,7 +1225,7 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 </div>
 <textarea id="am-source" hidden readonly aria-hidden="true">---
 title: 从外部日志文件得到诊断报告
-subtitle: CIOS 企业桌面 0.8.0
+subtitle: CIOS 企业桌面 0.8.1
 template: doc
 theme: blueprint
 lang: zh
@@ -1240,7 +1279,32 @@ lang: zh
 
 在「编辑流程与源码」选择本机参考源文件，填写版本或提交。索引读取日志调用语句里的事件名称、显式数值枚举、错误码释义表和代码赋值位置。每份文件保留摘要，报告可按文件名和行号回查。输入语法超出可索引范围时，报告将相应依据列为缺项。若已知码义只在日志侧出现，不能据此确认现场使用的 SDK 版本。
 
-标准流程、启停状态和源码索引归本人空间。编辑需带当前版本，避免覆盖另一窗口的新修改。修改匹配条件需重新选择源码。场景暂停后，历史报告仍可打开。工作进程只接收这次分析需要的定义和索引。本地模型只选择场景步骤，报告中的次数、行号和返回值来自原文件。
+标准流程、启停状态和源码索引归本人空间。编辑需带当前版本，避免覆盖另一窗口的新修改。修改匹配条件需重新选择源码。场景暂停后，历史报告仍可打开。
+
+工作进程只接收这次分析需要的定义和索引。在报告中，本地模型按提问选择关注步骤。次数、行号和返回值来自原文件。
+
+## 从正常日志提取标准流程
+
+在「日志诊断 → 业务场景管理」选择「从正常日志新建场景」，或在已有场景选择「从正常日志提取」。选择一次完整的正常业务日志、样本来源、对应的 SDK 实现与错误码文件，填写版本。Agent 从源码中的日志语句提取调用点，按正常样本的物理行排列。若命中多个模块，界面会提示选择。
+
+当前索引识别日志语句中的字面量。若 SDK 动态拼接事件名，需补充可核对的日志调用点。
+
+在「核对 Agent 草案」逐行核查样本行、源码行和步骤作用。来自同一实现的停止、暂停或取消分支可单独保留。只有正常样本中实际观测到的步骤可以进入正常路径。本机模型用于建议步骤名称，调用点、时间、原始行和返回值由本机解析器提取。模型不可用时显示已找到的源码符号。
+
+| 工作台操作 | 结果 |
+|---|---|
+| 稍后核对 | 草案保存在本人空间，下次登录可接着核查 |
+| 上传故障日志时选择「草案试回放」 | 生成标注草案状态和样本来源的私人报告 |
+| 确认并保存标准流程 | 保存新版本，之后自动匹配的报告采用新版本 |
+| 丢弃草案 | 移除这份待确认草案 |
+
+每个正常路径需要按样本顺序出现的起点、正常步骤和完成回调。样本含停止或失败时需要换用已正常完成的样本。若只有合成正常样本，选择「合成正常样本」并在报告中核查来源。若他人操作或另一个窗口已更新同一账号的流程，旧版本草案需要重新提取。
+
+## 阅读按次回放
+
+每遇到起点即开始一个新片段；提前停止或正常完成的回调结束当前片段。若文件从中途开始，报告保留最早可见观测。下次启动或文件末尾仍缺终点时，报告给出最后一步和证据缺口。取消接口返回值只说明这次调用的返回结果。各段索引、首次可见偏差、当时应有步骤、停止码及源码引用均可与原文件核对。
+
+每份报告最多展开前 128 段，每段展开前 24 条轨迹，首个偏差与终点在完整片段上计算。分段以同一 SDK 模块内串行启动为前提。来自多辆车或并发任务的混合日志需要先按尝试标识分别核对。原因码可解释 SDK 报告的停止条件。将它进一步归因到具体部件、人员或操作，还需要对应车端数据。
 
 ## 基线与复测怎样对照
 

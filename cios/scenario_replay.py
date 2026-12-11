@@ -2,6 +2,11 @@
 import json
 import re
 
+if __package__:
+    from .attempt_replay import Attempts
+else:  # loaded by the isolated file worker
+    from attempt_replay import Attempts
+
 HARMONY = re.compile(r"^(?:\d{1,12}: )?(\d{4}/\d\d/\d\d \d{1,2}:\d\d:\d\d:\d{1,3}) [^\w\s\[]{0,4}\[[DIWETF]\]: \[ (.{1,80}?) \] (.+)")
 ANDROID = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3}) [VDIWEF] ([^:]{1,80}): (.+)")
 SYMBOL = re.compile(r"([A-Za-z_]\w{0,63})(?=[\s,:(]|$)")
@@ -53,7 +58,7 @@ def observations(body):
         m = re.search(r'\b(?:errorCode|code)"?\s*[:=]\s*(-?\d{1,9})(?=[\s,;}\]]|$)', body)
         if m:
             codes.append((m[1], None))
-    result = re.search(r"\bresult:\s*(true|false|-?\d{1,9})(?=,|\s|$)", body)
+    result = re.search(r"\b(?:result|res):\s*(true|false|-?\d{1,9})(?=,|\s|$)", body)
     return codes, result[1] if result else None
 
 
@@ -61,6 +66,7 @@ def scan(source, flows):
     keys = signatures(flows)
     refs = {s["id"]: s.get("reference", {}).get("codes", {}) for s in flows}
     found = {}
+    attempts = {s["id"]:Attempts(s["baseline"]) for s in flows if s.get("baseline")}
     if not keys:
         return found
     with source.open(encoding="utf-8-sig") as stream:
@@ -73,13 +79,18 @@ def scan(source, flows):
             for sid in keys[key]:
                 group = found.setdefault(sid, {}).setdefault(key[2], {"count":0, "rows":[]})
                 group["count"] += 1
-                if len(group["rows"]) >= 32:
-                    continue
                 evidence = []
                 for code, message in codes:
                     known = refs[sid].get(code)
                     status = "unindexed" if not known else ("code" if message is None else
                              "confirmed" if message == known["meaning"] else "conflict")
                     evidence.append({"code":code, "status":status})
-                group["rows"].append(dict(line=n, time=time, codes=evidence, result=result))
+                row = dict(line=n, time=time, codes=evidence, result=result)
+                if sid in attempts:
+                    attempts[sid].add(key[2], row, body)
+                if len(group["rows"]) < 32:
+                    group["rows"].append(row)
+    for sid, tracker in attempts.items():
+        if sid in found:
+            found[sid]["$attempts"] = tracker.finish()
     return found

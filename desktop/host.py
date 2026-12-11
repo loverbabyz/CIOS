@@ -102,9 +102,10 @@ def check_schema():
         pending = executor.migration_plan(targets)
         if not pending:
             return
-        known = [("cios", "0025_membership_workspace_role", False), ("cios", "0026_private_file_scenario", False)]
+        known = [("cios", "0025_membership_workspace_role", False), ("cios", "0026_private_file_scenario", False),
+                 ("cios", "0027_file_scenario_draft", False)]
         plan = [(m.app_label, m.name, back) for m, back in pending]
-        if plan not in (known, known[1:]):
+        if plan not in (known, known[1:], known[2:]):
             raise ValueError("已有数据目录需要迁移。请先按 CIOS 安装说明备份并升级。")
         backups = folder / "backups"
         backups.mkdir(mode=0o700, exist_ok=True)

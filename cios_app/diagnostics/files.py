@@ -19,8 +19,8 @@ from cios import dkra, runtime
 from cios.mobile_file_evidence import recognized
 from cios.scenario_replay import matches
 from cios.api import endpoint, reply
-from cios.models import InvocationPermit, Space
-from . import file_report_html, scene_catalog, scene_report
+from cios.models import FileScenarioDraft, InvocationPermit, Space
+from . import file_report_html, scene_catalog, scene_report, flow_drafts
 
 MAX_FILE = 16 * 1024 * 1024
 MAX_BODY = 4 * ((MAX_FILE + 2) // 3) + 4096
@@ -81,7 +81,8 @@ def scenarios(request, space_id):
     if not permit(request).exists():
         return reply(request, "file.scenarios", 403)
     if request.method == "GET":
-        return reply(request, "file.scenarios", 200, {"scenes":[scene_catalog.public(s) for s in scene_catalog.catalog(space_id)]})
+        return reply(request, "file.scenarios", 200, {"scenes":[scene_catalog.public(s) for s in scene_catalog.catalog(space_id)],
+            "drafts":[flow_drafts.public(d) for d in FileScenarioDraft.objects.filter(space_id=space_id)]})
     try:
         if request.content_type != "application/json" or int(request.META.get("CONTENT_LENGTH") or 0) > scene_catalog.SOURCE_LIMIT:
             raise ValueError()
@@ -92,6 +93,33 @@ def scenarios(request, space_id):
     except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
         return reply(request, "file.scenarios", 400)
     return reply(request, "file.scenarios", status, result)
+
+
+@endpoint("file.flow-draft", ["POST"])
+def draft_action(request, space_id, draft_id=None):
+    if not owned(request, space_id):
+        return reply(request, "file.flow-draft", 404)
+    if not permit(request).exists():
+        return reply(request, "file.flow-draft", 403)
+    def allowed():
+        return permit(request).exists() and request.session.exists(request.session.session_key)
+    try:
+        limit = 16384 if draft_id else MAX_BODY + scene_catalog.SOURCE_LIMIT
+        if request.content_type != "application/json" or int(request.META.get("CONTENT_LENGTH") or 0)>limit:
+            raise ValueError()
+        raw = request.read(limit+1)
+        if len(raw)>limit:
+            raise ValueError()
+        body = json.loads(raw)
+        if not isinstance(body,dict):
+            raise ValueError()
+        if draft_id:
+            status, result = flow_drafts.decide(space_id,draft_id,body)
+        else:
+            status, result = flow_drafts.extract(space_id,body,request.user,allowed)
+    except (KeyError, ValueError, TypeError, AttributeError, RecursionError):
+        return reply(request, "file.flow-draft", 400)
+    return reply(request, "file.flow-draft", status, result)
 
 
 @endpoint("file.report", ["GET"])
@@ -136,6 +164,19 @@ def reports(request, space_id):
         if question and not question.isprintable():
             raise ValueError()
         flows = [s for s in scene_catalog.catalog(space_id) if s["enabled"] and s["agent"] == scene_catalog.AGENT]
+        draft_id = body.get("draftId")
+        if draft_id is not None:
+            if not isinstance(draft_id, str):
+                raise ValueError()
+            draft_id = str(uuid.UUID(draft_id))
+            pending = FileScenarioDraft.objects.filter(space_id=space_id,pk=draft_id).first()
+            if not pending:
+                return reply(request, "file.diagnose", 404)
+            try:
+                preview = flow_drafts.materialize(pending)
+            except ValueError:
+                return reply(request, "file.diagnose", 200, {"state":"failed","error":"DRAFT_NEEDS_REVIEW"})
+            flows = [{**preview, "draftId":draft_id}]
         filename = choose_input(name, raw, flows)
     except (ValueError, TypeError, KeyError, binascii.Error, RecursionError):
         return reply(request, "file.diagnose", 400)
@@ -151,7 +192,8 @@ def reports(request, space_id):
             return reply(request, "file.diagnose", 429)
         if destination.exists():
             previous = saved(destination)
-            if previous["digest"] != digest or previous["name"] != name or previous.get("question", "") != question:
+            if (previous["digest"] != digest or previous["name"] != name or previous.get("question", "") != question
+                    or previous.get("draftId") != draft_id):
                 return reply(request, "file.diagnose", 409)
             return reply(request, "file.replay", 200, previous)
         wheel = dkra.checked_wheel(grant.component)
@@ -187,6 +229,8 @@ def reports(request, space_id):
         first = evidence["first"]
         summary = {**result, "id": str(key), "name": name, "agent": "Digital Key 0.5.0",
                    "first": first, "finished": timezone.now().isoformat()}
+        if draft_id:
+            summary["draftId"] = draft_id
         if scenario:
             summary.update(scene_report.summary(scenario))
         if mobile := evidence.get("mobile"):
@@ -204,6 +248,8 @@ def reports(request, space_id):
 
 
 urlpatterns = [
+    path("api/spaces/<uuid:space_id>/file-scenarios/extract", draft_action),
+    path("api/spaces/<uuid:space_id>/file-scenarios/drafts/<uuid:draft_id>", draft_action),
     path("api/spaces/<uuid:space_id>/file-scenarios", scenarios),
     path("api/spaces/<uuid:space_id>/file-reports/access", access),
     path("api/spaces/<uuid:space_id>/file-reports", reports),

@@ -74,9 +74,11 @@ function compareFileReports(reports) {
     if (before.sceneId || after.sceneId || before.question || after.question) {
       addRow("问题", r => r.question || "未指定");
       addRow("业务场景", r => r.sceneName ? r.sceneName + " · v" + r.sceneRevision : "未匹配");
+      if (before.attemptCount!=null || after.attemptCount!=null) addRow("识别的业务片段",r=>r.attemptCount ?? "未记录");
+      if (before.draftId || after.draftId) addRow("流程状态",r=>r.draftId ? "待确认草案试回放" : "已保存流程");
       addRow("问题对应步骤", r => r.focus || "未选定");
       addRow("问题步骤首次观测", r => r.focusFirst ? "L"+r.focusFirst.line+" · "+r.focusFirst.time : "未记录");
-      if (before.sceneId && before.sceneId === after.sceneId && before.sceneRevision === after.sceneRevision) {
+      if (before.sceneId && before.sceneId === after.sceneId && before.sceneRevision === after.sceneRevision && before.draftId === after.draftId) {
         for (const step of Object.keys(before.steps)) addRow(step, r => r.steps[step]);
       } else result.append(element("p","流程或版本不同，请分别查看各自的回放。","hint"));
     }
@@ -109,7 +111,11 @@ async function fileDiagnosis() {
     const drop = field("拖入一个日志文件，或点击选择", file);
     drop.classList.add("log-drop");
     const question = Object.assign(element("textarea"), {maxLength:500, rows:2, placeholder:"例如：泊车为什么停止？"});
+    const catalog = await api(own("file-scenarios"));
+    const flow = select("自动匹配已启用流程",catalog.drafts.map(d=>({id:d.draftId,name:"草案试回放 · "+d.name+" · "+d.sample.name})));
+    flow.required=false;
     let key;
+    flow.onchange = () => { if (file.files.length) key=crypto.randomUUID(); };
     question.oninput = () => { if (file.files.length) key = crypto.randomUUID(); };
     function selectFile(source) {
       let error = "";
@@ -150,10 +156,10 @@ async function fileDiagnosis() {
         reader.readAsDataURL(source);
       });
       announce("正在匹配日志格式、分析事件并重放核对…");
-      const result = await api(own("file-reports"), {requestId, name: source.name, question:question.value.trim(), data});
+      const result = await api(own("file-reports"), {requestId, name: source.name, question:question.value.trim(), ...(flow.value ? {draftId:flow.value} : {}), data});
       if (result.state === "unmatched") throw Error("未识别支持的数字钥匙 SDK 记录。请选择含时间、模块和消息的 Android、HarmonyOS 或 iOS 原始日志，或 dkra-event/1 JSONL。");
       if (result.state !== "complete") {
-        const errors = {REPORT_RENDER_FAILED: "证据已分析，HTML 渲染失败，请检查离线报告组件后重试。",
+        const errors = {DRAFT_NEEDS_REVIEW:"请先核对草案的起点、正常步骤和完成回调。", REPORT_RENDER_FAILED: "证据已分析，HTML 渲染失败，请检查离线报告组件后重试。",
           INVALID_INPUT: "日志格式不完整，请检查记录格式。", TIMEOUT: "分析超时，请选取故障时段的完整日志。",
           INVALID_OUTPUT: "报告超出大小限制，请选取故障时段。", PACKAGE_UNAVAILABLE: "请先安装企业域的 Digital Key 0.5.0。"};
         throw Error(errors[result.error] || (result.state === "mismatch" ? "重放结果不一致，未生成报告。" : "诊断未完成，请检查组件和运行环境。"));
@@ -161,15 +167,15 @@ async function fileDiagnosis() {
       if (!submit.isConnected) return;
       await finish("file-diagnosis", "分析完成，已生成私人 HTML 报告。");
       await viewFileReport(result.id);
-    }, drop, field("遇到了什么问题？（选填）",question), element("p", "支持数字钥匙 SDK 文本日志和 dkra-event/1 JSONL，最大 16 MiB。仅在本机处理。", "hint"));
-    part.append(submit, await fileSceneManager());
+    }, drop, ...(catalog.drafts.length ? [field("回放流程",flow)] : []), field("遇到了什么问题？（选填）",question), element("p", "支持数字钥匙 SDK 文本日志和 dkra-event/1 JSONL，最大 16 MiB。仅在本机处理。", "hint"));
+    part.append(submit, fileSceneManager(catalog));
   } else part.append(empty("此账号没有 Digital Key 0.5.0 调用许可。请使用获准的分析账号。"));
   const history = section("我的诊断报告");
   if (reports.length) history.append(compareFileReports(reports));
   for (const r of reports) {
     const summary = r.sceneName ? r.sceneName + " · " + (r.question || "自动回放") : r.sdkPlatforms ? r.sdkPlatforms.join("、") + " · " + r.sdkRecordCount + " 条 SDK 调用点记录 · " +
       (r.first?.label || "未匹配到异常") : r.events + " 个事件 · " + (r.rules.join("、") || "未命中候选规则");
-    history.append(row(r.name, localDate(r.finished) + " · " + r.agent + " · " + summary,
+    history.append(row(r.name, localDate(r.finished) + " · " + r.agent + " · " + (r.draftId ? "草案试回放 · " : "") + summary,
       button("查看 HTML 报告", () => viewFileReport(r.id))));
   }
   if (!reports.length) history.append(empty("还没有文件诊断报告。"));

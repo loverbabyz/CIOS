@@ -40,7 +40,9 @@ def select(question, flows, matches, user, allowed):
         msg = msg or "同一文件命中多个场景，请描述遇到的问题以选择对应步骤。"
     report = dict(question=question, model=model, note=msg, candidates=[s["name"] for s in available])
     if scene:
-        report.update(scene=scene, groups=matches[scene["id"]], focus=focus)
+        groups = matches[scene["id"]].copy()
+        attempts = groups.pop("$attempts", None)
+        report.update(scene=scene, groups=groups, focus=focus, attempts=attempts)
     return report
 
 
@@ -70,6 +72,54 @@ def evidence_text(row, ref):
     return " / ".join(details) or "已记录回调，无可核对的结构化原因码"
 
 
+def attempt_sections(scene, comparison, ref):
+    base = scene["baseline"]
+    labels = {s["event"]:plain(s["label"]) for s in scene["steps"]}
+    path = " → ".join(labels[k] for k in base["path"])
+    sample = base["sample"]
+    verification = "待成员确认的草案预览" if scene.get("draftId") else "已确认的标准流程"
+    sample_type = "合成正常样本" if sample["kind"]=="synthetic" else "成员提供的正常样本"
+    parts = ["## 按次回放", "", f"{verification} · {sample_type} {plain(sample['name'])}。", "",
+             f"对照路径：{path}。样本原始行：" + " → ".join("L"+str(base["anchors"][k]) for k in base["path"])+"。",
+             "", f"共识别 {comparison['total']} 段。按同一模块内的起点和终点分段；缺起点或终点时保留片段。"
+             "这些是日志边界，跨设备或并发操作仍需尝试标识。", ""]
+    reason_names = {"pause":"出现暂停分支","resume":"出现恢复分支","stop":"提前停止","cancel":"出现取消调用",
+                    "gap":"缺少前序观测","repeat":"步骤重复或顺序回退","code":"出现非零原因码","result":"返回值与正常样本不符或缺失"}
+    for a in comparison["runs"]:
+        start = a["start"]
+        parts += [f"### 第 {a['index']} 段 · L{start['line']}–L{a['last']['line']}", "",
+                  ("采集从流程中途开始，起点缺失。以下为最早可见偏差。" if a["partial"] else
+                   f"从 L{start['line']} 的{labels[start['event']]}开始。"), ""]
+        if dev := a["deviation"]:
+            point=dev["point"]
+            expected=labels.get(dev["expected"],"正常终点")
+            parts.append(f"首个可见偏差：L{point['line']} · {point['time']} · {labels[point['event']]}。"
+                         f"{reason_names[dev['reason']]}，对照步骤为「{expected}」。{evidence_text(point,ref)}。")
+        elif a["outcome"]=="complete":
+            parts.append("所选正常步骤按顺序出现。")
+        else:
+            parts.append("现有步骤与样本一致，后续证据不足以确定首次偏差。")
+        end = a["terminal"]
+        if a["outcome"]=="stop":
+            parts += ["", f"停止依据：L{end['line']} · {end['time']} · {end['event']} · {evidence_text(end,ref)}。"]
+        elif end:
+            parts += ["", f"终点回调：L{end['line']} · {end['event']} · {evidence_text(end,ref)}。"]
+        else:
+            bound = "到文件末尾" if a["outcome"]=="eof" else "直到下一段启动"
+            parts += ["",bound+"未见停止或完成回调。"]
+        if a["cancel"]:
+            msg=f"取消调用见 L{a['cancel']['line']}。"
+            if a["cancelResult"]:
+                cr=a["cancelResult"];msg+=f"L{cr['line']} 记录调用返回 {cr['result']}。"
+            parts += ["",msg+"确认车辆最终状态仍需对应的车端记录。"]
+        parts += ["", "步骤轨迹："+" → ".join(f"L{r['line']} {labels[r['event']]}" for r in a["trail"])+"。",""]
+        if a["count"]>len(a["trail"]):
+            parts += ["轨迹仅展开前 24 条，偏差和终点按完整片段计算。",""]
+    if comparison["total"]>len(comparison["runs"]):
+        parts += ["报告仅展开前 128 段。",""]
+    return parts
+
+
 def sections(report):
     parts = ["## 问题与场景", ""]
     if report["question"]:
@@ -82,10 +132,13 @@ def sections(report):
     ref = s.get("reference", {})
     groups = report["groups"]
     focus = report["focus"]
-    parts += [f"匹配场景为 **{plain(s['name'])}**（流程版本 {s['revision']}）。平台 {s['platform']}，模块 {plain(s['module'])}。"
+    version = f"待确认草案，基于 v{s['revision']}" if s.get("draftId") else f"流程版本 {s['revision']}"
+    parts += [f"匹配场景为 **{plain(s['name'])}**（{version}）。平台 {s['platform']}，模块 {plain(s['module'])}。"
               f" 分析工具为 {plain(s['agent'])}。", ""]
     if report["model"]:
         parts += ["问题匹配模型：" + plain(report["model"]) + "。", ""]
+    if report.get("attempts"):
+        parts.extend(attempt_sections(s, report["attempts"], ref))
     if focus:
         group = groups.get(focus["event"], {"count":0, "rows":[]})
         parts += ["## " + plain(focus["label"]) + "的直接证据", "",
@@ -139,6 +192,8 @@ def summary(report):
         focus_rows = report["groups"].get(focus["event"], {}).get("rows", []) if focus else []
         if focus_rows:
             result["focusFirst"] = {k:focus_rows[0][k] for k in ("line", "time")}
+        if report.get("attempts"):
+            result["attemptCount"] = report["attempts"]["total"]
         result.update(sceneId=scene["id"], sceneName=scene["name"], sceneRevision=scene["revision"],
                       focus=report["focus"]["event"] if report["focus"] else "",
                       steps={s["event"]:report["groups"].get(s["event"], {}).get("count", 0) for s in scene["steps"]})

@@ -154,6 +154,30 @@ exports.verify = async function ({home, launch, login, desktopAs, attach, switch
   const scenePair=await selectPair(page,...sceneNames);
   const stepRow=scenePair.getByRole('row').filter({has:page.getByRole('rowheader',{name:'onEnd',exact:true})});
   assert.deepEqual(await stepRow.getByRole('cell').allTextContents(),['0','1']);
+  await surface(page).getByText('业务场景管理',{exact:true}).click();
+  await button(page,'从正常日志新建场景').click();
+  await editor.getByLabel('场景名称').fill('合成批次检查');
+  const dataFile = (name,text) => ({name,mimeType:'text/plain',buffer:Buffer.from(text)});
+  const audit = '2030-01-01 11:00:00.100 I SyntheticAudit: ';
+  await editor.getByLabel('正常样本日志').setInputFiles(dataFile('normal.txt',audit+'onBegin\n'+audit+'onEnd'));
+  await editor.getByLabel('样本来源').selectOption('synthetic');
+  await editor.getByLabel('参考源码版本或提交').fill('synthetic-v1');
+  await editor.getByLabel('对应 SDK 源码与错误码文件').setInputFiles(dataFile('Audit.kt',
+    ['onBegin','onEnd','onAbort'].map(event=>'Log.i(TAG,"'+event+'")').join('\n')));
+  await editor.getByRole('button',{name:'提取候选步骤'}).click();
+  await editor.getByRole('button',{name:'稍后核对'}).click({timeout:90000});
+  await surface(page).getByText('业务场景管理',{exact:true}).click();
+  await button(page,'核对 Agent 草案').click();
+  await editor.getByText(/仅源码中发现的分支/).waitFor();
+  await editor.getByRole('button',{name:'确认并保存标准流程'}).click();
+  await surface(page).getByText(/已保存标准流程，新报告/).waitFor();
+  await file.setInputFiles(dataFile('synthetic-attempts.txt',
+    ['onBegin','onEnd','onBegin','onAbort code:71'].map(v=>audit+v).join('\n')));
+  await button(page,'开始分析').click();
+  await report.getByRole('heading',{name:'按次回放'}).waitFor({timeout:75000});
+  const runs=await report.locator('main').innerText();
+  for (const value of ['已确认的标准流程','第 1 段 · L1–L2','第 2 段 · L3–L4','code=71']) assert.ok(runs.includes(value),value);
+  await modal.getByRole('button',{name:'关闭'}).click();
   await switchAccount(page);
   page = await login('reviewer');
   assert.equal(fs.existsSync(path.join(home,'remembered-session')),false);

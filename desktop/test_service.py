@@ -77,12 +77,13 @@ call_command('migrate', 'cios', '0024', interactive=False, verbosity=0)
             before = backup.execute("SELECT id FROM cios_membership ORDER BY id").fetchall()
         with closing(sqlite3.connect((folder / "cios.sqlite3").as_uri() + "?mode=ro", uri=True)) as live:
             assert live.execute("SELECT count(*) FROM cios_filescenario").fetchone() == (0,)
+            assert live.execute("SELECT count(*) FROM cios_filescenariodraft").fetchone() == (0,)
             records = live.execute("SELECT id, workspace_role FROM cios_membership ORDER BY id").fetchall()
             assert len(before) == 2
             assert records == [(id_, "member") for (id_,) in before]
         with service(args, domain, state):
             assert list((folder / "backups").glob("pre-workspace-roles-*.sqlite3")) == backups
-        print("0024 upgraded through 0026: checked pre-migration backup, both memberships and restart idempotence")
+        print("0024 upgraded through 0027: checked pre-migration backup, both memberships and restart idempotence")
     print(f"{domain}: session API available, all six page and asset URLs returned JSON 404")
 
 

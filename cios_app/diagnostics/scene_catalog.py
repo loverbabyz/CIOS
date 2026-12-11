@@ -57,7 +57,7 @@ def index_sources(files, steps, version):
         raise ValueError()
     from bisect import bisect_right
     names, documents, events, enums, messages, uses = set(), [], {}, {}, {}, {}
-    symbols = {row["event"] for row in steps}
+    symbols = None if steps is None else {row["event"] for row in steps}
     for item in files:
         name = string(item["name"], 120)
         if not re.fullmatch(r"[\w.-]+\.(?:h|hpp|cpp|cc|c|ets|ts|java|kt|swift|m|mm)", name) or name in names:
@@ -72,7 +72,7 @@ def index_sources(files, steps, version):
         for pattern, target in ((LOG, events), (ENUM, enums), (MESSAGE, messages), (USE, uses)):
             for m in pattern.finditer(src):
                 key = m[1]
-                if target is events and key not in symbols:
+                if target is events and symbols is not None and key not in symbols:
                     continue
                 hit = {"ref": f"{name}:L{1 + bisect_right(breaks, m.start(1))}"}
                 if pattern in (ENUM, MESSAGE):
@@ -87,7 +87,7 @@ def index_sources(files, steps, version):
             codes.setdefault(defs[0]["value"], []).append(dict(symbol=key, meaning=texts[0]["value"],
                 refs=[defs[0]["ref"], texts[0]["ref"]]+[u["ref"] for u in uses.get(key, [])[:2]]))
     unique = {k: v[0] for k, v in codes.items() if len(v) == 1}
-    if not events and not unique or len(unique) > 4096:
+    if (not events and not unique) or len(unique) > 4096 or len(events) > 2048:
         raise ValueError()
     return dict(version=string(version, 128), files=documents, events=events, codes=unique)
 
@@ -107,6 +107,9 @@ def save(space, body):
         flow["reference"] = index_sources(body["sources"], flow["steps"], body["version"])
     elif before and "reference" in before and all(flow[k] == before[k] for k in ("module", "platform", "steps")):
         flow["reference"] = before["reference"]
+    if (before and "baseline" in before and "sources" not in body
+            and all(flow[k] == before[k] for k in ("module", "platform", "steps"))):
+        flow["baseline"] = before["baseline"]
     flow["id"] = key
     FileScenario.objects.update_or_create(space_id=space, key=key, defaults={"definition":flow,"revision":revision + 1})
     return 200, {"id":key, "revision":revision + 1}

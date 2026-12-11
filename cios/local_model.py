@@ -190,6 +190,11 @@ def infer(mode, payload, *, route=OFFLINE, authorized=None):
         else:
             from .host_model import generate
             result = generate(route, mode, payload, authorized)
+        if mode == "flow-labels":
+            if (not isinstance(result, dict) or result.keys() != payload["events"].keys()
+                    or not all(valid(v, 48) and v.isprintable() for v in result.values())):
+                raise ModelError()
+            return result
         if mode == "file-focus":
             if not isinstance(result, dict) or set(result) != {"focus"} or result["focus"] not in [*payload["options"], "none"]:
                 raise ModelError()

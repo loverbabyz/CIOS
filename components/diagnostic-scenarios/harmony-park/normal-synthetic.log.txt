@@ -1,0 +1,4 @@
+合成的正常泊出样本，用于核对步骤。时间和结果均为测试输入。
+2026/01/01 12:00:00:100 [I]: [ [DK] RpaClient ] onStartParkOut result:true, errorOptions:[]
+2026/01/01 12:00:01:100 [I]: [ [DK] RpaClient ] onParkSelfCheck result:0, errorOptions:[]
+2026/01/01 12:01:00:100 [I]: [ [DK] RpaClient ] onParkOutComplete

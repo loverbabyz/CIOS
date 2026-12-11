@@ -5,14 +5,38 @@
   "module": "[DK] RpaClient",
   "agent": "digital-key-reliability@0.5.0",
   "steps": [
-    {"label": "泊出启动结果", "event": "onStartParkOut"},
-    {"label": "泊车条件自检", "event": "onParkSelfCheck"},
-    {"label": "泊车暂停", "event": "onParkPause"},
-    {"label": "泊车恢复", "event": "onParkResume"},
-    {"label": "泊车停止或中途退出", "event": "onParkStop"},
-    {"label": "正常泊出完成", "event": "onParkOutComplete"}
+    {
+      "label": "泊出启动结果",
+      "event": "onStartParkOut"
+    },
+    {
+      "label": "泊车条件自检",
+      "event": "onParkSelfCheck"
+    },
+    {
+      "label": "泊车暂停",
+      "event": "onParkPause"
+    },
+    {
+      "label": "泊车恢复",
+      "event": "onParkResume"
+    },
+    {
+      "label": "泊车停止或中途退出",
+      "event": "onParkStop"
+    },
+    {
+      "label": "正常泊出完成",
+      "event": "onParkOutComplete"
+    }
   ],
   "missing": "需同一时段、可关联到本次泊车的车端状态变化、挡位操作来源及关联控制器故障码，才能确定触发者或故障部件。",
   "revision": 0,
-  "enabled": true
+  "enabled": true,
+  "branchRoles": {
+    "onParkPause": "pause",
+    "onParkResume": "resume",
+    "onParkStop": "stop",
+    "cancelPark": "cancel"
+  }
 }

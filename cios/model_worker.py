@@ -9,7 +9,10 @@ def obj(props):
 
 def specification(mode, data):
     string = {"type": "string"}
-    if mode == "file-focus":
+    if mode == "flow-labels":
+        schema = obj({key: {"type":"string"} for key in data["events"]})
+        instruction = "你是本地流程提取 Agent。为每个在 SDK 源码中定位的事件写一个简短的中文业务步骤名。只描述调用点，不推断结果、原因或设备行为。"
+    elif mode == "file-focus":
         schema = obj({"focus": {"type":"string", "enum":[*data["options"], "none"]}})
         instruction = ("根据用户遇到的问题，选择最直接回答该问题的场景步骤编号。选项来自已在文件中识别的场景，"
                        "步骤可能缺少观测。选择问题所指的步骤，不要选择碰巧出错的其他步骤。若问题与所有步骤无关，选 none。")

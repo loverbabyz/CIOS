@@ -454,3 +454,9 @@ class FileScenario(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["space", "key"], name="unique_private_file_scenario")]
+
+
+class FileScenarioDraft(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    space = models.ForeignKey(Space, on_delete=models.CASCADE)
+    definition = models.JSONField()

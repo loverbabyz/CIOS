@@ -25,13 +25,7 @@ function editFileScenario(scene) {
       if (source.files.length > 6 || [...source.files].some(f=>f.size>512*1024) ||
           [...source.files].reduce((sum,f)=>sum+f.size,0)>2*1024*1024) throw Error("最多选择 6 份源码，每份 512 KiB 以内，总计 2 MiB 以内。");
       data.version = version.value.trim();
-      data.sources = await Promise.all([...source.files].map(async f=>{
-        const reader=new FileReader();
-        const data=await new Promise((ok,fail)=>{
-          reader.onload=()=>ok(reader.result.split(",")[1]);reader.onerror=()=>fail(Error("读取源码失败"));reader.readAsDataURL(f);
-        });
-        return {name:f.name,data};
-      }));
+      data.sources = await Promise.all([...source.files].map(readSceneFile));
     }
     await api(own("file-scenarios"), data);
     dialog.close();
@@ -43,14 +37,94 @@ function editFileScenario(scene) {
   modal(scene?"编辑业务场景":"新增业务场景",editor);
 }
 
-async function fileSceneManager() {
-  const {scenes} = await api(own("file-scenarios"));
+async function readSceneFile(file) {
+  const data = await new Promise((resolve,reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result.split(",")[1]);
+    reader.onerror = () => reject(Error("读取文件失败，请重新选择。"));
+    reader.readAsDataURL(file);
+  });
+  return {name:file.name, data};
+}
+
+function reviewFlowDraft(draft) {
+  const roleNames = {start:"起点",step:"正常步骤",success:"正常完成",pause:"暂停",resume:"恢复",stop:"提前停止",cancel:"取消调用",ignore:"忽略"};
+  const roleOptions = Object.entries(roleNames).map(([id,name])=>({id,name}));
+  const controls = new Map();
+  const decide = own("file-scenarios/drafts/"+draft.draftId);
+  const rows = draft.candidates.map(candidate => {
+    const choice = select("选择步骤作用",roleOptions);
+    choice.value = candidate.role;
+    controls.set(candidate.event,choice);
+    const sample = candidate.first ? "样本 L"+candidate.first+" · "+candidate.count+" 条" : "仅源码中发现的分支";
+    return row(candidate.label+" · "+candidate.event, sample+" · "+candidate.refs.map(r=>r.ref).join("、"),
+      field(candidate.event+" 的作用",choice));
+  });
+  const editor = form("确认并保存标准流程",async () => {
+    const roles = Object.fromEntries([...controls].map(([event,control])=>[event,control.value]));
+    const path = Object.values(roles).filter(r=>["start","step","success"].includes(r));
+    if (path.length<2 || path[0]!=="start" || path.at(-1)!=="success" || path.slice(1,-1).some(r=>r!=="step"))
+      throw Error("正常样本需要一个起点、若干中间步骤和一个完成回调。");
+    const result = await api(decide,{decision:"confirm",roles});
+    if (result.issue) throw Error(result.issue);
+    await finish("file-diagnosis","已保存标准流程，新报告将自动按此次确认的流程回放。");
+  },element("p",draft.name+" · "+draft.platform+" · "+draft.module+" · "+draft.version),
+    element("p",(draft.sample.kind==="synthetic"?"合成正常样本":"成员提供的正常样本")+" · "+draft.sample.name+" · "+(draft.model || "源码与日志索引")),
+    ...rows);
+  const box=element("div");
+  box.append(editor,actions(button("稍后核对",()=>dialog.close()),button("丢弃草案",async()=>{
+    await api(decide,{decision:"discard"});
+    await finish("file-diagnosis","已丢弃草案。");
+  })));
+  modal("核对 Agent 草案",box);
+}
+
+function extractFileScenario(scene) {
+  const name = Object.assign(input(64),{value:scene?.name || ""});
+  const version = Object.assign(input(128),{value:scene?.sourceVersion || ""});
+  const sample = Object.assign(element("input"),{type:"file",accept:".log,.txt",required:true});
+  const kind = select("请选择样本来源",[{id:"normal",name:"已核实的正常日志"},{id:"synthetic",name:"合成正常样本"}]);
+  const sources = Object.assign(element("input"),{type:"file",multiple:true,required:true,accept:".ts,.ets,.h,.hpp,.cpp,.cc,.c,.kt,.java,.swift,.m,.mm"});
+  const moduleField = element("div");
+  let moduleChoice, modules;
+  const clearModule = () => { moduleChoice=null; moduleField.replaceChildren(); };
+  sample.onchange = sources.onchange = clearModule;
+  const editor=form("提取候选步骤",async()=>{
+    const log = sample.files[0], files=[...sources.files];
+    if (!log.size || log.size>16*1024*1024) throw Error("请选取 16 MiB 以内的一段正常日志。");
+    if (files.length>6 || files.some(f=>f.size>512*1024) || files.reduce((sum,f)=>sum+f.size,0)>2*1024*1024)
+      throw Error("最多选择 6 份参考源码，每份 512 KiB 以内，总计 2 MiB 以内。");
+    announce("正在本机比对日志与源码调用点…");
+    const chosen = moduleChoice && modules[Number(moduleChoice.value)];
+    const result = await api(own("file-scenarios/extract"),{id:scene?.id || crypto.randomUUID(),revision:scene?.revision || 0,
+      name:name.value.trim(),version:version.value.trim(),sampleKind:kind.value,sampleName:log.name,sample:(await readSceneFile(log)).data,
+      sources:await Promise.all(files.map(readSceneFile)),...chosen});
+    if (result.issue) throw Error(result.issue);
+    if (result.modules) {
+      modules=result.modules;
+      moduleChoice=select("请选择业务模块",modules.map((m,i)=>({id:String(i),name:m.platform+" · "+m.module})));
+      moduleField.replaceChildren(field("匹配到多个模块",moduleChoice));
+      announce("请选择本次要提取的模块，再次提取。");
+      return;
+    }
+    if (!editor.isConnected) return;
+    await finish("file-diagnosis","草案已保存，确认后生效。");
+    reviewFlowDraft(result);
+  },field("场景名称",name),field("正常样本日志",sample),field("样本来源",kind),field("参考源码版本或提交",version),
+    field("对应 SDK 源码与错误码文件",sources),moduleField);
+  modal("从正常日志与源码提取",editor);
+}
+
+function fileSceneManager({scenes,drafts}) {
   const panel = element("details");
-  panel.append(element("summary","业务场景管理"), button("新增业务场景",()=>editFileScenario(null)));
+  panel.append(element("summary","业务场景管理"), actions(button("从正常日志新建场景",()=>extractFileScenario(null)),
+    button("新增业务场景",()=>editFileScenario(null))));
+  for(const d of drafts)
+    panel.append(row(d.name+" · 待确认",d.sample.name+" · "+d.version,button("核对 Agent 草案",()=>reviewFlowDraft(d))));
   for(const s of scenes) {
     panel.append(row(s.name, s.platform+" · "+s.module+" · "+s.steps.length+" 步 · v"+s.revision+
       (s.enabled?" · 已启用":" · 已停用")+(s.sourceFiles?.length?" · "+s.sourceFiles.length+" 份源码":" · 待绑定源码"),
-      button("编辑流程与源码",()=>editFileScenario(s))));
+      button("从正常日志提取",()=>extractFileScenario(s)),button("编辑流程与源码",()=>editFileScenario(s))));
   }
   return panel;
 }

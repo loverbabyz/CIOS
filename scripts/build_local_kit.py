@@ -26,7 +26,7 @@ ROOT_FILES = ("manage.py", "requirements.txt", ".gitignore", "AGENTS.md", "READM
 PATTERNS = ("cios/**/*.py", "cios_app/**/*.py", "desktop/host.py", "desktop/dsh-plugin/assets/*.js",
             "desktop/dsh-plugin/assets/*.css", "desktop/accounts/assets/*.js", "desktop/test_identity_desktop.cjs", "desktop/test_file_desktop.cjs", "desktop/test_project_review.cjs", "desktop/test_optional_diagnosis.cjs", "desktop/acceptance.cjs", "desktop/test_service.py", "desktop/base-conversation-check.cjs",
             "desktop/features/*/descriptor.json", "desktop/features/*/assets/*.js", "desktop/distribution.json",
-            "examples/*.py", "tests/*.py", "components/**/manifest.json",
+            "examples/*.py", "tests/*.py", "components/**/manifest.json", "components/diagnostic-scenarios/*/normal-synthetic.log.txt",
             "components/line-count/**/module.wat", "components/digital-key/example.jsonl", "components/digital-key/synthetic-bluetoothkit.log.txt", "components/digital-key/retest.jsonl",
             "docs/*.md", "docs/adr/*.md", "docs/GENESIS_ACCEPTANCE.html", "docs/LOCAL_ACCEPTANCE.html", "docs/PRODUCT_PLAN.html",
             "docs/WEB_LOGIN_403.html", "docs/adr/0012-dkra-050.html", "docs/adr/0013-personal-agent-delegation.html",
