@@ -2,6 +2,41 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
+async function selectPair(page, baseline, retest) {
+  const surface = page.locator('[data-cios-surface]');
+  const panel = surface.locator('details').filter({has:page.locator('summary', {hasText:'对照两份报告'})});
+  if (!await panel.evaluate(el=>el.open)) await panel.locator('summary').click();
+  for (const [label,name] of [['基线报告',baseline],['复测报告',retest]]) {
+    const select=panel.getByRole('combobox',{name:new RegExp('^'+label)});
+    const value=await select.evaluate((el,name)=>[...el.options].find(o=>o.text.startsWith(name+' · '))?.value,name);
+    assert.ok(value,'缺少指定测试报告 '+name);
+    await select.selectOption(value);
+  }
+  return panel;
+}
+
+exports.verifyComparison = async function (page, baseline, retest, line) {
+  const same = await selectPair(page,baseline,baseline);
+  await same.getByText('请选择两份不同的报告。').waitFor();
+  assert.equal(await same.getByRole('table').count(),0);
+  const panel = await selectPair(page,baseline,retest);
+  const table = panel.getByRole('table',{name:'诊断证据对照'});
+  const cells = label=>table.getByRole('row').filter({has:page.getByRole('rowheader',{name:label,exact:true})}).getByRole('cell').allTextContents();
+  assert.deepEqual(await cells('日志文件'),[baseline,retest]);
+  assert.deepEqual(await cells('识别事件数'),['2','1']);
+  assert.deepEqual(await cells('首次异常'),['连接池计时器超时','未定位到可引用异常']);
+  assert.deepEqual(await cells('判断依据'),['BKConnectionPool.BKError.timeoutElapsed','—']);
+  assert.deepEqual(await cells('原始位置与时间'),['L'+line+' · 2026-12-11 10:00:10.000','—']);
+  assert.deepEqual(await cells('DKRA-IOS-001'),['命中','未命中']);
+  for (const [side,name] of [['基线',baseline],['复测',retest]]) {
+    await panel.getByRole('button',{name:'打开'+side+'原报告'}).click();
+    const dialog = page.locator('[data-cios-surface] dialog[open]');
+    assert.equal(await dialog.locator('iframe').getAttribute('title'),name+' 诊断报告');
+    await dialog.frameLocator('iframe').getByRole('heading',{name:'数字钥匙 BLE 诊断报告'}).waitFor();
+    await dialog.getByRole('button',{name:'关闭'}).click();
+  }
+};
+
 exports.verify = async function ({home, launch, login, desktopAs, attach, switchAccount, quit}) {
   const surface = page => page.locator('[data-cios-surface]');
   const button = (page, name) => surface(page).getByRole('button', {name, exact:true});
@@ -70,16 +105,43 @@ exports.verify = async function ({home, launch, login, desktopAs, attach, switch
   assert.equal(fs.readFileSync(output,'utf8'),await modal.locator('iframe').getAttribute('srcdoc'));
   assert.equal(await report.locator('a[href$=".json"],a[href$=".md"]').count(),0);
   await modal.getByRole('button',{name:'关闭'}).click();
+  await surface(page).getByText('对照两份报告').click();
+  await surface(page).getByText('再分析一份日志，即可选择基线和复测报告。').waitFor();
+  const retestName = 'synthetic-retest-start-only.jsonl';
+  const retestBytes = fs.readFileSync(path.resolve(__dirname,'../components/digital-key/retest.jsonl'));
+  const copyName = 'synthetic-retest-copy.jsonl';
+  for (const filename of [retestName,copyName]) {
+    await file.setInputFiles({name:filename,mimeType:'application/x-ndjson',buffer:retestBytes});
+    await button(page,'开始分析').click();
+    await modal.frameLocator('iframe').getByRole('heading',{name:'数字钥匙 BLE 诊断报告'}).waitFor({timeout:70000});
+    await modal.getByRole('button',{name:'关闭'}).click();
+  }
+  await exports.verifyComparison(page,name,retestName,465002);
+  const duplicate = await selectPair(page,retestName,copyName);
+  await duplicate.getByText(/两份报告的 SHA-256 相同/).waitFor();
   await switchAccount(page);
   page = await login('reviewer');
   assert.equal(fs.existsSync(path.join(home,'remembered-session')),false);
   await button(page,'日志诊断').click();
   await surface(page).getByText(/此账号没有 Digital Key/).waitFor();
   assert.equal(await surface(page).getByText(name,{exact:true}).count(),0);
+  assert.equal(await surface(page).getByText('对照两份报告').count(),0);
+  // Recreate the 0.7.0 summary format in the disposable copy, keeping both source HTML reports intact.
+  const reportRoot = path.join(home,'workspace/enterprise/file-reports');
+  const copy = fs.readdirSync(reportRoot).flatMap(space=>fs.readdirSync(path.join(reportRoot,space))
+    .map(id=>path.join(reportRoot,space,id,'summary.json'))).filter(f=>fs.existsSync(f))
+    .find(f=>JSON.parse(fs.readFileSync(f,'utf8')).name===copyName);
+  assert.ok(copy);
+  const legacy = JSON.parse(fs.readFileSync(copy,'utf8'));
+  delete legacy.first;
+  fs.writeFileSync(copy,JSON.stringify(legacy));
   await quit();launch();
   page = await login('analyst',false,true);
   await quit();launch();page=await desktopAs('analyst');
   await button(page,'日志诊断').click();
+  await exports.verifyComparison(page,name,retestName,465002);
+  const historical = await selectPair(page,name,copyName);
+  await historical.getByRole('cell',{name:'旧报告未记录此项',exact:true}).waitFor();
   await surface(page).locator('.row').filter({hasText:name}).getByRole('button',{name:'查看 HTML 报告'}).click();
   await surface(page).frameLocator('iframe').getByRole('heading',{name:'数字钥匙 BLE 诊断报告'}).waitFor();
   await surface(page).locator('dialog[open]').getByRole('button',{name:'关闭'}).click();
@@ -93,5 +155,5 @@ exports.verify = async function ({home, launch, login, desktopAs, attach, switch
   await button(page,'日志诊断').click();
   assert.equal(await surface(page).getByText(name,{exact:true}).count(),0);
   await quit();
-  console.log('文件选择和原生拖放、格式及多文件拒绝、HTML 导出、保持登录重启、退出重验及双账号隔离通过。');
+  console.log('文件拖放、HTML 导出、两轮证据与规则对照、同源提示、两份原报告回读、重启与双账号隔离通过。');
 };

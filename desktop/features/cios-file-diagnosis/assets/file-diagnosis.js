@@ -34,6 +34,60 @@ async function viewFileReport(id) {
   dialog.addEventListener("close", () => URL.revokeObjectURL(url), {once: true});
 }
 
+function compareFileReports(reports) {
+  const comparison = element("details");
+  comparison.append(element("summary", "对照两份报告"));
+  if (reports.length < 2) {
+    comparison.append(element("p", "再分析一份日志，即可选择基线和复测报告。", "hint"));
+    return comparison;
+  }
+  const byId = new Map(reports.map(report => [report.id, report]));
+  const options = reports.map(report => ({id: report.id, name: report.name + " · " + localDate(report.finished)}));
+  const baseline = select("请选择基线报告", options), retest = select("请选择复测报告", options);
+  const result = element("div");
+  function render() {
+    result.replaceChildren();
+    const before = byId.get(baseline.value), after = byId.get(retest.value);
+    if (!before || !after) return;
+    if (before.id === after.id) {
+      result.append(element("p", "请选择两份不同的报告。", "hint"));
+      return;
+    }
+    const table = element("table", undefined, "diagnostic-comparison");
+    table.setAttribute("aria-label", "诊断证据对照");
+    const header = table.createTHead().insertRow();
+    for (const label of ["核对项", "基线", "复测"]) {
+      header.append(Object.assign(element("th", label), {scope: "col"}));
+    }
+    const body = table.createTBody();
+    function addRow(label, value) {
+      const tr = body.insertRow();
+      tr.append(Object.assign(element("th", label), {scope: "row"}));
+      for (const report of [before, after]) tr.insertCell().textContent = value(report);
+    }
+    addRow("日志文件", r => r.name);
+    addRow("分析 Agent", r => r.agent);
+    addRow("识别事件数", r => r.events);
+    addRow("观测分组数", r => r.sessions);
+    addRow("首次异常", r => r.first ? r.first.label : (r.first === null ? "未定位到可引用异常" : "旧报告未记录此项"));
+    addRow("原始位置与时间", r => r.first ? "L" + r.first.line + " · " + r.first.time : "—");
+    addRow("判断依据", r => r.first ? r.first.detail : "—");
+    const rules = [...new Set([...before.rules, ...after.rules])].sort();
+    if (rules.length) {
+      for (const rule of rules) addRow(rule, r => r.rules.includes(rule) ? "命中" : "未命中");
+    } else addRow("候选规则", () => "未命中");
+    if (before.digest && before.digest === after.digest) {
+      result.append(element("p", "两份报告的 SHA-256 相同，分析的是同一份日志内容。", "hint"));
+    }
+    result.append(table, element("p", "请结合两份日志的采集范围判断变化。确认连接恢复还需复测中的成功证据。", "hint"),
+      actions(button("打开基线原报告", () => viewFileReport(before.id)),
+        button("打开复测原报告", () => viewFileReport(after.id))));
+  }
+  baseline.onchange = retest.onchange = render;
+  comparison.append(field("基线报告", baseline), field("复测报告", retest), result);
+  return comparison;
+}
+
 async function fileDiagnosis() {
   const {available, reports} = await api(own("file-reports"));
   const part = document.createDocumentFragment();
@@ -96,6 +150,7 @@ async function fileDiagnosis() {
     part.append(submit);
   } else part.append(empty("此账号没有 Digital Key 0.5.0 调用许可。请使用获准的分析账号。"));
   const history = section("我的诊断报告");
+  if (reports.length) history.append(compareFileReports(reports));
   for (const r of reports) history.append(row(r.name, localDate(r.finished) + " · " + r.agent + " · " + r.events +
     " 个事件 · " + (r.rules.join("、") || "未命中候选规则"), button("查看 HTML 报告", () => viewFileReport(r.id))));
   if (!reports.length) history.append(empty("还没有文件诊断报告。"));
