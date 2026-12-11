@@ -11,17 +11,52 @@ SKILL = Path.home() / ".codex/skills/answer-me-with-html/scripts/am.mjs"
 BUNDLED = ENGINE / "desktop/report-renderer/am.mjs"
 
 
+def mobile_sections(mobile):
+    parts = ["", "## SDK 业务与连接证据", "",
+             "识别平台为 " + "、".join(mobile["platforms"]) + "。行号从原文件第一行起算，保留日志自身的时间精度。"]
+    rows = mobile["findings"]
+    if not rows:
+        parts += ["", "已识别 SDK 记录格式。当前支持的业务回调和返回值在这份文件中没有命中。"]
+    parking = [r for r in rows if r["area"] == "遥控泊车"]
+    if parking:
+        parts += ["", "### 泊车为什么中断", ""]
+        for r in parking:
+            reason = r["detail"].partition("，")[2]
+            parts.append(f"- {r['label']} · {reason}。首次见 L{r['line']}，共 {r['count']} 条。")
+    wallet = [r for r in rows if r["area"] == "钱包" and r["kind"] in ("异常", "非零返回")]
+    if wallet and "HarmonyOS" in mobile["platforms"]:
+        parts += ["", "钱包调用记录按原始行排列。"
+                  + " → ".join(f"L{r['line']} {r['detail']}" for r in wallet if r["platform"] == "HarmonyOS") + "。"]
+    areas = sorted(dict.fromkeys(row["area"] for row in rows), key=lambda area: area != "遥控泊车")
+    for area in areas:
+        parts += ["", "### " + area, "", "| 观测 | 调用与返回依据 | 首次原始行与时间 | 末次原始行 | 记录数 |",
+                  "|---|---|---|---|---|"]
+        for row in rows:
+            if row["area"] == area:
+                parts.append(f"| {row['label']}（{row['kind']}） | {row['detail']} | L{row['line']} · {row['time']} "
+                             f"| L{row['lastLine']} | {row['count']} |")
+    if mobile["omitted"]:
+        parts += ["", f"已列出前 128 类证据，另有 {mobile['omitted']} 条记录属于其他类型。"]
+    parts += ["", "发送接口的返回码与泊车回调各自计数。一个操作可能产生多层记录；非零码的具体含义需要对应版本的接口定义。"
+              if "HarmonyOS" in mobile["platforms"] else "同一次操作可能产生多层回调。判断错误是否同源，需要请求或连接尝试标识。"]
+    return parts
+
+
 def markdown(name, result):
     evidence = result["evidence"]
     first = evidence["first"]
     safe_name = name if re.fullmatch(r"[\w. -]{1,128}", name) else "本次选定的文件"
-    lines = ["---", "title: 数字钥匙 BLE 诊断报告", "theme: blueprint", "template: doc", "lang: zh", "---", "",
-             "## 首次连接异常", ""]
+    mobile = evidence.get("mobile")
+    title = "数字钥匙 SDK 诊断报告" if mobile else "数字钥匙 BLE 诊断报告"
+    lines = ["---", "title: " + title, "theme: blueprint", "template: doc", "lang: zh", "---", "",
+             "## 首条匹配的异常或业务中断" if mobile else "## 首次连接异常", ""]
     if first:
         lines += [f"原始行 L{first['line']} · {first['time']} · {first['label']}。", "",
                   f"判断依据为 {first['detail']}。时间沿用输入日志的时钟。"]
     else:
-        lines.append("本次识别范围内没有定位到可引用的连接异常。")
+        lines.append("本次覆盖的 SDK 记录中没有匹配到异常或业务中断。" if mobile else "本次识别范围内没有定位到可引用的连接异常。")
+    if mobile:
+        lines.extend(mobile_sections(mobile))
     observations = evidence["observations"]
     if observations:
         lines += ["", "## 原始日志证据", "",
@@ -40,8 +75,9 @@ def markdown(name, result):
     lines += ["", "## 分析范围与归属", "", f"{safe_name}，{evidence['lines']} 行，SHA-256 如下。", "",
               f"`{result['digest']}`", "", f"Digital Key 0.5.0 识别 {result['events']} 个事件、{result['sessions']} 个观测分组。"
               "原始字节已重放核对。", "",
-              "上表按 SDK 调用点和消息匹配。附录保留 Agent 的逐组规则依据。缺少尝试标识时，不能把相邻记录自动归为同一连接。",
-              "", "手机端记录可定位失败阶段。确认当时的广播、无线链路或车端状态，还需同一时段的对应证据。"]
+              "附录保留 Digital Key 的 BLE 规则与逐组依据。缺少请求或尝试标识时，相邻的接口、钱包和连接错误需分别解释。",
+              "", "CIOS 已在原文件上重读核对 SDK 证据。业务中断原因沿用 SDK 回调。确认车辆侧的具体故障需要同一时段的车端记录。"
+              if mobile else "手机端记录可定位失败阶段。确认当时的广播、无线链路或车端状态，还需同一时段的对应证据。"]
     return "\n".join(lines) + "\n"
 
 

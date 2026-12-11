@@ -46,7 +46,7 @@ exports.verify = async function ({home, launch, login, desktopAs, attach, switch
   const file = surface(page).locator('input[type=file]');
   await file.setInputFiles({name:'unknown.log', mimeType:'text/plain', buffer:Buffer.from('unrelated synthetic text')});
   await button(page, '开始分析').click();
-  await surface(page).getByText(/没有匹配到数字钥匙/).waitFor();
+  await surface(page).getByText(/未识别支持的数字钥匙 SDK 记录/).waitFor();
   const name = 'synthetic-8MiB-BluetoothKit.log';
   const sample = path.resolve(__dirname, '../components/digital-key/synthetic-bluetoothkit.log.txt');
   fs.writeFileSync(path.join(home,name),'synthetic context\n'.repeat(465000) + fs.readFileSync(sample, 'utf8'));
@@ -119,6 +119,17 @@ exports.verify = async function ({home, launch, login, desktopAs, attach, switch
   await exports.verifyComparison(page,name,retestName,465002);
   const duplicate = await selectPair(page,retestName,copyName);
   await duplicate.getByText(/两份报告的 SHA-256 相同/).waitFor();
+  for (const [platform, record, evidence] of [
+    ['Android', '2030-04-01 09:00:00.123 E ICSICCECarKeyImpl: [ICSICCECarKeyImpl] key sync fail can not find key', '同步时找不到钥匙'],
+    ['HarmonyOS', '42: 2030/04/01 09:00:00:123 [I]: [ [DK] RpaClient ] onParkStop, errorOptions: [{"errorCode":10046,"errorMsg":"挡位被干预，请上车接管！"}]', '回调提示挡位被干预']
+  ]) {
+    await file.setInputFiles({name:platform+'.txt',mimeType:'text/plain',buffer:Buffer.from('synthetic header\n'+record)});
+    await button(page,'开始分析').click();
+    await report.getByRole('heading',{name:'数字钥匙 SDK 诊断报告'}).waitFor({timeout:70000});
+    const content=await report.locator('main').innerText();
+    assert.ok(content.includes(platform) && content.includes(evidence) && content.includes('L2'));
+    await modal.getByRole('button',{name:'关闭'}).click();
+  }
   await switchAccount(page);
   page = await login('reviewer');
   assert.equal(fs.existsSync(path.join(home,'remembered-session')),false);

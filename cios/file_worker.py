@@ -12,6 +12,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from dkra_worker import confine
 from file_evidence import file_evidence
+from mobile_file_evidence import mobile_evidence
 sys.path.pop(0)
 
 
@@ -34,10 +35,18 @@ def main():
     try:
         report = analyze(source, key)
         evidence = file_evidence(source, report)
-        if not report["event_count"] and not evidence["observations"]:
+        mobile = mobile_evidence(source) if source.suffix == ".log" else None
+        if not report["event_count"] and not evidence["observations"] and not mobile:
             return {"state": "unmatched"}
         if not verify(report, source, key)["ok"]:
             return {"state": "mismatch"}
+        if mobile:
+            if mobile_evidence(source) != mobile:
+                return {"state": "mismatch"}
+            evidence["mobile"] = mobile
+            first = next((row for row in mobile["findings"] if row["kind"] in ("异常", "非零返回", "业务状态")), None)
+            if first and (not evidence["first"] or first["line"] < evidence["first"]["line"]):
+                evidence["first"] = first
         document = html_report(report, markdown_body(report))
         # DKRA's directory layout has three companion links. This deliverable is a single offline file.
         document = re.sub(r'<nav aria-label="报告文件">.*?</nav>', '<p>重放核验通过 · Digital Key 0.5.0</p>',

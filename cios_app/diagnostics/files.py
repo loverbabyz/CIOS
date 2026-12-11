@@ -3,6 +3,7 @@ import base64
 import binascii
 import fcntl
 import hashlib
+import io
 import json
 import os
 import subprocess
@@ -15,6 +16,7 @@ from django.urls import path
 from django.utils import timezone
 
 from cios import dkra, runtime
+from cios.mobile_file_evidence import recognized
 from cios.api import endpoint, reply
 from cios.models import InvocationPermit, Space
 from . import file_report_html
@@ -55,7 +57,7 @@ def choose_input(name, raw):
             "(BaseBluetoothController)", "#CarKey#", "ICSKeyFactory", "perform pid:", "onConnect pid:",
             "BLECharacteristicChange:", "Status data:")):
         return "input.log"
-    return None
+    return "input.log" if recognized(io.StringIO(text)) else None
 
 
 def saved(directory):
@@ -148,9 +150,13 @@ def reports(request, space_id):
             return reply(request, "file.diagnose", 200, {"state": "failed", "error": "REPORT_RENDER_FAILED"})
         if not allowed():
             return reply(request, "file.diagnose", 403)
-        first = result.pop("evidence")["first"]
+        evidence = result.pop("evidence")
+        first = evidence["first"]
         summary = {**result, "id": str(key), "name": name, "agent": "Digital Key 0.5.0",
                    "first": first, "finished": timezone.now().isoformat()}
+        if mobile := evidence.get("mobile"):
+            summary["sdkPlatforms"] = mobile["platforms"]
+            summary["sdkRecordCount"] = mobile["records"]
         with tempfile.TemporaryDirectory(dir=root, prefix=".pending-") as temp:
             stage = Path(temp) / "result"
             stage.mkdir(mode=0o700)

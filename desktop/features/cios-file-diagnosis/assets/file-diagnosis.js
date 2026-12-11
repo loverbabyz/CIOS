@@ -67,6 +67,10 @@ function compareFileReports(reports) {
     }
     addRow("日志文件", r => r.name);
     addRow("分析 Agent", r => r.agent);
+    if (before.sdkPlatforms || after.sdkPlatforms) {
+      addRow("SDK 平台", r => r.sdkPlatforms?.join("、") || "此报告未记录");
+      addRow("SDK 调用点记录", r => r.sdkRecordCount == null ? "此报告未记录" : String(r.sdkRecordCount));
+    }
     addRow("识别事件数", r => r.events);
     addRow("观测分组数", r => r.sessions);
     addRow("首次异常", r => r.first ? r.first.label : (r.first === null ? "未定位到可引用异常" : "旧报告未记录此项"));
@@ -136,7 +140,7 @@ async function fileDiagnosis() {
       });
       announce("正在匹配日志格式、分析事件并重放核对…");
       const result = await api(own("file-reports"), {requestId, name: source.name, data});
-      if (result.state === "unmatched") throw Error("没有匹配到数字钥匙 BLE 日志。请检查文件是否包含 SDK 连接事件，或使用 dkra-event/1 JSONL。");
+      if (result.state === "unmatched") throw Error("未识别支持的数字钥匙 SDK 记录。请选择含时间、模块和消息的 Android、HarmonyOS 或 iOS 原始日志，或 dkra-event/1 JSONL。");
       if (result.state !== "complete") {
         const errors = {REPORT_RENDER_FAILED: "证据已分析，HTML 渲染失败，请检查离线报告组件后重试。",
           INVALID_INPUT: "日志格式不完整，请检查记录格式。", TIMEOUT: "分析超时，请选取故障时段的完整日志。",
@@ -151,8 +155,12 @@ async function fileDiagnosis() {
   } else part.append(empty("此账号没有 Digital Key 0.5.0 调用许可。请使用获准的分析账号。"));
   const history = section("我的诊断报告");
   if (reports.length) history.append(compareFileReports(reports));
-  for (const r of reports) history.append(row(r.name, localDate(r.finished) + " · " + r.agent + " · " + r.events +
-    " 个事件 · " + (r.rules.join("、") || "未命中候选规则"), button("查看 HTML 报告", () => viewFileReport(r.id))));
+  for (const r of reports) {
+    const summary = r.sdkPlatforms ? r.sdkPlatforms.join("、") + " · " + r.sdkRecordCount + " 条 SDK 调用点记录 · " +
+      (r.first?.label || "未匹配到异常") : r.events + " 个事件 · " + (r.rules.join("、") || "未命中候选规则");
+    history.append(row(r.name, localDate(r.finished) + " · " + r.agent + " · " + summary,
+      button("查看 HTML 报告", () => viewFileReport(r.id))));
+  }
   if (!reports.length) history.append(empty("还没有文件诊断报告。"));
   part.append(history);
   return part;
