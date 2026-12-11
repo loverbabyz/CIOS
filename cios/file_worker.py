@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from dkra_worker import confine
 from file_evidence import file_evidence
 from mobile_file_evidence import mobile_evidence
+from scenario_replay import scan
 sys.path.pop(0)
 
 
@@ -36,7 +37,14 @@ def main():
         report = analyze(source, key)
         evidence = file_evidence(source, report)
         mobile = mobile_evidence(source) if source.suffix == ".log" else None
-        if not report["event_count"] and not evidence["observations"] and not mobile:
+        flow_file = job / "scenarios.json"
+        flows = json.loads(flow_file.read_bytes()) if flow_file.is_file() else []
+        replay = scan(source, flows) if flows and source.suffix == ".log" else {}
+        if replay:
+            if scan(source, flows) != replay:
+                return {"state":"mismatch"}
+            evidence["scenarioMatches"] = replay
+        if not report["event_count"] and not evidence["observations"] and not mobile and not replay:
             return {"state": "unmatched"}
         if not verify(report, source, key)["ok"]:
             return {"state": "mismatch"}

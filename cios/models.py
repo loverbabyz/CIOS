@@ -444,3 +444,13 @@ class AgentStep(models.Model):
     background = models.BooleanField(default=False)
     attempts = models.PositiveSmallIntegerField(default=0)
     wake_at = models.DateTimeField(null=True, db_index=True)
+
+
+class FileScenario(models.Model):
+    space = models.ForeignKey(Space, on_delete=models.CASCADE)
+    key = models.UUIDField()
+    revision = models.PositiveIntegerField()
+    definition = models.JSONField()
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["space", "key"], name="unique_private_file_scenario")]

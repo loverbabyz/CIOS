@@ -41,11 +41,11 @@ class MobileSDKReports(SimpleTestCase):
             row("API-EXIT", 'getKey result: {"code":0}'), row("API-EXIT", 'send result: {"code":false}')])
         self.assertEqual((route, mobile["platforms"]), ("input.log", ["HarmonyOS"]))
         rows = mobile["findings"]
-        self.assertEqual([r["line"] for r in rows], [2, 3, 4, 5, 6, 7])
-        self.assertEqual((rows[0]["time"], rows[4]["area"], rows[5]["kind"]),
+        self.assertEqual([r["line"] for r in rows], [2, 3, 4, 6, 7])
+        self.assertEqual((rows[0]["time"], rows[3]["area"], rows[4]["kind"]),
                          ("2030/03/02 10:20:30:4", "钱包", "成功返回"))
-        self.assertIn("挡位", rows[2]["detail"])
-        self.assertNotIn("挡位", rows[3]["detail"])
+        self.assertEqual(rows[2]["count"], 2)
+        self.assertNotIn("挡位", rows[2]["detail"])
         self.assertNotIn("private", str(rows))
 
     def test_format_match_does_not_require_a_failure_or_trust_generic_text(self):

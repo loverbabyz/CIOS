@@ -87,7 +87,7 @@ def create_workspace(state, domain, wheel):
 
 
 def check_schema():
-    """Upgrade the additive desktop role field once, after an online SQLite backup."""
+    """Apply reviewed additive desktop migrations after an online SQLite backup."""
     import sqlite3
     from contextlib import closing
     from django.conf import settings
@@ -102,16 +102,19 @@ def check_schema():
         pending = executor.migration_plan(targets)
         if not pending:
             return
-        if [(m.app_label, m.name, back) for m, back in pending] != [("cios", "0025_membership_workspace_role", False)]:
+        known = [("cios", "0025_membership_workspace_role", False), ("cios", "0026_private_file_scenario", False)]
+        plan = [(m.app_label, m.name, back) for m, back in pending]
+        if plan not in (known, known[1:]):
             raise ValueError("已有数据目录需要迁移。请先按 CIOS 安装说明备份并升级。")
         backups = folder / "backups"
         backups.mkdir(mode=0o700, exist_ok=True)
-        with tempfile.NamedTemporaryFile(prefix="pre-workspace-roles-", suffix=".sqlite3", dir=backups, delete=False) as file:
+        prefix = "pre-workspace-roles-" if plan == known else "pre-file-scenarios-"
+        with tempfile.NamedTemporaryFile(prefix=prefix, suffix=".sqlite3", dir=backups, delete=False) as file:
             with closing(sqlite3.connect(file.name)) as backup:
                 connection.ensure_connection()
                 connection.connection.backup(backup)
                 if backup.execute("PRAGMA integrity_check").fetchone() != ("ok",):
-                    raise ValueError("角色升级前备份校验失败")
+                    raise ValueError("桌面升级前备份校验失败")
         executor.migrate(targets)
 
 

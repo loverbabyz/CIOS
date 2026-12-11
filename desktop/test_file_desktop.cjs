@@ -43,7 +43,7 @@ exports.verify = async function ({home, launch, login, desktopAs, attach, switch
   launch();
   let page = await login('analyst',true,true);
   await button(page, '进入日志诊断').click();
-  const file = surface(page).locator('input[type=file]');
+  const file = surface(page).getByLabel('拖入一个日志文件，或点击选择');
   await file.setInputFiles({name:'unknown.log', mimeType:'text/plain', buffer:Buffer.from('unrelated synthetic text')});
   await button(page, '开始分析').click();
   await surface(page).getByText(/未识别支持的数字钥匙 SDK 记录/).waitFor();
@@ -121,7 +121,7 @@ exports.verify = async function ({home, launch, login, desktopAs, attach, switch
   await duplicate.getByText(/两份报告的 SHA-256 相同/).waitFor();
   for (const [platform, record, evidence] of [
     ['Android', '2030-04-01 09:00:00.123 E ICSICCECarKeyImpl: [ICSICCECarKeyImpl] key sync fail can not find key', '同步时找不到钥匙'],
-    ['HarmonyOS', '42: 2030/04/01 09:00:00:123 [I]: [ [DK] RpaClient ] onParkStop, errorOptions: [{"errorCode":10046,"errorMsg":"挡位被干预，请上车接管！"}]', '回调提示挡位被干预']
+    ['HarmonyOS', '42: 2030/04/01 09:00:00:123 [I]: [ [DK] RpaClient ] onParkStop, errorOptions: [{"errorCode":10046,"errorMsg":"挡位被干预，请上车接管！"}]', 'code=10046']
   ]) {
     await file.setInputFiles({name:platform+'.txt',mimeType:'text/plain',buffer:Buffer.from('synthetic header\n'+record)});
     await button(page,'开始分析').click();
@@ -130,6 +130,30 @@ exports.verify = async function ({home, launch, login, desktopAs, attach, switch
     assert.ok(content.includes(platform) && content.includes(evidence) && content.includes('L2'));
     await modal.getByRole('button',{name:'关闭'}).click();
   }
+  // A previously unknown SDK module becomes analyzable by saving a standard flow.
+  await surface(page).getByText('业务场景管理',{exact:true}).click();
+  await button(page,'新增业务场景').click();
+  const editor=surface(page).locator('dialog[open]');
+  await editor.getByLabel('场景名称').fill('合成资料接收');
+  await editor.getByLabel('SDK 平台').selectOption('Android');
+  await editor.getByLabel('日志模块').fill('SyntheticTransfer');
+  await editor.getByLabel('标准流程（步骤名称 | 调用点）').fill('接收开始 | onBegin\n接收结束 | onEnd');
+  await editor.getByLabel('定位根因还需要的证据').fill('请提供对端接收回执。');
+  await editor.getByRole('button',{name:'保存标准流程'}).click();
+  await surface(page).getByText('已保存场景流程。新报告将使用该版本。').waitFor();
+  const sceneNames=['synthetic-before.txt','synthetic-after.txt'];
+  const stamp='2030-01-01 10:00:00.100 I SyntheticTransfer: ';
+  for (let i=0;i<2;i++) {
+    const lines=i?[stamp+'onBegin',stamp+'onEnd']:['synthetic prefix',stamp+'onBegin'];
+    await file.setInputFiles({name:sceneNames[i],mimeType:'text/plain',buffer:Buffer.from(lines.join('\n'))});
+    await button(page,'开始分析').click();
+    await report.getByRole('heading',{name:'标准流程与实际回放'}).waitFor({timeout:70000});
+    assert.ok((await report.locator('main').innerText()).includes('合成资料接收'));
+    await modal.getByRole('button',{name:'关闭'}).click();
+  }
+  const scenePair=await selectPair(page,...sceneNames);
+  const stepRow=scenePair.getByRole('row').filter({has:page.getByRole('rowheader',{name:'onEnd',exact:true})});
+  assert.deepEqual(await stepRow.getByRole('cell').allTextContents(),['0','1']);
   await switchAccount(page);
   page = await login('reviewer');
   assert.equal(fs.existsSync(path.join(home,'remembered-session')),false);

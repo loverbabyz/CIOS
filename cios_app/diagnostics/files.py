@@ -17,9 +17,10 @@ from django.utils import timezone
 
 from cios import dkra, runtime
 from cios.mobile_file_evidence import recognized
+from cios.scenario_replay import matches
 from cios.api import endpoint, reply
 from cios.models import InvocationPermit, Space
-from . import file_report_html
+from . import file_report_html, scene_catalog, scene_report
 
 MAX_FILE = 16 * 1024 * 1024
 MAX_BODY = 4 * ((MAX_FILE + 2) // 3) + 4096
@@ -39,7 +40,7 @@ def permit(request):
         component__manifest__spec__trustDomain="enterprise").select_related("component")
 
 
-def choose_input(name, raw):
+def choose_input(name, raw, flows=()):
     suffix = Path(name).suffix.lower()
     if suffix not in (".log", ".txt", ".jsonl", ".ndjson"):
         return None
@@ -57,7 +58,7 @@ def choose_input(name, raw):
             "(BaseBluetoothController)", "#CarKey#", "ICSKeyFactory", "perform pid:", "onConnect pid:",
             "BLECharacteristicChange:", "Status data:")):
         return "input.log"
-    return "input.log" if recognized(io.StringIO(text)) else None
+    return "input.log" if recognized(io.StringIO(text)) or (flows and matches(io.StringIO(text), flows)) else None
 
 
 def saved(directory):
@@ -71,6 +72,26 @@ def access(request, space_id):
     allowed = permit(request).exists()
     history = any(folder(space_id).glob("[0-9a-f]*-*/summary.json"))
     return reply(request, "file.access", 200, {"canAnalyze": allowed, "hasReports": history})
+
+
+@endpoint("file.scenarios", ["GET", "POST"])
+def scenarios(request, space_id):
+    if not owned(request, space_id):
+        return reply(request, "file.scenarios", 404)
+    if not permit(request).exists():
+        return reply(request, "file.scenarios", 403)
+    if request.method == "GET":
+        return reply(request, "file.scenarios", 200, {"scenes":[scene_catalog.public(s) for s in scene_catalog.catalog(space_id)]})
+    try:
+        if request.content_type != "application/json" or int(request.META.get("CONTENT_LENGTH") or 0) > scene_catalog.SOURCE_LIMIT:
+            raise ValueError()
+        body = json.loads(request.read(scene_catalog.SOURCE_LIMIT + 1))
+        if not isinstance(body, dict):
+            raise ValueError()
+        status, result = scene_catalog.save(space_id, body)
+    except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
+        return reply(request, "file.scenarios", 400)
+    return reply(request, "file.scenarios", status, result)
 
 
 @endpoint("file.report", ["GET"])
@@ -108,7 +129,14 @@ def reports(request, space_id):
         raw = base64.b64decode(body["data"], validate=True)
         if not 0 < len(raw) <= MAX_FILE:
             raise ValueError()
-        filename = choose_input(name, raw)
+        question = body.get("question", "")
+        if not isinstance(question, str) or len(question) > 500:
+            raise ValueError()
+        question = " ".join(question.split())
+        if question and not question.isprintable():
+            raise ValueError()
+        flows = [s for s in scene_catalog.catalog(space_id) if s["enabled"] and s["agent"] == scene_catalog.AGENT]
+        filename = choose_input(name, raw, flows)
     except (ValueError, TypeError, KeyError, binascii.Error, RecursionError):
         return reply(request, "file.diagnose", 400)
     if not filename:
@@ -123,7 +151,7 @@ def reports(request, space_id):
             return reply(request, "file.diagnose", 429)
         if destination.exists():
             previous = saved(destination)
-            if previous["digest"] != digest or previous["name"] != name:
+            if previous["digest"] != digest or previous["name"] != name or previous.get("question", "") != question:
                 return reply(request, "file.diagnose", 409)
             return reply(request, "file.replay", 200, previous)
         wheel = dkra.checked_wheel(grant.component)
@@ -132,6 +160,7 @@ def reports(request, space_id):
         def prepare(job):
             dkra.unpack(job, wheel)
             (job / filename).write_bytes(raw)
+            (job / "scenarios.json").write_text(json.dumps(flows, ensure_ascii=False), encoding="utf-8")
         def allowed():
             return grants.filter(pk=grant.pk).exists() and request.session.exists(request.session.session_key)
         result = runtime.supervise(Path(runtime.__file__).with_name("file_worker.py"), b"", allowed, prepare,
@@ -143,7 +172,11 @@ def reports(request, space_id):
         if result["digest"] != digest:
             return reply(request, "file.diagnose", 200, {"state": "mismatch"})
         details = result.pop("html")
-        draft = file_report_html.markdown(name, result)
+        matches_by_scene = result["evidence"].pop("scenarioMatches", {})
+        scenario = None
+        if question or matches_by_scene:
+            scenario = scene_report.select(question, flows, matches_by_scene, request.user, allowed)
+        draft = file_report_html.markdown(name, result, scenario)
         try:
             document = file_report_html.render(draft, details)
         except (OSError, ValueError, subprocess.SubprocessError):
@@ -154,6 +187,8 @@ def reports(request, space_id):
         first = evidence["first"]
         summary = {**result, "id": str(key), "name": name, "agent": "Digital Key 0.5.0",
                    "first": first, "finished": timezone.now().isoformat()}
+        if scenario:
+            summary.update(scene_report.summary(scenario))
         if mobile := evidence.get("mobile"):
             summary["sdkPlatforms"] = mobile["platforms"]
             summary["sdkRecordCount"] = mobile["records"]
@@ -169,6 +204,7 @@ def reports(request, space_id):
 
 
 urlpatterns = [
+    path("api/spaces/<uuid:space_id>/file-scenarios", scenarios),
     path("api/spaces/<uuid:space_id>/file-reports/access", access),
     path("api/spaces/<uuid:space_id>/file-reports", reports),
     path("api/spaces/<uuid:space_id>/file-reports/<uuid:item_id>", report),

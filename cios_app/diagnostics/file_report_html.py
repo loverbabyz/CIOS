@@ -17,12 +17,6 @@ def mobile_sections(mobile):
     rows = mobile["findings"]
     if not rows:
         parts += ["", "已识别 SDK 记录格式。当前支持的业务回调和返回值在这份文件中没有命中。"]
-    parking = [r for r in rows if r["area"] == "遥控泊车"]
-    if parking:
-        parts += ["", "### 泊车为什么中断", ""]
-        for r in parking:
-            reason = r["detail"].partition("，")[2]
-            parts.append(f"- {r['label']} · {reason}。首次见 L{r['line']}，共 {r['count']} 条。")
     wallet = [r for r in rows if r["area"] == "钱包" and r["kind"] in ("异常", "非零返回")]
     if wallet and "HarmonyOS" in mobile["platforms"]:
         parts += ["", "钱包调用记录按原始行排列。"
@@ -42,14 +36,20 @@ def mobile_sections(mobile):
     return parts
 
 
-def markdown(name, result):
+def markdown(name, result, scenario=None):
     evidence = result["evidence"]
     first = evidence["first"]
     safe_name = name if re.fullmatch(r"[\w. -]{1,128}", name) else "本次选定的文件"
     mobile = evidence.get("mobile")
-    title = "数字钥匙 SDK 诊断报告" if mobile else "数字钥匙 BLE 诊断报告"
+    title = "数字钥匙 SDK 诊断报告" if mobile or (scenario and scenario.get("scene")) else "数字钥匙 BLE 诊断报告"
     lines = ["---", "title: " + title, "theme: blueprint", "template: doc", "lang: zh", "---", "",
              "## 首条匹配的异常或业务中断" if mobile else "## 首次连接异常", ""]
+    if scenario:
+        from .scene_report import sections
+        lines = lines[:-2] + sections(scenario) + lines[-2:]
+    if scenario and scenario.get("scene"):
+        return "\n".join(lines[:-2] + ["## 文件核对", "", f"{safe_name} · {evidence['lines']} 行。", "",
+                f"SHA-256：{result['digest']}", "", "本机已按原始字节重放核对。"]) + "\n"
     if first:
         lines += [f"原始行 L{first['line']} · {first['time']} · {first['label']}。", "",
                   f"判断依据为 {first['detail']}。时间沿用输入日志的时钟。"]

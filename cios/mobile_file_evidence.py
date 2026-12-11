@@ -43,10 +43,12 @@ def code_value(value):
 
 
 def android_signals(tag, body):
-    if tag == "Hub5TicketRequiredInterceptor" and re.fullmatch(
-            r"checkAsyncResponse fail: java\.lang\.IllegalStateException: Expected BEGIN_OBJECT but was BEGIN_ARRAY "
-            r"at line \d+ column \d+ path \$\.data", body):
-        yield "接口响应", "异常", "响应结构不匹配", "checkAsyncResponse 读取 $.data 时期望对象，实际为数组"
+    if tag == "Hub5TicketRequiredInterceptor":
+        mismatch = re.fullmatch(r"checkAsyncResponse fail: [\w.]+: Expected ([A-Z_]{2,24}) but was ([A-Z_]{2,24}) "
+                                r"at line \d+ column \d+ path (\$[.\w\[\]]{1,64})", body)
+        if mismatch:
+            expected, actual, field = mismatch.groups()
+            yield "接口响应", "异常", "响应结构不匹配", f"checkAsyncResponse 读取 {field} 时期望 {expected}，实际为 {actual}"
     elif tag.startswith("ICS") and tag.endswith("CarKeyImpl") and body == "key sync fail can not find key":
         yield "钥匙同步", "异常", "同步时找不到钥匙", tag + " 记录 key sync fail can not find key"
     elif tag == "ICSICCECarKeyImpl" and body == "keySync ble not connected":
@@ -68,16 +70,6 @@ def android_signals(tag, body):
             yield "钱包", "异常", "钱包错误回调", "onError，errorCode=" + match[1]
 
 
-# Quote a business reason only when both its code and the recorded message agree.
-PARK_REASONS = {
-    10034: ("点击屏幕，可继续泊车！", "等待用户继续"),
-    10036: ("蓝牙信号弱,请靠近车辆！", "回调提示蓝牙信号弱"),
-    10037: ("车门打开，泊车暂停，请关闭车门后继续泊车！", "回调提示车门打开"),
-    10039: ("关联系统故障，请上车接管！", "回调提示关联系统故障"),
-    10046: ("挡位被干预，请上车接管！", "回调提示挡位被干预"),
-}
-
-
 def harmony_signals(tag, body):
     if tag == "[DK] RpaClient":
         match = re.match(r"(onParkPause|onParkStop), errorOptions: (\[.*)", body)
@@ -87,10 +79,7 @@ def harmony_signals(tag, body):
                 for option in options:
                     if not isinstance(option, dict) or not code_value(code := option.get("errorCode")) or not code:
                         continue
-                    reason = PARK_REASONS.get(code)
                     detail = f"{match[1]}，errorCode={code}"
-                    if reason and option.get("errorMsg") == reason[0]:
-                        detail += "，" + reason[1]
                     yield "遥控泊车", "业务状态", "泊车暂停" if match[1] == "onParkPause" else "泊车停止", detail
     elif tag in GENERIC:
         match = re.fullmatch(r"(send|getKey|perform|getConnectionState) result: (\{.*\})", body)

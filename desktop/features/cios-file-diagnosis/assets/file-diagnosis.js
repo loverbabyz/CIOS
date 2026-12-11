@@ -42,7 +42,7 @@ function compareFileReports(reports) {
     return comparison;
   }
   const byId = new Map(reports.map(report => [report.id, report]));
-  const options = reports.map(report => ({id: report.id, name: report.name + " · " + localDate(report.finished)}));
+  const options = reports.map(report => ({id: report.id, name: report.name + " · " + localDate(report.finished) + (report.sceneName ? " · "+report.sceneName+" · "+(report.question || "自动回放") : "")}));
   const baseline = select("请选择基线报告", options), retest = select("请选择复测报告", options);
   const result = element("div");
   function render() {
@@ -71,9 +71,18 @@ function compareFileReports(reports) {
       addRow("SDK 平台", r => r.sdkPlatforms?.join("、") || "此报告未记录");
       addRow("SDK 调用点记录", r => r.sdkRecordCount == null ? "此报告未记录" : String(r.sdkRecordCount));
     }
+    if (before.sceneId || after.sceneId || before.question || after.question) {
+      addRow("问题", r => r.question || "未指定");
+      addRow("业务场景", r => r.sceneName ? r.sceneName + " · v" + r.sceneRevision : "未匹配");
+      addRow("问题对应步骤", r => r.focus || "未选定");
+      addRow("问题步骤首次观测", r => r.focusFirst ? "L"+r.focusFirst.line+" · "+r.focusFirst.time : "未记录");
+      if (before.sceneId && before.sceneId === after.sceneId && before.sceneRevision === after.sceneRevision) {
+        for (const step of Object.keys(before.steps)) addRow(step, r => r.steps[step]);
+      } else result.append(element("p","流程或版本不同，请分别查看各自的回放。","hint"));
+    }
     addRow("识别事件数", r => r.events);
     addRow("观测分组数", r => r.sessions);
-    addRow("首次异常", r => r.first ? r.first.label : (r.first === null ? "未定位到可引用异常" : "旧报告未记录此项"));
+    addRow(before.sceneId || after.sceneId ? "全文件首次异常" : "首次异常", r => r.first ? r.first.label : (r.first === null ? "未定位到可引用异常" : "旧报告未记录此项"));
     addRow("原始位置与时间", r => r.first ? "L" + r.first.line + " · " + r.first.time : "—");
     addRow("判断依据", r => r.first ? r.first.detail : "—");
     const rules = [...new Set([...before.rules, ...after.rules])].sort();
@@ -83,7 +92,7 @@ function compareFileReports(reports) {
     if (before.digest && before.digest === after.digest) {
       result.append(element("p", "两份报告的 SHA-256 相同，分析的是同一份日志内容。", "hint"));
     }
-    result.append(table, element("p", "请结合两份日志的采集范围判断变化。确认连接恢复还需复测中的成功证据。", "hint"),
+    result.append(table, element("p", "请结合采集时段和提问范围判断变化。某项记录减少，还需核对复测是否覆盖了该步骤。", "hint"),
       actions(button("打开基线原报告", () => viewFileReport(before.id)),
         button("打开复测原报告", () => viewFileReport(after.id))));
   }
@@ -99,7 +108,9 @@ async function fileDiagnosis() {
     const file = Object.assign(element("input"), {type: "file", accept: ".log,.txt,.jsonl,.ndjson", required: true});
     const drop = field("拖入一个日志文件，或点击选择", file);
     drop.classList.add("log-drop");
+    const question = Object.assign(element("textarea"), {maxLength:500, rows:2, placeholder:"例如：泊车为什么停止？"});
     let key;
+    question.oninput = () => { if (file.files.length) key = crypto.randomUUID(); };
     function selectFile(source) {
       let error = "";
       if (!source) error = "请一次拖入一个日志文件。";
@@ -139,7 +150,7 @@ async function fileDiagnosis() {
         reader.readAsDataURL(source);
       });
       announce("正在匹配日志格式、分析事件并重放核对…");
-      const result = await api(own("file-reports"), {requestId, name: source.name, data});
+      const result = await api(own("file-reports"), {requestId, name: source.name, question:question.value.trim(), data});
       if (result.state === "unmatched") throw Error("未识别支持的数字钥匙 SDK 记录。请选择含时间、模块和消息的 Android、HarmonyOS 或 iOS 原始日志，或 dkra-event/1 JSONL。");
       if (result.state !== "complete") {
         const errors = {REPORT_RENDER_FAILED: "证据已分析，HTML 渲染失败，请检查离线报告组件后重试。",
@@ -150,13 +161,13 @@ async function fileDiagnosis() {
       if (!submit.isConnected) return;
       await finish("file-diagnosis", "分析完成，已生成私人 HTML 报告。");
       await viewFileReport(result.id);
-    }, drop, element("p", "支持数字钥匙 SDK 文本日志和 dkra-event/1 JSONL，最大 16 MiB。仅在本机处理。", "hint"));
-    part.append(submit);
+    }, drop, field("遇到了什么问题？（选填）",question), element("p", "支持数字钥匙 SDK 文本日志和 dkra-event/1 JSONL，最大 16 MiB。仅在本机处理。", "hint"));
+    part.append(submit, await fileSceneManager());
   } else part.append(empty("此账号没有 Digital Key 0.5.0 调用许可。请使用获准的分析账号。"));
   const history = section("我的诊断报告");
   if (reports.length) history.append(compareFileReports(reports));
   for (const r of reports) {
-    const summary = r.sdkPlatforms ? r.sdkPlatforms.join("、") + " · " + r.sdkRecordCount + " 条 SDK 调用点记录 · " +
+    const summary = r.sceneName ? r.sceneName + " · " + (r.question || "自动回放") : r.sdkPlatforms ? r.sdkPlatforms.join("、") + " · " + r.sdkRecordCount + " 条 SDK 调用点记录 · " +
       (r.first?.label || "未匹配到异常") : r.events + " 个事件 · " + (r.rules.join("、") || "未命中候选规则");
     history.append(row(r.name, localDate(r.finished) + " · " + r.agent + " · " + summary,
       button("查看 HTML 报告", () => viewFileReport(r.id))));

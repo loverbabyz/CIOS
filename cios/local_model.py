@@ -190,6 +190,10 @@ def infer(mode, payload, *, route=OFFLINE, authorized=None):
         else:
             from .host_model import generate
             result = generate(route, mode, payload, authorized)
+        if mode == "file-focus":
+            if not isinstance(result, dict) or set(result) != {"focus"} or result["focus"] not in [*payload["options"], "none"]:
+                raise ModelError()
+            return result["focus"]
         if mode == "case-question":
             if result not in ({"intent": k} for k in ("rules", "counts", "action", "unsupported")):
                 raise ModelError()
