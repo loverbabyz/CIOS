@@ -9,6 +9,8 @@ const executable=path.join(bundle,'Contents/MacOS/CIOS');
 const home=fs.mkdtempSync(path.join(os.tmpdir(),'cios-auth-'));
 const state=path.join(home,'workspace');
 const fileTest=process.argv[3]==='--file-diagnosis';
+const projectTest=process.argv[3]==='--project-review';
+const enterpriseTest=fileTest || projectTest;
 let browser,port;
 async function until(fn,description,timeout=100000) {
   const end=Date.now()+timeout;let last;
@@ -33,9 +35,9 @@ async function attach(scheme) {
 async function login(role,wrong=false,remember=false) {
   const p=await attach('file:');
   assert.equal(await p.getByRole('tree',{name:'会话'}).count(),0);
-  await p.getByLabel('登录域').selectOption(fileTest?'enterprise':'family');
+  await p.getByLabel('登录域').selectOption(enterpriseTest?'enterprise':'family');
   await p.getByLabel('用户名').fill('synthetic-'+role);
-  const password=fs.readFileSync(path.join(state,fileTest?'enterprise':'','config',role+'.password'),'utf8').trim();
+  const password=fs.readFileSync(path.join(state,enterpriseTest?'enterprise':'','config',role+'.password'),'utf8').trim();
   const keep=p.getByRole('checkbox',{name:/保持登录/});
   assert.equal(await keep.isChecked(),false);
   if(remember)await keep.check();
@@ -144,10 +146,11 @@ async function quit() {
 (async()=>{
   port=await availablePort();
   try {
-    if(fileTest) {
+    if(enterpriseTest) {
       const resources=path.join(bundle,'Contents/Resources');
       cp.execFileSync(path.join(resources,'python/bin/python3.12'),['-I','-B',path.join(resources,'engine/desktop/host.py'),
         'init','enterprise',state,'--wheel',path.resolve(process.argv[4])]);
+      if (projectTest) return await require('./test_project_review.cjs').verify({launch,login,switchAccount,quit,api});
       return await require('./test_file_desktop.cjs').verify({home,launch,login,desktopAs,attach,switchAccount,quit});
     }
     launch();let page=await login('alice',true);

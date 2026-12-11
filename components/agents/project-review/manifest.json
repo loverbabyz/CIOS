@@ -1,0 +1,20 @@
+{
+  "apiVersion": "cios.agent/v1",
+  "kind": "Agent",
+  "id": "project-review",
+  "version": "1.0.0",
+  "name": "双项目进展核对 Agent",
+  "description": "两位负责人分别核对本人项目的里程碑、阻塞和待决策事项，只分享各自确认的摘要，由发起人复核。",
+  "triggers": ["双项目进展", "核对两个项目的进展"],
+  "runtime": "member-model/v1",
+  "steps": [
+    {
+      "task": "核对本人项目的进展、阻塞和待决策事项",
+      "criterion": "引用项目记录编号，说明已完成和待确认的事项。"
+    },
+    {
+      "task": "核对另一位负责人所属项目的进展、阻塞和待决策事项",
+      "criterion": "标出项目和材料日期，逐项引用来源记录编号，缺少依据的事项标为待确认。"
+    }
+  ]
+}
