@@ -9,6 +9,7 @@ from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile, ZipInfo
 
 from install_model import ASSETS, check
+from dist_artifacts import KIT_COMMENT, PART_PREFIX, archive_order, clean, managed_output
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -32,7 +33,7 @@ PATTERNS = ("cios/**/*.py", "cios_app/**/*.py", "desktop/dsh-plugin/assets/*.js"
             "docs/WORKBENCH_ACCEPTANCE.html", "docs/adr/0027-three-diagnostic-agents.html", "docs/adr/0028-desktop-workbench.html",
             "docs/adr/0029-native-conversation.html", "docs/adr/0030-capabilities-and-models.html", "docs/adr/0031-agent-scheduler.html",
             "docs/adr/0032-scheduler-plugin.html", "docs/adr/0033-app-feature-plugins.html", "docs/adr/0034-desktop-identity.html", "docs/adr/0035-file-diagnosis.html",
-            "scripts/build_local_kit.py", "scripts/verify_local.py",
+            "scripts/build_local_kit.py", "scripts/dist_artifacts.py", "scripts/verify_local.py",
             "scripts/install_model.py", "tests/ios_member.m", "docs/MODEL_ACCEPTANCE.html")
 
 
@@ -49,12 +50,28 @@ def main():
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--model-assets", type=Path, help="Also bundle the verified GGUF and six inference wheels")
     args = parser.parse_args()
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    with managed_output(args.output.parent) as managed:
+        if os.path.lexists(args.output):
+            order = archive_order(args.output) if managed and not args.output.is_symlink() and args.output.is_file() else None
+            if not order or order[0] != "local":
+                raise FileExistsError(f"输出文件已存在：{args.output}")
+        if managed:
+            clean(args.output.parent, replacing=args.output)
+        assemble(args, managed)
+        if managed:
+            clean(args.output.parent)
+
+
+def assemble(args, managed):
     files = {ROOT / name for name in ROOT_FILES}
     for pattern in PATTERNS:
         files.update(ROOT.glob(pattern))
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(dir=args.output.parent) as temp:
-        with ZipFile(temp, "w") as archive:
+    with tempfile.NamedTemporaryFile(dir=args.output.parent, prefix=PART_PREFIX, suffix=".part", delete=False) as temp:
+        partial = Path(temp.name)
+    try:
+        with ZipFile(partial, "w") as archive:
+            archive.comment = KIT_COMMENT
             sums = []
             for path in sorted(files):
                 if path.is_symlink() or path.resolve() != path:
@@ -82,9 +99,15 @@ def main():
                         shutil.copyfileobj(reader, dest, 1024 * 1024)
                     sums.append(f"{digest}  {name}")
             add(archive, "SHA256SUMS", ("\n".join(sums) + "\n").encode())
-        temp.flush()
-        # Install a complete archive. An existing delivery is never overwritten.
-        os.link(temp.name, args.output)
+        if managed:
+            with ZipFile(partial) as archive:
+                if archive.testzip() is not None:
+                    raise ValueError("新离线套件校验失败")
+            os.replace(partial, args.output)
+        else:
+            os.link(partial, args.output)  # External delivery paths retain their no-overwrite contract.
+    finally:
+        partial.unlink(missing_ok=True)
     print(args.output)
 
 

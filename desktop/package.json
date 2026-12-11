@@ -7,7 +7,8 @@
   "main": "main.mjs",
   "scripts": {
     "start": "open ../dist/CIOS-darwin-arm64/CIOS.app",
-    "build:mac": "node scripts/build.mjs"
+    "build:mac": "node scripts/build.mjs",
+    "package:mac": "python3.12 ../scripts/dist_artifacts.py --package-desktop"
   },
   "devDependencies": {
     "@electron/packager": "20.3.1",

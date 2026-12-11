@@ -7,6 +7,8 @@ import path from 'node:path';
 
 const desktop = path.resolve(import.meta.dirname, '..'), root = path.dirname(desktop);
 if (process.platform !== 'darwin' || process.arch !== 'arm64') throw Error('此构建面向 Apple Silicon Mac。');
+const output = path.resolve(process.env.CIOS_DESKTOP_OUT || path.join(root,'dist'));
+execFileSync('python3.12',[path.join(root,'scripts/dist_artifacts.py'),'--output-dir',output],{stdio:'inherit'});
 const cache = path.join(desktop, '.build');
 mkdirSync(cache, {recursive:true});
 const stage = mkdtempSync(path.join(cache,'stage-'));
@@ -55,7 +57,7 @@ try {
     const sums=JSON.parse(readFileSync(path.join(desktop,'node_modules/electron/checksums.json'),'utf8'));
     if (createHash('sha256').update(readFileSync(zip)).digest('hex') !== sums[zipName]) throw Error('Electron 归档摘要不符');
   }
-  const [built] = await packager({dir:shell, out:process.env.CIOS_DESKTOP_OUT || path.join(root,'dist'), name:'CIOS', platform:'darwin',
+  const [built] = await packager({dir:shell, out:output, name:'CIOS', platform:'darwin',
     arch:'arm64', electronVersion:version, ...(existsSync(zip)?{electronZipDir:zipDir}:{}),
     appBundleId:'org.cios.workbench', appVersion:meta.version, icon, asar:true, overwrite:true,
     extendInfo:{LSMinimumSystemVersion:'26.0', CFBundleDisplayName:'CIOS'},

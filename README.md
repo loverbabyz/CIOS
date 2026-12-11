@@ -8,7 +8,7 @@ CIOS 桌面基座 0.3.0 在「设置 → 模型」管理提供方和默认模型
 
 Apple Silicon 的桌面应用可从仓库根目录的「启动 CIOS.command」打开。解压桌面离线包后也可将 `CIOS.app` 拖到「应用程序」并打开。Python 与本机推理模型随 App 提供。完整离线模型需要 macOS 26 或更高版本。
 
-桌面 0.7.2 构建时会校验本机安装的 `~/.codex/skills/answer-me-with-html/scripts/am.mjs` 并将它随 App 打包。安装后的用户可离线生成报告。构建后可用 `ditto -c -k --keepParent dist/CIOS-darwin-arm64/CIOS.app dist/CIOS-desktop-0.7.2-macOS-arm64.zip` 生成安装包。
+桌面 0.7.2 构建时会校验本机安装的 `~/.codex/skills/answer-me-with-html/scripts/am.mjs` 并将它随 App 打包。安装后的用户可离线生成报告。构建后运行 `npm --prefix desktop run package:mac` 生成带版本号的离线 ZIP。桌面构建、桌面打包和离线套件构建都会在写入本仓库 `dist/` 前清理遗留临时包和旧交付 ZIP。桌面 ZIP 按版本号保留最新版。离线套件按生成时间保留最新一份，包括历史场景包和新构建的自定义名称 ZIP。重建同名套件时，新包校验成功后才替换原包。生成新 ZIP 后再次清理，删除旧包前校验保留包的 CRC。日常 App、其他文件及自定义输出目录不参与清理。用 `python3 scripts/dist_artifacts.py --dry-run` 预览，去掉 `--dry-run` 可立即执行。
 
 双击 `CIOS.app`，先选域并登录自己的账号，应用会打开本人的 DSH 桌面。勾选「在这台 Mac 上保持登录」后，七天内重启可恢复原账号。在「身份与权限」可查看本人的角色和工具许可，也可点「退出登录」。工作台或对话输入框旁的「切换账号」同样会结束当前会话，下次进入需重新验证。详见[桌面身份与历史](docs/adr/0034-desktop-identity.html)。首次使用会创建家庭体验空间，Dock 菜单可连接已有 CIOS 目录。全新安装的家庭体验账号为 `synthetic-alice` 和 `synthetic-bob`，初始密码分别保存在 `~/Library/Application Support/CIOS/DSH/workspace/config/alice.password` 与同目录下的 `bob.password`。
 
