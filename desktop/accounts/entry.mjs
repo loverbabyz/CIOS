@@ -4,13 +4,12 @@ import {createHash, randomBytes} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {createServer} from 'node:net';
 import {once} from 'node:events';
-import {existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync, readdirSync} from 'node:fs';
+import {existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import pythonEnvironment from '../cios-domain-service/python-env.cjs';
 
 const domains = ['enterprise','family'];
-const tokenPattern = /^[a-f0-9]{64}$/;
 const random = () => randomBytes(32).toString('hex');
 const gateFile = path.join(import.meta.dirname,'gate.html');
 
@@ -27,33 +26,43 @@ export async function enterDesktop({base,resources,ticket,args}) {
     if (!domains.includes(domain)) throw Error('未知域');
     return run(path.join(import.meta.dirname,'authority.py'),[engine,state,domain,action],data);
   };
-  const pending = path.join(base,'unlocks');
-  mkdirSync(pending,{recursive:true,mode:0o700});
-  const maxAge = 60000;
-  for (const name of readdirSync(pending)) {
-    const file = path.join(pending,name);
-    if (!tokenPattern.test(name) || Date.now()-statSync(file).mtimeMs<=maxAge) continue;
-    rmSync(file,{force:true});
+  const remembered = path.join(base,'remembered-session');
+  function deviceBinding(domain) {
+    const info=execFileSync('/usr/sbin/ioreg',['-rd1','-c','IOPlatformExpertDevice'],{encoding:'utf8',timeout:5000});
+    const uuid=/"IOPlatformUUID"\s*=\s*"([0-9a-f-]{36})"/i.exec(info)?.[1];
+    if (!uuid) throw Error('无法识别此 Mac');
+    return createHash('sha256').update(JSON.stringify([uuid,process.getuid(),base,state,domain])).digest('hex');
   }
-  let identity,domain;
-  if (ticket && tokenPattern.test(ticket)) {
-    const file = path.join(pending,ticket), claim = file+'.'+process.pid;
-    if (existsSync(file)) {
-      renameSync(file,claim);
-      try {
-        const handoff=JSON.parse(readFileSync(claim,'utf8'));
-        if (Date.now()-handoff.issued<=maxAge && handoff.state===state) {
-          const checked=authority(handoff.domain,'verify',{key:handoff.key});
-          if (checked.ok) {identity=checked;domain=handoff.domain;}
-        }
-      } finally {rmSync(claim,{force:true});}
-    }
+  function openMember(domain,member,remember) {
+    const grant=authority(domain,'handoff',{key:member.key,remember});
+    if (!grant.ok) throw Error('会话已失效');
+    app.relaunch({args:[...args,'--cios-ticket='+domain+'.'+grant.ticket]});
+    setImmediate(()=>app.quit());
+  }
+  let identity,domain,keepLogin=false;
+  const claim=/^(enterprise|family)\.([a-z0-9]{32})$/.exec(ticket || '');
+  if (claim) {
+    const checked=authority(claim[1],'claim',{ticket:claim[2]});
+    if (checked.ok) {identity=checked;domain=claim[1];keepLogin=checked.remember===true;}
   }
 
   if (!identity) {
     async function showGate() {
       await app.whenReady();
-      const gate = new BrowserWindow({title:'登录 CIOS',width:440,height:480,resizable:false,
+      if (!ticket && existsSync(remembered)) {
+        try {
+          const saved=JSON.parse(readFileSync(remembered,'utf8'));
+          if (domains.includes(saved.domain)) {
+            const checked=authority(saved.domain,'resume',{device_token:saved.token,binding:deviceBinding(saved.domain)});
+            if (checked.ok) {
+              openMember(saved.domain,checked,true);
+              return;
+            }
+          }
+        } catch { /* Return to password authentication if the device registration cannot be verified. */ }
+        rmSync(remembered,{force:true});
+      }
+      const gate = new BrowserWindow({title:'登录 CIOS',width:440,height:520,resizable:false,
         webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false,preload:path.join(import.meta.dirname,'gate-preload.cjs')}});
       const trusted = event => event.sender === gate.webContents && event.senderFrame === gate.webContents.mainFrame &&
         event.senderFrame.url === pathToFileURL(gateFile).href;
@@ -66,17 +75,26 @@ export async function enterDesktop({base,resources,ticket,args}) {
         if (!trusted(event) || leaving || !domains.includes(data?.domain) || typeof data.username!=='string' ||
             !data.username.length || data.username.length>150 || typeof data.password!=='string' || data.password.length>4096)
           return {ok:false,error:'请检查域与用户名。'};
+        const remember = data.remember===true;
+        let member, opened=false;
+        leaving=true;
         try {
-          const member=authority(data.domain,'login',{username:data.username,password:data.password});
+          member=authority(data.domain,'login',{username:data.username,password:data.password,remember,
+            binding:remember?deviceBinding(data.domain):undefined});
           if (!member.ok) return {ok:false,error:'用户名或密码不正确。'};
-          const id=random();
-          writeFileSync(path.join(pending,id),JSON.stringify({domain:data.domain,key:member.key,state,issued:Date.now()}),
-            {flag:'wx',mode:0o600});
-          leaving=true;
-          app.relaunch({args:[...args,'--cios-ticket='+id]});
-          setImmediate(()=>app.quit());
+          if (remember) {
+            const record=JSON.stringify({domain:data.domain,token:member.device_token});
+            const temp=remembered+'.'+random();
+            try {writeFileSync(temp,record,{flag:'wx',mode:0o600});renameSync(temp,remembered);}
+            finally {rmSync(temp,{force:true});}
+          } else rmSync(remembered,{force:true});
+          openMember(data.domain,member,remember);
+          opened=true;
           return {ok:true};
-        } catch {return {ok:false,error:'无法验证账号，请检查本域服务。'};}
+        } catch {
+          if (member?.ok) authority(data.domain,'logout',{key:member.key});
+          return {ok:false,error:remember?'未能保持登录，请检查本域服务和工作区目录。':'无法验证账号，请检查本域服务。'};
+        } finally {leaving=opened;}
       });
       gate.on('closed',()=>app.quit());
       await gate.loadFile(gateFile);
@@ -107,7 +125,10 @@ export async function enterDesktop({base,resources,ticket,args}) {
     if (locked) return;
     locked=true;
     for (const win of BrowserWindow.getAllWindows()) {win.hide();}
-    try {revoke();} finally {app.relaunch({args}); app.quit();}
+    keepLogin=false;
+    try {rmSync(remembered,{force:true});} finally {
+      try {revoke();} finally {app.relaunch({args}); app.quit();}
+    }
   }
   const directory=mkdtempSync('/tmp/cios-id-');
   const endpoint=path.join(directory,'host'), secret=random();
@@ -133,7 +154,7 @@ export async function enterDesktop({base,resources,ticket,args}) {
     try {if(!authority(domain,'verify',{key:identity.key}).ok)lock();} catch {lock();}
   },30000);
   timer.unref();
-  app.on('before-quit',()=>{locked=true;try{revoke();}catch{/* The persisted session also has a server-side expiry. */}});
+  app.on('before-quit',()=>{locked=true;try{if (!keepLogin) revoke();}catch{/* Sessions have a server-side expiry. */}});
   app.once('will-quit',()=>{clearInterval(timer);server.close();rmSync(directory,{recursive:true,force:true});});
   return {home,lock};
 }

@@ -8,9 +8,9 @@ CIOS 桌面基座 0.3.0 在「设置 → 模型」管理提供方和默认模型
 
 Apple Silicon 的桌面应用可从仓库根目录的「启动 CIOS.command」打开。解压桌面离线包后也可将 `CIOS.app` 拖到「应用程序」并打开。Python 与本机推理模型随 App 提供。完整离线模型需要 macOS 26 或更高版本。
 
-桌面 0.7.1 构建时会校验本机安装的 `~/.codex/skills/answer-me-with-html/scripts/am.mjs` 并将它随 App 打包。安装后的用户可离线生成报告。构建后可用 `ditto -c -k --keepParent dist/CIOS-darwin-arm64/CIOS.app dist/CIOS-desktop-0.7.1-macOS-arm64.zip` 生成安装包。
+桌面 0.7.2 构建时会校验本机安装的 `~/.codex/skills/answer-me-with-html/scripts/am.mjs` 并将它随 App 打包。安装后的用户可离线生成报告。构建后可用 `ditto -c -k --keepParent dist/CIOS-darwin-arm64/CIOS.app dist/CIOS-desktop-0.7.2-macOS-arm64.zip` 生成安装包。
 
-双击 `CIOS.app`，先选域并登录自己的账号，应用会打开本人的 DSH 桌面。打开「身份与权限」可查看本人在各空间的角色和工具调用许可。在工作台或对话输入框旁点「切换账号」即可更换整个桌面。详见[桌面身份与历史](docs/adr/0034-desktop-identity.html)。首次使用会创建家庭体验空间，Dock 菜单可连接已有 CIOS 目录。全新安装的家庭体验账号为 `synthetic-alice` 和 `synthetic-bob`，初始密码分别保存在 `~/Library/Application Support/CIOS/DSH/workspace/config/alice.password` 与同目录下的 `bob.password`。
+双击 `CIOS.app`，先选域并登录自己的账号，应用会打开本人的 DSH 桌面。勾选「在这台 Mac 上保持登录」后，七天内重启可恢复原账号。在「身份与权限」可查看本人的角色和工具许可，也可点「退出登录」。工作台或对话输入框旁的「切换账号」同样会结束当前会话，下次进入需重新验证。详见[桌面身份与历史](docs/adr/0034-desktop-identity.html)。首次使用会创建家庭体验空间，Dock 菜单可连接已有 CIOS 目录。全新安装的家庭体验账号为 `synthetic-alice` 和 `synthetic-bob`，初始密码分别保存在 `~/Library/Application Support/CIOS/DSH/workspace/config/alice.password` 与同目录下的 `bob.password`。
 
 空间创建者可在「空间与成员」将已加入的成员设为 Agent 管理员，或撤销该角色。管理员可管理本空间的 Agent 目录，每次工具调用、资料共享和报告签收仍遵循各自的授权。家庭和企业账号分别认证。[账号、角色与插件设计](docs/adr/0033-app-feature-plugins.html)
 
@@ -24,7 +24,7 @@ CIOS 运行完整 DSH Desktop NEXT 主进程、Cordis Host 和客户端，用独
 
 ## 企业日志文件诊断
 
-在「日志诊断」选择本机日志，点击「开始分析」，查看或导出私人 HTML。使用具备 Digital Key 0.5.0 许可的企业账号可直接完成。试用文件为 [BluetoothKit 原始格式合成日志](components/digital-key/synthetic-bluetoothkit.log.txt)。可复验约 8 MiB 外部日志、导出和重启回读：`node desktop/test_identity_desktop.cjs /路径/CIOS.app --file-diagnosis /路径/digital_key_reliability-0.5.0-py3-none-any.whl`。[入口与设计](docs/adr/0035-file-diagnosis.html)
+在「日志诊断」拖入一个本机日志，或点击选择文件，再点击「开始分析」，查看或导出私人 HTML。使用具备 Digital Key 0.5.0 许可的企业账号可直接完成。试用文件为 [BluetoothKit 原始格式合成日志](components/digital-key/synthetic-bluetoothkit.log.txt)。可复验约 8 MiB 外部日志、导出和重启回读：`node desktop/test_identity_desktop.cjs /路径/CIOS.app --file-diagnosis /路径/digital_key_reliability-0.5.0-py3-none-any.whl`。[入口与设计](docs/adr/0035-file-diagnosis.html)
 
 ## 企业工作台的多人 Digital Key BLE 诊断
 

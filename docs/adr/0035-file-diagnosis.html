@@ -1047,7 +1047,7 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 <button class="am-export-item" type="button" role="menuitem" data-export="pdf" aria-describedby="am-export-pdf-note"><span>保存为 PDF</span><small class="am-export-note" id="am-export-pdf-note" aria-hidden="true"></small></button>
 </div>
 <main class="am-doc">
-<header class="am-head"><h1>从外部日志文件得到诊断报告</h1><p class="am-sub">CIOS 企业桌面 0.7.1</p></header>
+<header class="am-head"><h1>从外部日志文件得到诊断报告</h1><p class="am-sub">CIOS 企业桌面 0.7.2</p></header>
 <div class="am-doc-layout am-doc-layout--rail-end">
 <nav class="am-toc" aria-label="目录" data-side="end" data-flow="in"><details class="am-outline"><summary aria-label="目录"><span class="am-ticks" aria-hidden="true"><i class="am-tick" data-id="A" data-title="A · 选择入口"></i><i class="am-tick" data-id="B" data-title="B · 文件诊断怎么用"></i><i class="am-tick" data-id="C" data-title="C · 文件如何成为报告"></i><i class="am-tick" data-id="D" data-title="D · 模块与数据归属"></i></span></summary><ol class="am-outline-list"><li><a href="#panel-A">A · 选择入口</a></li><li><a href="#panel-B">B · 文件诊断怎么用</a></li><li><a href="#panel-C">C · 文件如何成为报告</a></li><li><a href="#panel-D">D · 模块与数据归属</a></li></ol></details></nav>
 <div class="am-doc-body">
@@ -1076,7 +1076,7 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 </section>
 <section class="am-panel" id="panel-B">
 <header class="am-panel-head"><span class="am-panel-id">B</span><h2>文件诊断怎么用</h2></header>
-<div class="am-panel-body"><div class="am-md"><p>登录企业域，点「日志诊断」，选择本机的 .log、.txt、.jsonl 或 .ndjson 文件，点「开始分析」。桌面直接显示报告。「保存 HTML 文件」可导出副本。过后用同一账号回到「我的诊断报告」，可以重新查看结果。</p>
+<div class="am-panel-body"><div class="am-md"><p>登录企业域，点「日志诊断」，把一个本机 .log、.txt、.jsonl 或 .ndjson 文件拖进虚线框，或点击选文件。核对文件名后点「开始分析」。桌面直接显示报告。「保存 HTML 文件」可导出副本。过后用同一账号回到「我的诊断报告」，可以重新查看结果。</p>
 <p>报告弹层默认使用宽屏布局。「最大化」可占满桌面窗口，「缩放」可将正文放大到 125%、150% 或 200%。两项都适用于已有的私人报告。</p>
 <p>当前提供的分析 Agent 为 Digital Key 0.5.0，需要该版本的调用许可。支持含可识别 BluetoothKit、Flutter 或 HarmonyOS CarKey 记录的 UTF-8 文本，以及 dkra-event/1 交换格式。单文件上限 16 MiB。没有匹配的记录时会说明原因。点击「开始分析」仅同意分析这份文件。</p>
 </div></div>
@@ -1114,7 +1114,7 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 </div>
 <textarea id="am-source" hidden readonly aria-hidden="true">---
 title: 从外部日志文件得到诊断报告
-subtitle: CIOS 企业桌面 0.7.1
+subtitle: CIOS 企业桌面 0.7.2
 template: doc
 theme: blueprint
 lang: zh
@@ -1129,7 +1129,7 @@ lang: zh
 
 ## 文件诊断怎么用
 
-登录企业域，点「日志诊断」，选择本机的 .log、.txt、.jsonl 或 .ndjson 文件，点「开始分析」。桌面直接显示报告。「保存 HTML 文件」可导出副本。过后用同一账号回到「我的诊断报告」，可以重新查看结果。
+登录企业域，点「日志诊断」，把一个本机 .log、.txt、.jsonl 或 .ndjson 文件拖进虚线框，或点击选文件。核对文件名后点「开始分析」。桌面直接显示报告。「保存 HTML 文件」可导出副本。过后用同一账号回到「我的诊断报告」，可以重新查看结果。
 
 报告弹层默认使用宽屏布局。「最大化」可占满桌面窗口，「缩放」可将正文放大到 125%、150% 或 200%。两项都适用于已有的私人报告。
 

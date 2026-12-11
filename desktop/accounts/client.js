@@ -32,7 +32,8 @@ window.__ModuleLoader__.load({id:'cios-accounts',factory:require=>{
         h('strong',null,space.name+' · '+(roles[space.role] || space.role)),h('p',null,permissions(space.permissions)))):
         h('p',null,'尚未加入协作空间。'),
       h('h3',null,'可调用组件'),identity.tools.length?identity.tools.map(tool=>h('p',{key:tool.name+'@'+tool.version},tool.name+' · '+tool.version)):
-        h('p',null,'当前账户还没有组件调用许可。'));
+        h('p',null,'当前账户还没有组件调用许可。'),
+      h(Button,{variant:'ghost',onClick:switchAccount},'退出登录'));
   }
 
 

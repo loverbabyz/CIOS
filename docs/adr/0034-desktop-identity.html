@@ -1047,7 +1047,7 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 <button class="am-export-item" type="button" role="menuitem" data-export="pdf" aria-describedby="am-export-pdf-note"><span>保存为 PDF</span><small class="am-export-note" id="am-export-pdf-note" aria-hidden="true"></small></button>
 </div>
 <main class="am-doc">
-<header class="am-head"><h1>用 CIOS 账号打开自己的桌面</h1><p class="am-sub">macOS 0.6.0 · 工作台插件 0.15.0</p><div class="am-intro am-md"><div class="am-md"><p>登录后，CIOS 用域服务确认的私人空间选择 DSH 运行目录。再次登录同一账号，可以读回自己的原生对话、插件设置和私人笔记。</p>
+<header class="am-head"><h1>用 CIOS 账号打开自己的桌面</h1><p class="am-sub">macOS 0.7.2 · 工作台插件 0.15.0</p><div class="am-intro am-md"><div class="am-md"><p>登录后，CIOS 用域服务确认的私人空间选择 DSH 运行目录。再次登录同一账号，可以读回自己的原生对话、插件设置和私人笔记。</p>
 </div></div></header>
 <div class="am-doc-layout am-doc-layout--rail-end">
 <nav class="am-toc" aria-label="目录" data-side="end" data-flow="in"><details class="am-outline"><summary aria-label="目录"><span class="am-ticks" aria-hidden="true"><i class="am-tick" data-id="A" data-title="A · 在日常工作台切换"></i><i class="am-tick" data-id="B" data-title="B · 账号怎样决定桌面"></i><i class="am-tick" data-id="C" data-title="C · 每类数据保存在哪里"></i><i class="am-tick" data-id="D" data-title="D · 退出与重启"></i><i class="am-tick" data-id="E" data-title="E · 接入与验收入口"></i></span></summary><ol class="am-outline-list"><li><a href="#panel-A">A · 在日常工作台切换</a></li><li><a href="#panel-B">B · 账号怎样决定桌面</a></li><li><a href="#panel-C">C · 每类数据保存在哪里</a></li><li><a href="#panel-D">D · 退出与重启</a></li><li><a href="#panel-E">E · 接入与验收入口</a></li></ol></details></nav>
@@ -1059,7 +1059,7 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 <li>在工作台打开「身份与权限」，核对当前身份。</li>
 <li>在原生对话输入框旁或工作台右上角点「切换账号」。</li>
 <li>登录另一账号。返回原账号时，展开左侧会话树即可继续阅读。</li>
-<li>退出并重启应用，重新认证后恢复本人的工作台。</li>
+<li>若要免输密码重开桌面，登录时勾选「在这台 Mac 上保持登录（7 天）」。</li>
 </ol>
 </div></div>
 </section>
@@ -1104,7 +1104,8 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 </section>
 <section class="am-panel" id="panel-D">
 <header class="am-panel-head"><span class="am-panel-id">D</span><h2>退出与重启</h2></header>
-<div class="am-panel-body"><div class="am-md"><p>切换时先隐藏旧窗口，撤销域会话并终止原 DSH 进程，再回到登录窗口。启动交接文件仅供一次使用，有效期一分钟，权限为 0600。登录窗口与主渲染窗口均不接收会话 Cookie。正常退出会撤销服务端会话；强制终止后的再次启动仍需输入密码。</p>
+<div class="am-panel-body"><div class="am-md"><p>切换时先隐藏旧窗口，撤销域会话并终止原 DSH 进程，再回到登录窗口。账户插件使用域内的一次性启动凭据交接身份，有效期一分钟。领取时在事务内删除并复查域会话。登录窗口与主渲染窗口均不接收会话 Cookie。普通登录在关闭应用时撤销域会话。</p>
+<p>选择保持登录后，账户插件生成单独的随机设备凭据，存入仅当前 macOS 用户可读写的文件。域服务将其校验值绑定到本机、系统用户、工作区和域。密码与业务会话 Cookie 均不写入此文件。重开时先向域服务核验会话、账号状态和私人空间，再装入 DSH。自登录起七天到期；退出登录、切换账号、密码变更或会话撤销后均需重新验证。</p>
 </div></div>
 </section>
 <section class="am-panel" id="panel-E">
@@ -1159,7 +1160,7 @@ html[data-theme="paper"] .am-md table { font-family: var(--font-sans); }
 </div>
 <textarea id="am-source" hidden readonly aria-hidden="true">---
 title: 用 CIOS 账号打开自己的桌面
-subtitle: macOS 0.6.0 · 工作台插件 0.15.0
+subtitle: macOS 0.7.2 · 工作台插件 0.15.0
 template: doc
 theme: blueprint
 lang: zh
@@ -1173,7 +1174,7 @@ lang: zh
 2. 在工作台打开「身份与权限」，核对当前身份。
 3. 在原生对话输入框旁或工作台右上角点「切换账号」。
 4. 登录另一账号。返回原账号时，展开左侧会话树即可继续阅读。
-5. 退出并重启应用，重新认证后恢复本人的工作台。
+5. 若要免输密码重开桌面，登录时勾选「在这台 Mac 上保持登录（7 天）」。
 
 ## 账号怎样决定桌面
 
@@ -1201,7 +1202,9 @@ DSH -&gt; 业务插件: 加载当前成员的导航和授权
 
 ## 退出与重启
 
-切换时先隐藏旧窗口，撤销域会话并终止原 DSH 进程，再回到登录窗口。启动交接文件仅供一次使用，有效期一分钟，权限为 0600。登录窗口与主渲染窗口均不接收会话 Cookie。正常退出会撤销服务端会话；强制终止后的再次启动仍需输入密码。
+切换时先隐藏旧窗口，撤销域会话并终止原 DSH 进程，再回到登录窗口。账户插件使用域内的一次性启动凭据交接身份，有效期一分钟。领取时在事务内删除并复查域会话。登录窗口与主渲染窗口均不接收会话 Cookie。普通登录在关闭应用时撤销域会话。
+
+选择保持登录后，账户插件生成单独的随机设备凭据，存入仅当前 macOS 用户可读写的文件。域服务将其校验值绑定到本机、系统用户、工作区和域。密码与业务会话 Cookie 均不写入此文件。重开时先向域服务核验会话、账号状态和私人空间，再装入 DSH。自登录起七天到期；退出登录、切换账号、密码变更或会话撤销后均需重新验证。
 
 ## 接入与验收入口
 

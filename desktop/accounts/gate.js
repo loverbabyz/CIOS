@@ -15,7 +15,7 @@ form.addEventListener('submit', async event => {
   fields.password.value = '';
   form.querySelector('output').value = '正在验证账号…';
   try {
-    const response = await window.ciosLogin.submit({domain:fields.domain.value, username:fields.username.value, password});
+    const response = await window.ciosLogin.submit({domain:fields.domain.value, username:fields.username.value, password, remember:fields.remember.checked});
     form.querySelector('output').value = response.ok ? '正在打开你的桌面…' : response.error;
     if (!response.ok) { submit.disabled = false; fields.password.focus(); }
   } catch { form.querySelector('output').value = '暂时无法打开桌面，请重试。'; submit.disabled = false; }

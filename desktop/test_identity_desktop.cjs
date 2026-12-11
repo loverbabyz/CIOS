@@ -30,12 +30,15 @@ async function attach(scheme) {
   browser=await chromium.connectOverCDP(endpoint);
   return until(()=>browser.contexts()[0].pages().find(page=>page.url().startsWith(scheme)),'打开桌面窗口');
 }
-async function login(role,wrong=false) {
+async function login(role,wrong=false,remember=false) {
   const p=await attach('file:');
   assert.equal(await p.getByRole('tree',{name:'会话'}).count(),0);
   await p.getByLabel('登录域').selectOption(fileTest?'enterprise':'family');
   await p.getByLabel('用户名').fill('synthetic-'+role);
   const password=fs.readFileSync(path.join(state,fileTest?'enterprise':'','config',role+'.password'),'utf8').trim();
+  const keep=p.getByRole('checkbox',{name:/保持登录/});
+  assert.equal(await keep.isChecked(),false);
+  if(remember)await keep.check();
   if(wrong) {
     await p.getByLabel('密码').fill('invalid-test-password');
     await p.getByRole('button',{name:'登录并打开桌面'}).click();
@@ -44,6 +47,15 @@ async function login(role,wrong=false) {
   }
   await p.getByLabel('密码').fill(password);
   await p.getByRole('button',{name:'登录并打开桌面'}).click().catch(err=>{if(!p.isClosed())throw err;});
+  if (!p.isClosed()) {
+    const status=await until(async()=>p.isClosed()?'正在打开':
+      p.locator('output').textContent({timeout:1500}).then(t=>t&&!t.includes('正在验证')?t:false),
+      '等待账号验证');
+    assert.match(status,/正在打开/);
+  }
+  return desktopAs(role);
+}
+async function desktopAs(role) {
   const page=await attach('dsh-app:');
   await page.locator('[data-cios-surface][data-user="synthetic-'+role+'"]').waitFor({timeout:90000});
   assert.equal(await page.locator('webview,iframe:visible').count(),0);
@@ -136,7 +148,7 @@ async function quit() {
       const resources=path.join(bundle,'Contents/Resources');
       cp.execFileSync(path.join(resources,'python/bin/python3.12'),['-I','-B',path.join(resources,'engine/desktop/host.py'),
         'init','enterprise',state,'--wheel',path.resolve(process.argv[4])]);
-      return await require('./test_file_desktop.cjs').verify({home,launch,login,switchAccount,quit});
+      return await require('./test_file_desktop.cjs').verify({home,launch,login,desktopAs,attach,switchAccount,quit});
     }
     launch();let page=await login('alice',true);
     const a=await write(page,'合成甲方蓝册');

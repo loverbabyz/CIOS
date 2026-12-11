@@ -39,12 +39,41 @@ async function fileDiagnosis() {
   const part = document.createDocumentFragment();
   if (available) {
     const file = Object.assign(element("input"), {type: "file", accept: ".log,.txt,.jsonl,.ndjson", required: true});
+    const drop = field("拖入一个日志文件，或点击选择", file);
+    drop.classList.add("log-drop");
     let key;
-    file.onchange = () => { key = crypto.randomUUID(); };
+    function selectFile(source) {
+      let error = "";
+      if (!source) error = "请一次拖入一个日志文件。";
+      else if (!/\.(log|txt|jsonl|ndjson)$/i.test(source.name)) error = "请选择 .log、.txt、.jsonl 或 .ndjson 日志文件。";
+      else if (!source.size || source.size > 16 * 1024 * 1024) error = "请选择非空、16 MiB 以内的日志文件。";
+      if (error) file.value = "";
+      key = error ? undefined : crypto.randomUUID();
+      announce(error);
+    }
+    file.onchange = () => selectFile(file.files[0]);
+    drop.ondragover = event => {
+      if (!event.dataTransfer.types.includes("Files")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      event.dataTransfer.dropEffect = "copy";
+      drop.classList.add("drag-active");
+    };
+    drop.ondragleave = event => {
+      if (!drop.contains(event.relatedTarget)) drop.classList.remove("drag-active");
+    };
+    drop.ondrop = event => {
+      event.preventDefault();
+      event.stopPropagation();
+      drop.classList.remove("drag-active");
+      const files = event.dataTransfer.files;
+      if (files.length === 1) file.files = files;
+      selectFile(files.length === 1 ? files[0] : null);
+    };
     const submit = form("开始分析", async () => {
       const source = file.files[0];
-      if (!source || !source.size || source.size > 16 * 1024 * 1024)
-        throw Error("请选择非空、16 MiB 以内的日志文件。");
+      const requestId = key;
+      if (!source || !requestId) throw Error("请先选择日志文件。");
       const reader = new FileReader();
       const data = await new Promise((resolve, reject) => {
         reader.onload = () => resolve(reader.result.split(",")[1]);
@@ -52,7 +81,7 @@ async function fileDiagnosis() {
         reader.readAsDataURL(source);
       });
       announce("正在匹配日志格式、分析事件并重放核对…");
-      const result = await api(own("file-reports"), {requestId: key, name: source.name, data});
+      const result = await api(own("file-reports"), {requestId, name: source.name, data});
       if (result.state === "unmatched") throw Error("没有匹配到数字钥匙 BLE 日志。请检查文件是否包含 SDK 连接事件，或使用 dkra-event/1 JSONL。");
       if (result.state !== "complete") {
         const errors = {REPORT_RENDER_FAILED: "证据已分析，HTML 渲染失败，请检查离线报告组件后重试。",
@@ -63,7 +92,7 @@ async function fileDiagnosis() {
       if (!submit.isConnected) return;
       await finish("file-diagnosis", "分析完成，已生成私人 HTML 报告。");
       await viewFileReport(result.id);
-    }, field("选择日志文件", file), element("p", "支持数字钥匙 SDK 文本日志和 dkra-event/1 JSONL，最大 16 MiB。仅在本机处理。", "hint"));
+    }, drop, element("p", "支持数字钥匙 SDK 文本日志和 dkra-event/1 JSONL，最大 16 MiB。仅在本机处理。", "hint"));
     part.append(submit);
   } else part.append(empty("此账号没有 Digital Key 0.5.0 调用许可。请使用获准的分析账号。"));
   const history = section("我的诊断报告");
