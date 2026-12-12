@@ -1,6 +1,6 @@
 {
   "name": "cios-file-diagnosis",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "private": true,
   "description": "外部日志文件诊断与私人 HTML 报告",
   "main": "./host.cjs",

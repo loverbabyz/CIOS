@@ -23,7 +23,7 @@ ROOT_FILES = ("manage.py", "requirements.txt", ".gitignore", "AGENTS.md", "READM
               "PROGRESS.md", "IMPOSSIBLE.md", "体验 Digital Key.command", "启动企业域.command",
               "启动家庭域服务.command", "启动 CIOS.command", "体验双项目进展.command", "体验协作工作台.command", "体验模型协作.command", "体验验收补正.command", "体验三人会签.command",
               "体验议案任务.command", "体验并行子任务.command", "体验议案漏项补正.command", "体验企业诊断协作.command", "体验自然语言诊断.command", "开始使用.md")
-PATTERNS = ("cios/**/*.py", "cios_app/**/*.py", "desktop/host.py", "desktop/dsh-plugin/assets/*.js",
+PATTERNS = ("cios/**/*.py", "cios_app/**/*.py", "cios_app/diagnostics/replay_timeline.css", "desktop/host.py", "desktop/dsh-plugin/assets/*.js",
             "desktop/dsh-plugin/assets/*.css", "desktop/accounts/assets/*.js", "desktop/test_identity_desktop.cjs", "desktop/test_file_desktop.cjs", "desktop/test_project_review.cjs", "desktop/test_optional_diagnosis.cjs", "desktop/acceptance.cjs", "desktop/test_service.py", "desktop/base-conversation-check.cjs",
             "desktop/features/*/descriptor.json", "desktop/features/*/assets/*.js", "desktop/distribution.json",
             "examples/*.py", "tests/*.py", "components/**/manifest.json", "components/diagnostic-scenarios/*/normal-synthetic.log.txt",

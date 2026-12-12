@@ -106,4 +106,17 @@ def render(draft, agent_html):
     main = re.search(r'<main class="am-doc">.*?</main>', body, re.S)
     if not main:
         raise ValueError("Missing rendered overview")
-    return head.replace("<head>", "<head>" + policy, 1) + "<body>" + main[0][:-7] + annex + "</main></body></html>"
+    overview = main[0][:-7]
+    timeline = '<ol class="am-timeline am-timeline--v">'
+    if timeline in overview:
+        # Keep the official renderer’s list, nodes and highlight. Lay out its three fields
+        # on the same tracks as the legend, including in the sandboxed and exported views.
+        styles = Path(__file__).with_name("replay_timeline.css").read_text(encoding="utf-8")
+        head = head.replace("</head>", "<style>" + styles + "</style></head>", 1)
+        overview = overview.replace(timeline, '<ol class="am-timeline am-timeline--v cios-replay" aria-label="逐节点回放时间线">')
+        overview = overview.replace("<p><strong>标准流程</strong>　<strong>差异或异常</strong>　<strong>实际回放</strong></p>",
+                                    '<p class="cios-replay-legend"><strong>标准流程</strong><strong>差异或异常</strong><strong>实际回放</strong></p>')
+        for label, kind in (("缺证", "missing"), ("提前停止", "stop"), ("首次偏差 · 提前停止", "stop")):
+            overview = overview.replace(f'<span class="am-tl-title">{label}</span>',
+                                        f'<span class="am-tl-title {kind}">{label}</span>')
+    return head.replace("<head>", "<head>" + policy, 1) + "<body>" + overview + annex + "</main></body></html>"

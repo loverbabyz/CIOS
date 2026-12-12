@@ -4,7 +4,7 @@ from unittest.mock import patch
 from uuid import uuid4
 import json
 
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 
 from cios import dkra
@@ -153,3 +153,28 @@ class FlowDrafts(TestCase):
             self.assertIn("停止 L5（12）",changed)
             missing=replay_comparison.append(old.replace("停止依据：","无"),summary,path,current)
             self.assertIn("无法判断",missing)
+
+class ReplayTimeline(SimpleTestCase):
+    def test_repeated_step_after_trail_limit_keeps_its_line_and_reason(self):
+        from cios.attempt_replay import Attempts
+        from cios_app.diagnostics.scene_report import alignment
+        base = {"path":["start", "check", "end"], "anchors":{"start":1, "check":2, "end":3},
+                "branches":{"pause":"pause", "cancel":"cancel"}, "values":{}}
+        tracker = Attempts(base)
+        events = ["start", "check"] + ["pause"]*26 + ["check", "cancel", "cancel"]
+        for n, event in enumerate(events, 1):
+            # Equal timestamps and a clock regression still preserve physical file order.
+            row = dict(line=n, time="10:00:00" if n<29 else "09:59:00", codes=[],
+                       result="0" if n==31 else None)
+            tracker.add(event, row, event+" enter")
+        run = tracker.finish()["runs"][0]
+        labels = {k:k for k in [*base["path"], *base["branches"]]}
+        rows = alignment(base, run, labels, {})
+        observed = [r for r in rows if " | " in r and "`L" in r]
+        self.assertEqual([int(r.split("`L")[1].split(" · ")[0]) for r in observed],
+                         [*range(1,25),29,30,31])
+        self.assertEqual(sum("首次偏差" in r for r in observed), 1)
+        self.assertIn("重复或回退", observed[-3])
+        self.assertIn("取消调用", observed[-2])
+        self.assertIn("取消返回", observed[-1])
+        self.assertIn("end · 样本 L3 | 缺证 | 未见此回调", rows)

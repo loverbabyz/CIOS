@@ -67,6 +67,7 @@ class Attempts:
                 reason = "result"
             if any(c["code"] != "0" for c in row["codes"]):
                 reason = "code"
+        point["reason"] = reason
         node = a["nodes"].setdefault(symbol, {"first":point,"count":0,"issue":None, "after":expected})
         node["count"] += 1
         if reason and not role and not node["issue"]:

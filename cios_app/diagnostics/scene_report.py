@@ -74,56 +74,70 @@ def evidence_text(row, ref):
 
 def alignment(base, run, labels, ref):
     path = base["path"]
-    branches = base["branches"]
     nodes = run["nodes"]
-    lines = ["| 标准流程 | 差异或异常 | 实际回放 |","|---|:---:|---|"]
-    by_position = {key:[] for key in path}
-    # Retain branch evidence beyond the short chronological trail too.
+    anchors = base["anchors"]
+    lines = ["**标准流程**　**差异或异常**　**实际回放**", "", "```timeline v"]
+    # Keep the original file order even for repeated steps and clocks moving backwards.
     points = {p["line"]:p for p in run["trail"]}
+    retained = [run["last"], run["terminal"], run["cancel"], run["cancelResult"]]
     for node in nodes.values():
-        points[node["first"]["line"]] = node["first"]
-    for point in (run["terminal"],run["cancelResult"],(run["deviation"] or {}).get("point")):
+        retained.append(node["first"])
+        if node["issue"]:
+            retained.append(node["issue"]["point"])
+    first = (run["deviation"] or {}).get("point")
+    for point in [*retained, first]:
         if point:
             points[point["line"]] = point
-    for _, point in sorted(points.items()):
-        if point["event"] in branches:
-            position = point.get("expected") or path[-1]
-            if run["partial"] and position==path[0]:
-                position = path[-1]
-            by_position[position].append(point)
-    branch_labels = {"pause":"暂停","resume":"恢复","stop":"提前停止","cancel":"取消调用"}
-    def actual(point):
-        details = []
-        for c in point["codes"]:
-            known = ref.get("codes",{}).get(c["code"])
-            meaning = " "+plain(known["meaning"]) if known and c["status"] in ("confirmed","code") else ""
-            details.append(c["code"]+meaning)
-        codes = "、".join(details)
-        result = " · 返回 "+point["result"] if point["result"] is not None else ""
-        return f"L{point['line']} · {labels[point['event']]}" + (" · 原因码 "+codes if codes else "") + result
-    first = (run["deviation"] or {}).get("point",{}).get("line")
-    for symbol in path:
-        for p in by_position[symbol]:
-            role = branches[p["event"]]
-            marker = "🟠 首次偏差 · " if p["line"]==first else ("⛔ " if role=="stop" else "↳ ")
-            badge = marker + branch_labels[role]
-            context = "起点缺失，阶段待核" if run["partial"] else "等待"+labels[symbol]
-            lines.append(f"| {context} | **{badge}** | {actual(p)} |")
-        node = nodes.get(symbol)
-        left = f"{labels[symbol]} · 样本 L{base['anchors'][symbol]}"
-        if not node:
-            status = "提前停止" if symbol==path[-1] and run["outcome"]=="stop" else "缺证"
-            right = "未见此回调"
-        elif node["issue"]:
-            problem = node["issue"]
-            status = {"gap":"前序缺失","repeat":"重复或回退","code":"非零原因码","result":"返回不符"}.get(problem["reason"],"偏差")
-            if problem["point"]["line"]==first:
-                status = "🟠 首次偏差 · "+status
-            right = actual(problem["point"])
+
+    statuses = {"pause":"暂停", "resume":"恢复", "stop":"提前停止", "cancel":"取消调用",
+                "gap":"前序缺失", "repeat":"重复或回退", "code":"非零原因码", "result":"返回不符"}
+    def standard(symbol):
+        return f"{labels[symbol]} · 样本 L{anchors[symbol]}"
+
+    def missing(symbol):
+        lines.append(f"{standard(symbol)} | 缺证 | 未见此回调")
+
+    cursor = 0
+    if run["partial"]:
+        while cursor < len(path)-1 and path[cursor] not in nodes:
+            missing(path[cursor])
+            cursor += 1
+
+    for n, point in sorted(points.items()):
+        symbol = point["event"]
+        if symbol in anchors:
+            position = path.index(symbol)
+            for other in path[cursor:position]:
+                if other not in nodes:
+                    missing(other)
+            cursor = max(cursor, position+1)
+            left = standard(symbol)
+        elif run["partial"] and point["expected"] == path[0]:
+            left = "起点缺失，阶段待核"
         else:
-            status, right = "✓ 对齐", actual(node["first"])
-        lines.append(f"| {left} | **{status}** | {right} |")
-    return lines + [""]
+            left = "等待" + labels.get(point["expected"], "正常终点")
+
+        status = statuses.get(point["reason"], "对齐")
+        if point["reason"] == "cancel" and point["result"] is not None:
+            status = "取消返回"
+        if first and n == first["line"]:
+            left = "*" + left  # native timeline highlight
+            status = "首次偏差 · " + status
+        actual = [f"**{labels[symbol]}** `L{n} · {point['time']}`"]
+        for code in point["codes"]:
+            known = ref.get("codes", {}).get(code["code"])
+            meaning = " " + plain(known["meaning"]) if known and code["status"] in ("confirmed","code") else ""
+            actual.append("原因码 " + code["code"] + meaning)
+        if point["result"] is not None:
+            actual.append("返回 " + point["result"])
+        lines.append(f"{left} | {status} | " + " ".join(actual))
+    for symbol in path[cursor:]:
+        if symbol not in nodes:
+            missing(symbol)
+    lines += ["```", ""]
+    if len(points) < run["count"]:
+        lines += [f"本段共 {run['count']} 条匹配记录，时间线展开前 24 条，并保留首次偏差、各步骤首条及异常、取消和末条证据。", ""]
+    return lines
 
 
 def attempt_sections(scene, comparison, ref):
@@ -153,7 +167,7 @@ def attempt_sections(scene, comparison, ref):
         parts.append("")
     elif sample["kind"]=="synthetic":
         parts += ["尚待补充同版本真实正常日志。左栏依据合成样本，右栏引用本次上传的原文件。",""]
-    parts += ["### 标准流程与实际回放",""]
+    parts += ["### 标准流程与实际回放", "", "每段时间线从上向下按原始行排列。左右对照同一节点，中轴标出首次偏差；缺证节点沿用标准顺序。", ""]
     reason_names = {"pause":"出现暂停分支","resume":"出现恢复分支","stop":"提前停止","cancel":"出现取消调用",
                     "gap":"缺少前序观测","repeat":"步骤重复或顺序回退","code":"出现非零原因码","result":"返回值与正常样本不符或缺失"}
     for a in comparison["runs"]:
@@ -184,9 +198,7 @@ def attempt_sections(scene, comparison, ref):
             if a["cancelResult"]:
                 cr=a["cancelResult"];msg+=f"L{cr['line']} 记录调用返回 {cr['result']}。"
             parts += ["",msg+"确认车辆最终状态仍需对应的车端记录。"]
-        parts += ["", "步骤轨迹："+" → ".join(f"L{r['line']} {labels[r['event']]}" for r in a["trail"])+"。",""]
-        if a["count"]>len(a["trail"]):
-            parts += ["轨迹仅展开前 24 条，偏差和终点按完整片段计算。",""]
+        parts.append("")
     if comparison["total"]>len(comparison["runs"]):
         parts += ["报告仅展开前 128 段。",""]
     return parts

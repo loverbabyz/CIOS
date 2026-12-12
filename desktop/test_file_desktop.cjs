@@ -191,7 +191,14 @@ exports.verify = async function ({home, launch, login, desktopAs, attach, switch
   await file.setInputFiles(attemptsFile);
   await button(page,'开始分析').click();
   await report.getByRole('heading',{name:'按次回放'}).waitFor({timeout:75000});
-  assert.equal(await report.getByRole('columnheader',{name:'差异或异常'}).count(),2);
+  const timelines=report.getByRole('list',{name:'逐节点回放时间线'});
+  assert.equal(await timelines.count(),2);
+  assert.equal(await report.locator('.cios-replay-legend').count(),2);
+  const stopped=timelines.nth(1);
+  assert.deepEqual(await stopped.locator('code').allTextContents(),
+    ['L3 · 2030-01-01 11:00:00.100','L4 · 2030-01-01 11:00:00.100']);
+  assert.equal(await stopped.locator('.am-tl-item--hi .am-tl-title').textContent(),'首次偏差 · 提前停止');
+  assert.equal(await stopped.locator('li').last().locator('.am-tl-text').textContent(),'未见此回调');
   const conclusions=report.locator('table').filter({has:report.getByRole('columnheader',{name:'前次结论'})});
   assert.equal(await conclusions.getByRole('cell',{name:'一致',exact:true}).count(),2);
   const runs=await report.locator('main').innerText();
