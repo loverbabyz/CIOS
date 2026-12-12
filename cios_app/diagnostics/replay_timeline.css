@@ -84,3 +84,34 @@
   }
   .am-doc .cios-replay .am-tl-when, .cios-replay-legend strong:first-child { padding-inline-end: .4rem; }
 }
+
+.am-doc .cios-replay li:has(> .node-evidence) { display: block; padding: 0; }
+.node-evidence > summary {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--tracks);
+  align-items: center;
+  min-height: 3.75rem;
+  padding: .65rem 0;
+  cursor: pointer;
+  list-style: none;
+}
+.node-evidence > summary::-webkit-details-marker { display: none; }
+.node-evidence > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.node-evidence > summary .am-tl-title::after {
+  content: "▸ 查看证据"; display: block; font-size: .85em; color: var(--ink-2);
+}
+.node-evidence[open] > summary .am-tl-title::after { content: "▾ 收起证据"; }
+.node-excerpts {
+  position: relative; padding: .8rem 1rem; margin-bottom: .5rem;
+  background: var(--paper); color: var(--ink); border: 1px solid var(--line-2);
+}
+.node-excerpts h4 { margin: .75rem 0 .35rem; overflow-wrap: anywhere; }
+.node-excerpts pre {
+  display: grid; grid-template-columns: max-content 1fr; gap: .5em;
+  white-space: pre-wrap; overflow-wrap: anywhere; font: .85em/1.6 var(--font-mono);
+  margin: 0; padding: .15em .3em;
+}
+.node-excerpts pre b { color: var(--ink-2); }
+.node-excerpts .cited-line { background: var(--accent-bg); border-inline-start: 3px solid var(--accent); }
+.node-excerpts samp { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }

@@ -117,7 +117,14 @@ async function fileDiagnosis() {
     const previous = reports.filter(r=>r.attemptCount);
     const prior = select("单独生成报告",previous.map(r=>({id:r.id,name:r.name+" · "+localDate(r.finished)+" · "+(r.draftId?"草案":"流程 v"+r.sceneRevision)})));
     prior.required=false;
+    const keepNodes = Object.assign(element("input"), {type:"checkbox", checked:true});
+    const sdk = Object.assign(element("input"), {type:"file", multiple:true, accept:".ts,.ets,.h,.hpp,.cpp,.cc,.c,.kt,.java,.swift,.m,.mm"});
+    const sources = element("details");
+    sources.append(element("summary","补充旧流程的源码摘录"), field("同版本 SDK 源文件",sdk),
+      element("p","新流程已保存命中的源码行。旧流程可补选最初建索引的文件，系统会核对文件摘要。","hint"));
     let key;
+    sdk.onchange = () => { if (file.files.length) key=crypto.randomUUID(); };
+    keepNodes.onchange = () => { sources.hidden=!keepNodes.checked; if (file.files.length) key=crypto.randomUUID(); };
     prior.onchange = () => { if (file.files.length) key=crypto.randomUUID(); };
     flow.onchange = () => { if (file.files.length) key=crypto.randomUUID(); };
     question.oninput = () => { if (file.files.length) key = crypto.randomUUID(); };
@@ -160,10 +167,14 @@ async function fileDiagnosis() {
         reader.readAsDataURL(source);
       });
       announce("正在匹配日志格式、分析事件并重放核对…");
-      const result = await api(own("file-reports"), {requestId, name: source.name, question:question.value.trim(), ...(flow.value ? {draftId:flow.value} : {}), ...(prior.value ? {priorReportId:prior.value} : {}), data});
+      const selected = keepNodes.checked ? [...sdk.files] : [];
+      if (selected.length>6 || selected.some(f=>f.size>512*1024) || selected.reduce((n,f)=>n+f.size,0)>2*1024*1024)
+        throw Error("最多选择 6 份源码，每份 512 KiB 以内，总计 2 MiB 以内。");
+      const evidenceSources = await Promise.all(selected.map(readSceneFile));
+      const result = await api(own("file-reports"), {includeNodeEvidence:keepNodes.checked, evidenceSources, requestId, name: source.name, question:question.value.trim(), ...(flow.value ? {draftId:flow.value} : {}), ...(prior.value ? {priorReportId:prior.value} : {}), data});
       if (result.state === "unmatched") throw Error("未识别支持的数字钥匙 SDK 记录。请选择含时间、模块和消息的 Android、HarmonyOS 或 iOS 原始日志，或 dkra-event/1 JSONL。");
       if (result.state !== "complete") {
-        const errors = {DIFFERENT_INPUT:"请重新选择与前次报告 SHA-256 相同的故障日志。", DIFFERENT_SCENE:"前后报告需要匹配同一个可按次回放的场景。", DRAFT_NEEDS_REVIEW:"请先核对草案的起点、正常步骤和完成回调。", REPORT_RENDER_FAILED: "证据已分析，HTML 渲染失败，请检查离线报告组件后重试。",
+        const errors = {REFERENCE_MISMATCH:"所选源码与本次匹配流程的文件摘要不一致。请选取建索引时的文件。", DIFFERENT_INPUT:"请重新选择与前次报告 SHA-256 相同的故障日志。", DIFFERENT_SCENE:"前后报告需要匹配同一个可按次回放的场景。", DRAFT_NEEDS_REVIEW:"请先核对草案的起点、正常步骤和完成回调。", REPORT_RENDER_FAILED: "证据已分析，HTML 渲染失败，请检查离线报告组件后重试。",
           INVALID_INPUT: "日志格式不完整，请检查记录格式。", TIMEOUT: "分析超时，请选取故障时段的完整日志。",
           INVALID_OUTPUT: "报告超出大小限制，请选取故障时段。", PACKAGE_UNAVAILABLE: "请先安装企业域的 Digital Key 0.5.0。"};
         throw Error(errors[result.error] || (result.state === "mismatch" ? "重放结果不一致，未生成报告。" : "诊断未完成，请检查组件和运行环境。"));
@@ -171,7 +182,7 @@ async function fileDiagnosis() {
       if (!submit.isConnected) return;
       await finish("file-diagnosis", "分析完成，已生成私人 HTML 报告。");
       await viewFileReport(result.id);
-    }, drop, ...(previous.length ? [field("对比前次诊断（选填）",prior)] : []), ...(catalog.drafts.length ? [field("回放流程",flow)] : []), field("遇到了什么问题？（选填）",question), element("p", "支持数字钥匙 SDK 文本日志和 dkra-event/1 JSONL，最大 16 MiB。仅在本机处理。", "hint"));
+    }, drop, ...(previous.length ? [field("对比前次诊断（选填）",prior)] : []), ...(catalog.drafts.length ? [field("回放流程",flow)] : []), field("遇到了什么问题？（选填）",question), field("保留节点证据（前后各两行原文与源码摘录随报告导出）",keepNodes), sources, element("p", "支持数字钥匙 SDK 文本日志和 dkra-event/1 JSONL，最大 16 MiB。仅在本机处理。", "hint"));
     part.append(submit, fileSceneManager(catalog));
   } else part.append(empty("此账号没有 Digital Key 0.5.0 调用许可。请使用获准的分析账号。"));
   const history = section("我的诊断报告");

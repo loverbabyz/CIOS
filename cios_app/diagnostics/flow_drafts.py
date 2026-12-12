@@ -108,6 +108,9 @@ def extract(space, body, user, allowed):
             role=role,first=item["first"] if item else None,count=item["count"] if item else 0,
             result=next(iter(values)) if len(values)==1 else None,refs=sites[symbol]))
     reference["events"] = {k:sites[k] for k in symbols}
+    needed = {hit["ref"] for hits in reference["events"].values() for hit in hits}
+    needed.update(ref for entry in reference["codes"].values() for ref in entry["refs"])
+    reference["excerpts"] = {ref:reference["excerpts"][ref] for ref in needed}
     definition = dict(id=key,revision=revision,name=name,platform=platform,module=module,agent=catalog.AGENT,
         reference=reference, candidates=candidates, enabled=(previous or {}).get("enabled",True), model=model,
         missing=(previous or template).get("missing","需要同一时段的对端记录、尝试标识和现场构建版本。"),

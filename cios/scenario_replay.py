@@ -86,6 +86,9 @@ def scan(source, flows):
                              "confirmed" if message == known["meaning"] else "conflict")
                     evidence.append({"code":code, "status":status})
                 row = dict(line=n, time=time, codes=evidence, result=result)
+                if sid not in attempts and "firstIssue" not in group and (
+                        any(field["code"] != "0" for field in evidence) or result == "false"):
+                    group["firstIssue"] = row
                 if sid in attempts:
                     attempts[sid].add(key[2], row, body)
                 if len(group["rows"]) < 32:

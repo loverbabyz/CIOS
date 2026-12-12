@@ -199,6 +199,13 @@ exports.verify = async function ({home, launch, login, desktopAs, attach, switch
     ['L3 · 2030-01-01 11:00:00.100','L4 · 2030-01-01 11:00:00.100']);
   assert.equal(await stopped.locator('.am-tl-item--hi .am-tl-title').textContent(),'首次偏差 · 提前停止');
   assert.equal(await stopped.locator('li').last().locator('.am-tl-text').textContent(),'未见此回调');
+  const drill=stopped.locator('details.node-evidence');
+  await drill.locator('summary').click();
+  assert.equal(await drill.locator('.cited-line samp').textContent(),audit+'onAbort code:71');
+  assert.equal(await drill.locator('pre').filter({hasText:'Audit.kt:L3'}).locator('samp').textContent(),'Log.i(TAG,"onAbort")');
+  assert.ok(await drill.getByText(/71 · 对应版本缺少唯一码义/).isVisible());
+  await drill.locator('summary').press('Enter');
+  assert.equal(await drill.getAttribute('open'),null);
   const conclusions=report.locator('table').filter({has:report.getByRole('columnheader',{name:'前次结论'})});
   assert.equal(await conclusions.getByRole('cell',{name:'一致',exact:true}).count(),2);
   const runs=await report.locator('main').innerText();

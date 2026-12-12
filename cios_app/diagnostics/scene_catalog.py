@@ -52,11 +52,16 @@ MESSAGE = re.compile(r'\{\s*(?:\w+::)?([A-Z][A-Z0-9_]{2,100})\s*,\s*(?:\(const c
 USE = re.compile(r"\b(?:return\s+|\w+\s*=\s*)(?:\w+::)([A-Z][A-Z0-9_]{2,100})\s*;")
 
 
+def excerpt(text):
+    return text if len(text) <= 1024 else text[:1024] + " …〔该行已截短〕"
+
+
 def index_sources(files, steps, version):
     if not isinstance(files, list) or not 1 <= len(files) <= 6:
         raise ValueError()
     from bisect import bisect_right
     names, documents, events, enums, messages, uses = set(), [], {}, {}, {}, {}
+    excerpts = {}
     symbols = None if steps is None else {row["event"] for row in steps}
     for item in files:
         name = string(item["name"], 120)
@@ -68,18 +73,21 @@ def index_sources(files, steps, version):
             raise ValueError()
         src = raw.decode("utf-8-sig")
         documents.append(dict(name=name, sha256=hashlib.sha256(raw).hexdigest()))
+        lines = src.split("\n")
         breaks = [i for i, c in enumerate(src) if c == "\n"]
         for pattern, target in ((LOG, events), (ENUM, enums), (MESSAGE, messages), (USE, uses)):
             for m in pattern.finditer(src):
                 key = m[1]
                 if target is events and symbols is not None and key not in symbols:
                     continue
-                hit = {"ref": f"{name}:L{1 + bisect_right(breaks, m.start(1))}"}
+                number = 1 + bisect_right(breaks, m.start(1))
+                hit = {"ref": f"{name}:L{number}"}
                 if pattern in (ENUM, MESSAGE):
                     hit["value"] = m[2]
                 bucket = target.setdefault(key, [])
                 if len(bucket) < 16:
                     bucket.append(hit)
+                    excerpts[hit["ref"]] = excerpt(lines[number-1].rstrip("\r"))
     codes = {}
     for key, defs in enums.items():
         texts = messages.get(key, [])
@@ -89,7 +97,10 @@ def index_sources(files, steps, version):
     unique = {k: v[0] for k, v in codes.items() if len(v) == 1}
     if (not events and not unique) or len(unique) > 4096 or len(events) > 2048:
         raise ValueError()
-    return dict(version=string(version, 128), files=documents, events=events, codes=unique)
+    refs = {hit["ref"] for hits in events.values() for hit in hits}
+    refs.update(ref for entry in unique.values() for ref in entry["refs"])
+    return dict(version=string(version, 128), files=documents, events=events, codes=unique,
+                excerpts={ref:excerpts[ref] for ref in refs})
 
 
 @transaction.atomic

@@ -72,11 +72,8 @@ def evidence_text(row, ref):
     return " / ".join(details) or "已记录回调，无可核对的结构化原因码"
 
 
-def alignment(base, run, labels, ref):
-    path = base["path"]
+def timeline_points(run):
     nodes = run["nodes"]
-    anchors = base["anchors"]
-    lines = ["**标准流程**　**差异或异常**　**实际回放**", "", "```timeline v"]
     # Keep the original file order even for repeated steps and clocks moving backwards.
     points = {p["line"]:p for p in run["trail"]}
     retained = [run["last"], run["terminal"], run["cancel"], run["cancelResult"]]
@@ -89,6 +86,16 @@ def alignment(base, run, labels, ref):
         if point:
             points[point["line"]] = point
 
+    return sorted(points.items())
+
+
+def alignment(base, run, labels, ref):
+    path = base["path"]
+    nodes = run["nodes"]
+    anchors = base["anchors"]
+    lines = ["**标准流程**　**差异或异常**　**实际回放**", "", "```timeline v"]
+    first = (run["deviation"] or {}).get("point")
+    points = timeline_points(run)
     statuses = {"pause":"暂停", "resume":"恢复", "stop":"提前停止", "cancel":"取消调用",
                 "gap":"前序缺失", "repeat":"重复或回退", "code":"非零原因码", "result":"返回不符"}
     def standard(symbol):
@@ -103,7 +110,7 @@ def alignment(base, run, labels, ref):
             missing(path[cursor])
             cursor += 1
 
-    for n, point in sorted(points.items()):
+    for n, point in points:
         symbol = point["event"]
         if symbol in anchors:
             position = path.index(symbol)

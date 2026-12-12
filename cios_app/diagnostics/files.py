@@ -20,7 +20,7 @@ from cios.mobile_file_evidence import recognized
 from cios.scenario_replay import matches
 from cios.api import endpoint, reply
 from cios.models import FileScenarioDraft, InvocationPermit, Space
-from . import file_report_html, scene_catalog, scene_report, flow_drafts, normal_evidence, replay_comparison
+from . import file_report_html, scene_catalog, scene_report, flow_drafts, normal_evidence, replay_comparison, node_evidence
 
 MAX_FILE = 16 * 1024 * 1024
 MAX_BODY = 4 * ((MAX_FILE + 2) // 3) + 4096
@@ -148,11 +148,22 @@ def reports(request, space_id):
     if not grant:
         return reply(request, "file.diagnose", 403)
     try:
-        if request.content_type != "application/json" or int(request.META.get("CONTENT_LENGTH") or 0) > MAX_BODY:
+        limit = MAX_BODY + scene_catalog.SOURCE_LIMIT
+        if request.content_type != "application/json" or int(request.META.get("CONTENT_LENGTH") or 0) > limit:
             raise ValueError()
-        body = json.loads(request.read(MAX_BODY + 1))
+        payload = request.read(limit + 1)
+        if len(payload) > limit:
+            raise ValueError()
+        body = json.loads(payload)
         if not isinstance(body, dict) or not isinstance(body.get("requestId"), str):
             raise ValueError()
+        include_nodes = body.get("includeNodeEvidence", False)
+        if type(include_nodes) is not bool:
+            raise ValueError()
+        sources = node_evidence.source_files(body.get("evidenceSources", []))
+        if sources and not include_nodes:
+            raise ValueError()
+        digests = {name:item[0] for name,item in sources.items()}
         key, name = uuid.UUID(body["requestId"]), body["name"]
         if not isinstance(name, str) or not name.isprintable() or len(name) > 255 or Path(name).name != name:
             raise ValueError()
@@ -207,7 +218,8 @@ def reports(request, space_id):
         if destination.exists():
             previous = saved(destination)
             if (previous["digest"] != digest or previous["name"] != name or previous.get("question", "") != question
-                    or previous.get("draftId") != draft_id or previous.get("priorReportId") != prior_id):
+                    or previous.get("draftId") != draft_id or previous.get("priorReportId") != prior_id
+                    or previous.get("includeNodeEvidence", False) != include_nodes or previous.get("evidenceSources", {}) != digests):
                 return reply(request, "file.diagnose", 409)
             return reply(request, "file.replay", 200, previous)
         wheel = dkra.checked_wheel(grant.component)
@@ -216,7 +228,8 @@ def reports(request, space_id):
         def prepare(job):
             dkra.unpack(job, wheel)
             (job / filename).write_bytes(raw)
-            (job / "scenarios.json").write_text(json.dumps(flows, ensure_ascii=False), encoding="utf-8")
+            worker_flows = [{**flow, "reference":{"codes":flow.get("reference", {}).get("codes", {})}} for flow in flows]
+            (job / "scenarios.json").write_text(json.dumps(worker_flows, ensure_ascii=False), encoding="utf-8")
         def allowed():
             return grants.filter(pk=grant.pk).exists() and request.session.exists(request.session.session_key)
         result = runtime.supervise(Path(runtime.__file__).with_name("file_worker.py"), b"", allowed, prepare,
@@ -240,7 +253,17 @@ def reports(request, space_id):
                 return reply(request,"file.diagnose",200,{"state":"failed","error":"DIFFERENT_SCENE"})
             draft = replay_comparison.append(draft,prior,root/prior_id,{**scene,"attemptCount":attempts["total"]})
         try:
-            document = file_report_html.render(draft, details)
+            nodes = {}
+            if include_nodes:
+                nodes, points = node_evidence.collect(raw, scenario or {}, result["evidence"], sources)
+                if not (scenario or {}).get("attempts"):
+                    draft += node_evidence.observed_timeline(points)
+            document = file_report_html.render(draft, details, nodes) if nodes else file_report_html.render(draft, details)
+            draft += node_evidence.markdown(nodes)
+        except node_evidence.ReferenceMismatch:
+            return reply(request, "file.diagnose", 200, {"state":"failed","error":"REFERENCE_MISMATCH"})
+        except node_evidence.EvidenceTooLarge:
+            return reply(request, "file.diagnose", 200, {"state":"failed","error":"INVALID_OUTPUT"})
         except (OSError, ValueError, subprocess.SubprocessError):
             return reply(request, "file.diagnose", 200, {"state": "failed", "error": "REPORT_RENDER_FAILED"})
         if not allowed():
@@ -249,6 +272,8 @@ def reports(request, space_id):
         first = evidence["first"]
         summary = {**result, "id": str(key), "name": name, "agent": "Digital Key 0.5.0",
                    "first": first, "finished": timezone.now().isoformat()}
+        if include_nodes:
+            summary.update(includeNodeEvidence=True, evidenceSources=digests, evidenceNodeCount=len(nodes))
         if prior_id:
             summary["priorReportId"] = prior_id
         if draft_id:

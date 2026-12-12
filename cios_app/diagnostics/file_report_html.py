@@ -81,7 +81,7 @@ def markdown(name, result, scenario=None):
     return "\n".join(lines) + "\n"
 
 
-def render(draft, agent_html):
+def render(draft, agent_html, nodes=None):
     bundled = BUNDLED.is_file()
     cli = BUNDLED if bundled else SKILL
     node = ENGINE.parent / "runtime/arm64/primary-runtime/dependencies/node/bin/node" if bundled else shutil.which("node")
@@ -119,4 +119,7 @@ def render(draft, agent_html):
         for label, kind in (("缺证", "missing"), ("提前停止", "stop"), ("首次偏差 · 提前停止", "stop")):
             overview = overview.replace(f'<span class="am-tl-title">{label}</span>',
                                         f'<span class="am-tl-title {kind}">{label}</span>')
+        if nodes:
+            from .node_evidence import decorate
+            overview = decorate(overview, nodes)
     return head.replace("<head>", "<head>" + policy, 1) + "<body>" + overview + annex + "</main></body></html>"
