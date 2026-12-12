@@ -71,6 +71,20 @@ class PrivateFileReports(TestCase):
         self.client.force_login(self.b.owner)
         self.assertEqual(self.client.get(self.route(self.b) + "/access").json(), {"canAnalyze": False, "hasReports": False})
 
+    def test_prior_report_must_be_private_and_same_bytes(self):
+        key = str(uuid.uuid4())
+        request = {**self.data,"priorReportId":key}
+        for space, expected in ((self.b,404),(self.a,200)):
+            directory = Path(self.dir.name)/"file-reports"/str(space.pk)/key
+            directory.mkdir(parents=True)
+            (directory/"summary.json").write_text(json.dumps({"attemptCount":1,"digest":"0"*64}))
+            response = self.client.post(self.route(self.a),request,content_type="application/json")
+            self.assertEqual(response.status_code,expected)
+            if expected==404:
+                self.assertEqual(response.json(),{"error":"not_found"})
+            else:
+                self.assertEqual(response.json()["error"],"DIFFERENT_INPUT")
+
     def test_irrelevant_file_and_replay(self):
         url = self.route(self.a)
         self.assertEqual(self.client.post(url, {**self.data, "requestId": 3}, content_type="application/json").status_code, 400)

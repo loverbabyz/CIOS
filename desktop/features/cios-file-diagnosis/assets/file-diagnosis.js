@@ -114,7 +114,11 @@ async function fileDiagnosis() {
     const catalog = await api(own("file-scenarios"));
     const flow = select("自动匹配已启用流程",catalog.drafts.map(d=>({id:d.draftId,name:"草案试回放 · "+d.name+" · "+d.sample.name})));
     flow.required=false;
+    const previous = reports.filter(r=>r.attemptCount);
+    const prior = select("单独生成报告",previous.map(r=>({id:r.id,name:r.name+" · "+localDate(r.finished)+" · "+(r.draftId?"草案":"流程 v"+r.sceneRevision)})));
+    prior.required=false;
     let key;
+    prior.onchange = () => { if (file.files.length) key=crypto.randomUUID(); };
     flow.onchange = () => { if (file.files.length) key=crypto.randomUUID(); };
     question.oninput = () => { if (file.files.length) key = crypto.randomUUID(); };
     function selectFile(source) {
@@ -156,10 +160,10 @@ async function fileDiagnosis() {
         reader.readAsDataURL(source);
       });
       announce("正在匹配日志格式、分析事件并重放核对…");
-      const result = await api(own("file-reports"), {requestId, name: source.name, question:question.value.trim(), ...(flow.value ? {draftId:flow.value} : {}), data});
+      const result = await api(own("file-reports"), {requestId, name: source.name, question:question.value.trim(), ...(flow.value ? {draftId:flow.value} : {}), ...(prior.value ? {priorReportId:prior.value} : {}), data});
       if (result.state === "unmatched") throw Error("未识别支持的数字钥匙 SDK 记录。请选择含时间、模块和消息的 Android、HarmonyOS 或 iOS 原始日志，或 dkra-event/1 JSONL。");
       if (result.state !== "complete") {
-        const errors = {DRAFT_NEEDS_REVIEW:"请先核对草案的起点、正常步骤和完成回调。", REPORT_RENDER_FAILED: "证据已分析，HTML 渲染失败，请检查离线报告组件后重试。",
+        const errors = {DIFFERENT_INPUT:"请重新选择与前次报告 SHA-256 相同的故障日志。", DIFFERENT_SCENE:"前后报告需要匹配同一个可按次回放的场景。", DRAFT_NEEDS_REVIEW:"请先核对草案的起点、正常步骤和完成回调。", REPORT_RENDER_FAILED: "证据已分析，HTML 渲染失败，请检查离线报告组件后重试。",
           INVALID_INPUT: "日志格式不完整，请检查记录格式。", TIMEOUT: "分析超时，请选取故障时段的完整日志。",
           INVALID_OUTPUT: "报告超出大小限制，请选取故障时段。", PACKAGE_UNAVAILABLE: "请先安装企业域的 Digital Key 0.5.0。"};
         throw Error(errors[result.error] || (result.state === "mismatch" ? "重放结果不一致，未生成报告。" : "诊断未完成，请检查组件和运行环境。"));
@@ -167,7 +171,7 @@ async function fileDiagnosis() {
       if (!submit.isConnected) return;
       await finish("file-diagnosis", "分析完成，已生成私人 HTML 报告。");
       await viewFileReport(result.id);
-    }, drop, ...(catalog.drafts.length ? [field("回放流程",flow)] : []), field("遇到了什么问题？（选填）",question), element("p", "支持数字钥匙 SDK 文本日志和 dkra-event/1 JSONL，最大 16 MiB。仅在本机处理。", "hint"));
+    }, drop, ...(previous.length ? [field("对比前次诊断（选填）",prior)] : []), ...(catalog.drafts.length ? [field("回放流程",flow)] : []), field("遇到了什么问题？（选填）",question), element("p", "支持数字钥匙 SDK 文本日志和 dkra-event/1 JSONL，最大 16 MiB。仅在本机处理。", "hint"));
     part.append(submit, fileSceneManager(catalog));
   } else part.append(empty("此账号没有 Digital Key 0.5.0 调用许可。请使用获准的分析账号。"));
   const history = section("我的诊断报告");

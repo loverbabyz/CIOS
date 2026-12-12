@@ -20,7 +20,7 @@ from cios.mobile_file_evidence import recognized
 from cios.scenario_replay import matches
 from cios.api import endpoint, reply
 from cios.models import FileScenarioDraft, InvocationPermit, Space
-from . import file_report_html, scene_catalog, scene_report, flow_drafts
+from . import file_report_html, scene_catalog, scene_report, flow_drafts, normal_evidence, replay_comparison
 
 MAX_FILE = 16 * 1024 * 1024
 MAX_BODY = 4 * ((MAX_FILE + 2) // 3) + 4096
@@ -96,7 +96,7 @@ def scenarios(request, space_id):
 
 
 @endpoint("file.flow-draft", ["POST"])
-def draft_action(request, space_id, draft_id=None):
+def draft_action(request, space_id, draft_id=None, supplement=False):
     if not owned(request, space_id):
         return reply(request, "file.flow-draft", 404)
     if not permit(request).exists():
@@ -104,7 +104,7 @@ def draft_action(request, space_id, draft_id=None):
     def allowed():
         return permit(request).exists() and request.session.exists(request.session.session_key)
     try:
-        limit = 16384 if draft_id else MAX_BODY + scene_catalog.SOURCE_LIMIT
+        limit = MAX_BODY + scene_catalog.SOURCE_LIMIT if not draft_id or supplement else 16384
         if request.content_type != "application/json" or int(request.META.get("CONTENT_LENGTH") or 0)>limit:
             raise ValueError()
         raw = request.read(limit+1)
@@ -113,7 +113,9 @@ def draft_action(request, space_id, draft_id=None):
         body = json.loads(raw)
         if not isinstance(body,dict):
             raise ValueError()
-        if draft_id:
+        if supplement:
+            status, result = normal_evidence.supplement(space_id,draft_id,body,allowed)
+        elif draft_id:
             status, result = flow_drafts.decide(space_id,draft_id,body)
         else:
             status, result = flow_drafts.extract(space_id,body,request.user,allowed)
@@ -164,6 +166,18 @@ def reports(request, space_id):
         if question and not question.isprintable():
             raise ValueError()
         flows = [s for s in scene_catalog.catalog(space_id) if s["enabled"] and s["agent"] == scene_catalog.AGENT]
+        prior_id = body.get("priorReportId")
+        prior = None
+        if prior_id is not None:
+            if not isinstance(prior_id,str):
+                raise ValueError()
+            prior_id = str(uuid.UUID(prior_id))
+            directory = root / prior_id
+            if not (directory / "summary.json").is_file():
+                return reply(request, "file.diagnose", 404)
+            prior = saved(directory)
+            if not prior.get("attemptCount") or prior["digest"]!=hashlib.sha256(raw).hexdigest():
+                return reply(request,"file.diagnose",200,{"state":"failed","error":"DIFFERENT_INPUT"})
         draft_id = body.get("draftId")
         if draft_id is not None:
             if not isinstance(draft_id, str):
@@ -193,7 +207,7 @@ def reports(request, space_id):
         if destination.exists():
             previous = saved(destination)
             if (previous["digest"] != digest or previous["name"] != name or previous.get("question", "") != question
-                    or previous.get("draftId") != draft_id):
+                    or previous.get("draftId") != draft_id or previous.get("priorReportId") != prior_id):
                 return reply(request, "file.diagnose", 409)
             return reply(request, "file.replay", 200, previous)
         wheel = dkra.checked_wheel(grant.component)
@@ -219,6 +233,12 @@ def reports(request, space_id):
         if question or matches_by_scene:
             scenario = scene_report.select(question, flows, matches_by_scene, request.user, allowed)
         draft = file_report_html.markdown(name, result, scenario)
+        if prior:
+            scene = (scenario or {}).get("scene",{})
+            attempts = (scenario or {}).get("attempts")
+            if scene.get("id")!=prior.get("sceneId") or not attempts:
+                return reply(request,"file.diagnose",200,{"state":"failed","error":"DIFFERENT_SCENE"})
+            draft = replay_comparison.append(draft,prior,root/prior_id,{**scene,"attemptCount":attempts["total"]})
         try:
             document = file_report_html.render(draft, details)
         except (OSError, ValueError, subprocess.SubprocessError):
@@ -229,6 +249,8 @@ def reports(request, space_id):
         first = evidence["first"]
         summary = {**result, "id": str(key), "name": name, "agent": "Digital Key 0.5.0",
                    "first": first, "finished": timezone.now().isoformat()}
+        if prior_id:
+            summary["priorReportId"] = prior_id
         if draft_id:
             summary["draftId"] = draft_id
         if scenario:
@@ -248,6 +270,7 @@ def reports(request, space_id):
 
 
 urlpatterns = [
+    path("api/spaces/<uuid:space_id>/file-scenarios/drafts/<uuid:draft_id>/check", draft_action, {"supplement":True}),
     path("api/spaces/<uuid:space_id>/file-scenarios/extract", draft_action),
     path("api/spaces/<uuid:space_id>/file-scenarios/drafts/<uuid:draft_id>", draft_action),
     path("api/spaces/<uuid:space_id>/file-scenarios", scenarios),

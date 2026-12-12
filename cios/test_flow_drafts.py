@@ -82,7 +82,8 @@ class FlowDrafts(TestCase):
         d=self.create()
         for own,other in ((self.b,self.a),(self.a,self.b)):
             self.client.force_login(own.owner)
-            for target in ("file-scenarios/extract","file-scenarios/drafts/"+d["draftId"],"file-reports"):
+            for target in ("file-scenarios/extract","file-scenarios/drafts/"+d["draftId"],
+                           "file-scenarios/drafts/"+d["draftId"]+"/check","file-reports"):
                 r=self.post(f"/api/spaces/{other.pk}/"+target,{})
                 self.assertEqual((r.status_code,r.json()),(404,{"error":"not_found"}))
                 self.assertEqual(AuditEvent.objects.get(pk=r["X-Audit-ID"]).actor,own.owner)
@@ -92,9 +93,63 @@ class FlowDrafts(TestCase):
         self.client.force_login(self.a.owner)
         InvocationPermit.objects.filter(user=self.a.owner).update(revoked_at=timezone.now())
         self.assertEqual(self.post(self.route+"/drafts/"+d["draftId"],{"decision":"discard"}).status_code,403)
+        self.assertEqual(self.post(self.route+"/drafts/"+d["draftId"]+"/check",{}).status_code,403)
 
     def test_rejects_faulty_samples_or_unsupported_sources(self):
         for sample in (self.sample+"\n"+self.stamp+"onStop",self.sample.replace(self.stamp,""),self.sample.replace("result:true","result:false")):
             r=self.post(self.route+"/extract",{**self.body,"sample":source("",sample)["data"]})
             self.assertIn("issue",r.json())
         self.assertEqual(self.client.get(self.route).json()["drafts"],[])
+
+    def test_supplement_checks_nodes_version_and_single_successful_run(self):
+        d=self.create()
+        path=self.route+"/drafts/"+d["draftId"]
+        roles={r["event"]:r["role"] for r in d["candidates"]}
+        sample=dict(sampleName="field.txt",sampleKind="synthetic",sample=source("",self.stamp+"onBegin result:true")["data"],
+            version="fixture",versionBasis="synthetic build record",evidenceRevision=0,roles=roles)
+        def check(**changes):
+            return self.post(path+"/check", {**sample,**changes})
+        self.assertIn("issue",check(version="mismatch").json())
+        self.assertIn("issue",check(sample=self.body["sample"]).json())
+        broken=self.sample.replace("onDone","onDone errorOptions:[")
+        self.assertIn("L4",check(sample=source("",broken)["data"]).json()["issue"])
+        partial=check().json()
+        self.assertEqual(partial["check"]["nodes"],{"onBegin":{"line":1,"status":"observed"}})
+        self.assertIsNone(partial["check"]["anchors"])
+        self.assertEqual(check().status_code,409)
+        decision={"decision":"confirm","roles":roles,"evidenceRevision":1}
+        self.assertIn("issue",self.post(path,decision).json())
+        mixed=self.sample.replace("onChecked result:0","onStop\n"+self.stamp+"onBegin result:true\n"+self.stamp+"onChecked result:0").replace("onDone","onPause\n"+self.stamp+"onDone")
+        conflict=check(evidenceRevision=1,sample=source("",mixed)["data"]).json()
+        self.assertIsNone(conflict["check"]["anchors"])
+        false_finish=check(evidenceRevision=2,sample=source("",self.sample.replace("onDone","onDone result:false"))["data"]).json()
+        self.assertIsNone(false_finish["check"]["anchors"])
+        self.assertEqual(false_finish["check"]["nodes"]["onDone"]["status"],"conflict")
+        ready=check(evidenceRevision=3,sample=source("","context\n"+self.sample)["data"]).json()
+        self.assertEqual(ready["check"]["anchors"],{"onBegin":2,"onChecked":4,"onDone":5})
+        self.assertNotIn("onStop",ready["check"]["nodes"])
+        self.client.force_login(self.b.owner)
+        response=check(evidenceRevision=4)
+        self.assertEqual((response.status_code,response.json()),(404,{"error":"not_found"}))
+        self.client.force_login(self.a.owner)
+        self.assertEqual(self.post(path,decision).status_code,409)
+        self.assertEqual(self.post(path,{**decision,"evidenceRevision":4}).json()["revision"],1)
+        flow=next(s for s in scene_catalog.catalog(self.a) if s["id"]==self.body["id"])
+        self.assertEqual(flow["baseline"]["sample"]["name"],"field.txt")
+        self.assertEqual(flow["baseline"]["extractionSample"]["name"],"normal.txt")
+
+    def test_before_and_after_compare_evidence_not_just_count(self):
+        from cios_app.diagnostics import replay_comparison
+        old="## 按次回放\n\n### 第 1 段 · L1–L5\n\n首个可见偏差：L2 · 时间 · 暂停。code=2。\n\n停止依据：L5 · 时间 · onStop · code=12。\n"
+        with TemporaryDirectory() as tmp:
+            path=Path(tmp)
+            (path/"report.md").write_text(old)
+            summary={"attemptCount":1,"sceneRevision":2}
+            current={"attemptCount":1,"revision":3}
+            same=replay_comparison.append(old,summary,path,current)
+            self.assertIn("**一致**",same)
+            changed=replay_comparison.append(old.replace("code=12","code=13"),summary,path,current)
+            self.assertIn("**有变化**",changed)
+            self.assertIn("停止 L5（12）",changed)
+            missing=replay_comparison.append(old.replace("停止依据：","无"),summary,path,current)
+            self.assertIn("无法判断",missing)

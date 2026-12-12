@@ -166,15 +166,34 @@ exports.verify = async function ({home, launch, login, desktopAs, attach, switch
     ['onBegin','onEnd','onAbort'].map(event=>'Log.i(TAG,"'+event+'")').join('\n')));
   await editor.getByRole('button',{name:'提取候选步骤'}).click();
   await editor.getByRole('button',{name:'稍后核对'}).click({timeout:90000});
+  const attemptsFile=dataFile('synthetic-attempts.txt',
+    ['onBegin','onEnd','onBegin','onAbort code:71'].map(v=>audit+v).join('\n'));
+  await surface(page).getByLabel('回放流程').selectOption({index:1});
+  await file.setInputFiles(attemptsFile);
+  await button(page,'开始分析').click();
+  await report.getByRole('heading',{name:'按次回放'}).waitFor({timeout:75000});
+  await modal.getByRole('button',{name:'关闭'}).click();
   await surface(page).getByText('业务场景管理',{exact:true}).click();
   await button(page,'核对 Agent 草案').click();
   await editor.getByText(/仅源码中发现的分支/).waitFor();
+  await editor.getByRole('button',{name:'补充正常日志'}).click();
+  await editor.getByLabel('补充的正常日志').setInputFiles(dataFile('normal-independent.txt','independent fixture\n'+audit+'onBegin\n'+audit+'onEnd'));
+  await editor.getByLabel('补充样本来源').selectOption('synthetic');
+  await editor.getByLabel('样本对应的 SDK 版本').fill('synthetic-v1');
+  await editor.getByLabel('版本核实依据').fill('独立验收输入与 Fixture 版本清单一致');
+  await editor.getByRole('button',{name:'核对样本与源码'}).click();
+  await editor.getByText(/完整正常路径已核对/).waitFor();
+  await editor.getByText(/已验证 · 补充样本 L2/).waitFor();
+  await editor.getByText(/缺少补充日志证据/).waitFor();
   await editor.getByRole('button',{name:'确认并保存标准流程'}).click();
   await surface(page).getByText(/已保存标准流程，新报告/).waitFor();
-  await file.setInputFiles(dataFile('synthetic-attempts.txt',
-    ['onBegin','onEnd','onBegin','onAbort code:71'].map(v=>audit+v).join('\n')));
+  await surface(page).getByLabel('对比前次诊断（选填）').selectOption({index:1});
+  await file.setInputFiles(attemptsFile);
   await button(page,'开始分析').click();
   await report.getByRole('heading',{name:'按次回放'}).waitFor({timeout:75000});
+  assert.equal(await report.getByRole('columnheader',{name:'差异或异常'}).count(),2);
+  const conclusions=report.locator('table').filter({has:report.getByRole('columnheader',{name:'前次结论'})});
+  assert.equal(await conclusions.getByRole('cell',{name:'一致',exact:true}).count(),2);
   const runs=await report.locator('main').innerText();
   for (const value of ['已确认的标准流程','第 1 段 · L1–L2','第 2 段 · L3–L4','code=71']) assert.ok(runs.includes(value),value);
   await modal.getByRole('button',{name:'关闭'}).click();

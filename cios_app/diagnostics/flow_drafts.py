@@ -124,14 +124,15 @@ def extract(space, body, user, allowed):
 def public(draft):
     d = draft.definition
     return {k:d[k] for k in ("id","revision","name","platform","module","sample","candidates","model")} | {
-        "draftId":str(draft.pk),"version":d["reference"]["version"]}
+        "draftId":str(draft.pk),"version":d["reference"]["version"],"check":d.get("check"),"evidenceRevision":d.get("evidenceRevision",0)}
 
 
-def materialize(draft, roles=None):
+def materialize(draft, roles=None, *, include_check=True):
     d = draft.definition
     rows = d["candidates"]
+    checked = d.get("check") if include_check else None
     if roles is None:
-        roles = {r["event"]:r["role"] for r in rows}
+        roles = checked["roles"] if checked else {r["event"]:r["role"] for r in rows}
     if not isinstance(roles,dict) or set(roles)!={r["event"] for r in rows} or any(v not in ROLES for v in roles.values()):
         raise ValueError()
     path, branches, steps, values = [], {}, [], {}
@@ -159,6 +160,12 @@ def materialize(draft, roles=None):
     base["steps"] = steps
     base["baseline"] = dict(path=path,branches=branches,values=values,sample=d["sample"],
                             anchors={r["event"]:r["first"] for r in rows if r["event"] in path})
+    if checked:
+        if checked["roles"] != roles:
+            raise ValueError("步骤作用已更改，请重新核对正常样本。")
+        base["baseline"]["check"] = checked
+        if checked["anchors"]:
+            base["baseline"].update(sample=checked["sample"],anchors=checked["anchors"],extractionSample=d["sample"])
     return base
 
 
@@ -167,6 +174,8 @@ def decide(space, key, body):
     row = FileScenarioDraft.objects.filter(pk=key,space_id=space).first()
     if not row:
         return 404, {}
+    if row.definition.get("evidenceRevision",0) != body.get("evidenceRevision",0):
+        return 409, {}
     if body.get("decision")=="discard":
         row.delete()
         return 200, {"discarded":True}
@@ -176,6 +185,8 @@ def decide(space, key, body):
         flow = materialize(row, body["roles"])
     except ValueError as error:
         return 200, {"issue":str(error) or "需要按样本顺序选择起点、正常步骤和完成回调；仅源码中的分支不能作为正常步骤。"}
+    if (checked := row.definition.get("check")) and not checked["anchors"]:
+        return 200, {"issue":"尚缺一次从起点到正常完成的连续证据，请补充完整正常样本后确认。"}
     existing = catalog.catalog(space)
     prev = next((s for s in existing if s["id"]==flow["id"]),None)
     revision = flow.pop("revision")

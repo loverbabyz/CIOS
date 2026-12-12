@@ -47,33 +47,61 @@ async function readSceneFile(file) {
   return {name:file.name, data};
 }
 
+function supplementFlowDraft(draft, roles) {
+  const sample = Object.assign(element("input"),{type:"file",accept:".log,.txt",required:true});
+  const version = input(128), basis = input(240);
+  version.placeholder="填写样本对应的参考版本";
+  basis.placeholder="例如：测试包构建号与 SDK 提交的对应记录";
+  const kind = select("选择补充样本来源",[{id:"normal",name:"真实正常日志"},{id:"synthetic",name:"合成验收样本"}]);
+  const editor = form("核对样本与源码",async()=>{
+    const file=sample.files[0];
+    if (!file?.size || file.size>16*1024*1024) throw Error("请选择 16 MiB 以内的正常日志。");
+    const result=await api(own("file-scenarios/drafts/"+draft.draftId+"/check"),{roles,evidenceRevision:draft.evidenceRevision,
+      sampleName:file.name,sample:(await readSceneFile(file)).data,sampleKind:kind.value,version:version.value.trim(),versionBasis:basis.value.trim()});
+    if(result.issue) throw Error(result.issue);
+    if (!editor.isConnected) return;
+    await finish("file-diagnosis","样本核对已保存，正式流程仍待确认。");
+    reviewFlowDraft(result);
+  },element("p","草案已绑定 SDK 源码 · "+draft.version),field("补充的正常日志",sample),field("补充样本来源",kind),
+    field("样本对应的 SDK 版本",version),field("版本核实依据",basis),element("p","核对后保留样本摘要、原始行与源码引用。更换样本会更新这份草案的核对结果。","hint"));
+  const box=element("div");
+  box.append(editor,button("返回草案",()=>reviewFlowDraft(draft)));
+  modal("补充正常日志",box);
+}
+
 function reviewFlowDraft(draft) {
   const roleNames = {start:"起点",step:"正常步骤",success:"正常完成",pause:"暂停",resume:"恢复",stop:"提前停止",cancel:"取消调用",ignore:"忽略"};
   const roleOptions = Object.entries(roleNames).map(([id,name])=>({id,name}));
   const controls = new Map();
   const decide = own("file-scenarios/drafts/"+draft.draftId);
+  const selectedRoles = () => Object.fromEntries([...controls].map(([event,control])=>[event,control.value]));
   const rows = draft.candidates.map(candidate => {
     const choice = select("选择步骤作用",roleOptions);
-    choice.value = candidate.role;
+    choice.value = draft.check?.roles[candidate.event] || candidate.role;
     controls.set(candidate.event,choice);
     const sample = candidate.first ? "样本 L"+candidate.first+" · "+candidate.count+" 条" : "仅源码中发现的分支";
-    return row(candidate.label+" · "+candidate.event, sample+" · "+candidate.refs.map(r=>r.ref).join("、"),
+    const verified = draft.check?.nodes[candidate.event];
+    const statuses = {verified:"已验证",observed:"已观测，完整链待证",branch:"已观测分支",conflict:"步骤不符"};
+    const check = draft.check ? (verified ? statuses[verified.status]+" · 补充样本 L"+verified.line : "缺少补充日志证据")+" · " : "";
+    return row(candidate.label+" · "+candidate.event, check+sample+" · "+candidate.refs.map(r=>r.ref).join("、"),
       field(candidate.event+" 的作用",choice));
   });
   const editor = form("确认并保存标准流程",async () => {
-    const roles = Object.fromEntries([...controls].map(([event,control])=>[event,control.value]));
+    const roles = selectedRoles();
     const path = Object.values(roles).filter(r=>["start","step","success"].includes(r));
     if (path.length<2 || path[0]!=="start" || path.at(-1)!=="success" || path.slice(1,-1).some(r=>r!=="step"))
       throw Error("正常样本需要一个起点、若干中间步骤和一个完成回调。");
-    const result = await api(decide,{decision:"confirm",roles});
+    const result = await api(decide,{decision:"confirm",roles,evidenceRevision:draft.evidenceRevision});
     if (result.issue) throw Error(result.issue);
     await finish("file-diagnosis","已保存标准流程，新报告将自动按此次确认的流程回放。");
   },element("p",draft.name+" · "+draft.platform+" · "+draft.module+" · "+draft.version),
     element("p",(draft.sample.kind==="synthetic"?"合成正常样本":"成员提供的正常样本")+" · "+draft.sample.name+" · "+(draft.model || "源码与日志索引")),
-    ...rows);
+    ...(draft.check ? [element("p",(draft.check.sample.kind==="normal"?"真实正常日志":"合成验收样本")+" · "+draft.check.sample.name+" · "+draft.check.basis+" · "+
+      (draft.check.anchors?"完整正常路径已核对":"完整正常路径仍缺证据"))] : []),
+    button(draft.check?"更换核对样本":"补充正常日志",()=>supplementFlowDraft(draft,selectedRoles())),...rows);
   const box=element("div");
   box.append(editor,actions(button("稍后核对",()=>dialog.close()),button("丢弃草案",async()=>{
-    await api(decide,{decision:"discard"});
+    await api(decide,{decision:"discard",evidenceRevision:draft.evidenceRevision});
     await finish("file-diagnosis","已丢弃草案。");
   })));
   modal("核对 Agent 草案",box);
